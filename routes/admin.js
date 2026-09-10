@@ -73,4 +73,147 @@ router.post('/clientes', async (req, res) => {
   }
 });
 
+// Configurações de preço
+router.get('/configuracoes', async (req, res) => {
+  try {
+    const resultado = await pool.query('SELECT chave, valor FROM configuracoes');
+    res.json(resultado.rows);
+  } catch (err) {
+    console.error('Erro ao buscar configurações:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+router.put('/configuracoes/:chave', async (req, res) => {
+  const { valor } = req.body;
+  try {
+    await pool.query(
+      'INSERT INTO configuracoes (chave, valor) VALUES ($1, $2) ON CONFLICT (chave) DO UPDATE SET valor = $2',
+      [req.params.chave, valor]
+    );
+    res.json({ mensagem: 'Configuração atualizada' });
+  } catch (err) {
+    console.error('Erro ao atualizar configuração:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+// Cores do diário (disco e elástico)
+router.get('/cores', async (req, res) => {
+  try {
+    const resultado = await pool.query('SELECT * FROM cores_diario ORDER BY tipo, nome');
+    res.json(resultado.rows);
+  } catch (err) {
+    console.error('Erro ao listar cores:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+router.post('/cores', async (req, res) => {
+  const { tipo, nome, cor_hex } = req.body;
+  if (!tipo || !nome) return res.status(400).json({ erro: 'tipo e nome são obrigatórios' });
+  try {
+    await pool.query(
+      'INSERT INTO cores_diario (tipo, nome, cor_hex, disponivel) VALUES ($1, $2, $3, true)',
+      [tipo, nome, cor_hex || null]
+    );
+    res.json({ mensagem: 'Cor cadastrada' });
+  } catch (err) {
+    console.error('Erro ao cadastrar cor:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+router.put('/cores/:id/disponibilidade', async (req, res) => {
+  const { disponivel } = req.body;
+  try {
+    await pool.query('UPDATE cores_diario SET disponivel = $1 WHERE id = $2', [disponivel, req.params.id]);
+    res.json({ mensagem: 'Disponibilidade atualizada' });
+  } catch (err) {
+    console.error('Erro ao atualizar disponibilidade:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+// Cupons de desconto
+router.get('/cupons', async (req, res) => {
+  try {
+    const resultado = await pool.query(`
+      SELECT c.*, COUNT(u.id) AS usos_atuais
+      FROM cupons c
+      LEFT JOIN cupons_utilizados u ON u.cupom_id = c.id
+      GROUP BY c.id ORDER BY c.criado_em DESC
+    `);
+    res.json(resultado.rows);
+  } catch (err) {
+    console.error('Erro ao listar cupons:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+router.post('/cupons', async (req, res) => {
+  const { codigo, desconto_percentual, aplicacao, usos_maximos, validade_ate } = req.body;
+  if (!codigo || !desconto_percentual || !aplicacao) {
+    return res.status(400).json({ erro: 'codigo, desconto_percentual e aplicacao são obrigatórios' });
+  }
+  try {
+    await pool.query(
+      `INSERT INTO cupons (codigo, desconto_percentual, aplicacao, usos_maximos, validade_ate)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [codigo, desconto_percentual, aplicacao, usos_maximos || null, validade_ate || null]
+    );
+    res.json({ mensagem: 'Cupom criado' });
+  } catch (err) {
+    console.error('Erro ao criar cupom:', err);
+    if (err.code === '23505') return res.status(409).json({ erro: 'Já existe cupom com esse código' });
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+router.put('/cupons/:id/ativo', async (req, res) => {
+  const { ativo } = req.body;
+  try {
+    await pool.query('UPDATE cupons SET ativo = $1 WHERE id = $2', [ativo, req.params.id]);
+    res.json({ mensagem: 'Cupom atualizado' });
+  } catch (err) {
+    console.error('Erro ao atualizar cupom:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+// Ficha detalhada de um cliente: perfil, membros da família, endereço e assinatura
+router.get('/clientes/:id/ficha', async (req, res) => {
+  const clienteId = req.params.id;
+  try {
+    const cliente = await pool.query(
+      'SELECT id, nome, email, telefone, cpf FROM clientes WHERE id = $1',
+      [clienteId]
+    );
+    if (cliente.rows.length === 0) return res.status(404).json({ erro: 'Cliente não encontrado' });
+
+    const membros = await pool.query(
+      'SELECT id, nome, data_nascimento FROM membros_familia WHERE cliente_id = $1 ORDER BY id',
+      [clienteId]
+    );
+    const endereco = await pool.query(
+      'SELECT * FROM enderecos WHERE cliente_id = $1 AND padrao = true LIMIT 1',
+      [clienteId]
+    );
+    const assinatura = await pool.query(
+      'SELECT id, status, data_inicio, proxima_cobranca FROM assinaturas WHERE cliente_id = $1 ORDER BY data_inicio DESC LIMIT 1',
+      [clienteId]
+    );
+
+    res.json({
+      cliente: cliente.rows[0],
+      membrosFamilia: membros.rows,
+      endereco: endereco.rows[0] || null,
+      assinatura: assinatura.rows[0] || null,
+    });
+  } catch (err) {
+    console.error('Erro ao buscar ficha do cliente:', err);
+    res.status(500).json({ erro: 'Erro interno ao buscar ficha' });
+  }
+});
+
 module.exports = router;

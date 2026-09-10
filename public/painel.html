@@ -33,6 +33,7 @@
   <h1>Painel Interno — Faz & Conta</h1>
 
   <h2>Assinaturas</h2>
+  <p style="font-size:13px; color:#555;">Clica numa linha pra ver a ficha completa do cliente.</p>
   <button onclick="carregarAssinaturas()">Atualizar lista</button>
   <table id="tabela-assinaturas">
     <thead>
@@ -40,6 +41,33 @@
     </thead>
     <tbody></tbody>
   </table>
+
+  <div id="ficha-cliente" style="display:none; background:white; border-radius:16px; padding:16px; margin-top:16px;"></div>
+
+  <h2>Configurações de preço</h2>
+  <button onclick="carregarConfiguracoes()">Carregar</button>
+  <div id="config-lista"></div>
+
+  <h2>Cores do diário</h2>
+  <input id="cor-tipo" placeholder="tipo (disco ou elastico)">
+  <input id="cor-nome" placeholder="nome da cor">
+  <input id="cor-hex" placeholder="#hex (opcional)">
+  <button onclick="cadastrarCor()">Cadastrar cor</button>
+  <button onclick="carregarCores()">Listar cores</button>
+  <div id="cores-lista"></div>
+
+  <h2>Cupons de desconto</h2>
+  <input id="cupom-codigo" placeholder="código">
+  <input id="cupom-desconto" placeholder="% desconto" type="number">
+  <select id="cupom-aplicacao">
+    <option value="PRIMEIRO_PAGAMENTO">Só primeiro pagamento</option>
+    <option value="TODOS_OS_MESES">Todos os meses</option>
+  </select>
+  <input id="cupom-usos" placeholder="usos máximos (opcional)" type="number">
+  <input id="cupom-validade" placeholder="validade" type="date">
+  <button onclick="cadastrarCupom()">Cadastrar cupom</button>
+  <button onclick="carregarCupons()">Listar cupons</button>
+  <div id="cupons-lista"></div>
 
   <h2>Cadastrar cliente</h2>
   <input id="c-nome" placeholder="nome">
@@ -83,6 +111,7 @@ async function carregarAssinaturas() {
   corpo.innerHTML = '';
   dados.forEach((a) => {
     const linha = document.createElement('tr');
+    linha.style.cursor = 'pointer';
     linha.innerHTML = `
       <td>${a.nome}</td>
       <td>${a.email}</td>
@@ -90,8 +119,33 @@ async function carregarAssinaturas() {
       <td class="status-${a.status_ultimo_pagamento || ''}">${a.status_ultimo_pagamento || '-'}</td>
       <td>${formatarData(a.vencimento_ultimo_pagamento)}</td>
     `;
+    linha.onclick = () => verFicha(a.cliente_id);
     corpo.appendChild(linha);
   });
+}
+
+async function verFicha(clienteId) {
+  const res = await fetch(`/admin/clientes/${clienteId}/ficha`);
+  const dados = await res.json();
+  const div = document.getElementById('ficha-cliente');
+
+  const membrosHtml = dados.membrosFamilia.length
+    ? dados.membrosFamilia.map((m) => `<li>${m.nome}${m.data_nascimento ? ' — ' + formatarData(m.data_nascimento) : ''}</li>`).join('')
+    : '<li>Nenhum membro cadastrado</li>';
+
+  const end = dados.endereco;
+  const enderecoHtml = end
+    ? `${end.logradouro}, ${end.numero || 's/n'} — ${end.bairro || ''}, ${end.cidade || ''}/${end.estado || ''} — CEP ${end.cep || '-'}`
+    : 'Nenhum endereço cadastrado';
+
+  div.style.display = 'block';
+  div.innerHTML = `
+    <h2 style="margin-top:0;">${dados.cliente.nome}</h2>
+    <p>${dados.cliente.email} · ${dados.cliente.telefone || 'sem telefone'} · CPF ${dados.cliente.cpf || '-'}</p>
+    <p><strong>Endereço:</strong> ${enderecoHtml}</p>
+    <p><strong>Membros da família:</strong></p>
+    <ul>${membrosHtml}</ul>
+  `;
 }
 
 async function cadastrarCliente() {
@@ -107,6 +161,95 @@ async function cadastrarCliente() {
   });
   const texto = await res.text();
   document.getElementById('resultado-cliente').textContent = 'Status: ' + res.status + '\n' + texto;
+}
+async function carregarConfiguracoes() {
+  const res = await fetch('/admin/configuracoes');
+  const dados = await res.json();
+  const div = document.getElementById('config-lista');
+  div.innerHTML = dados.map((c) => `
+    <div style="margin:6px 0;">
+      ${c.chave}: <input value="${c.valor}" id="cfg-${c.chave}" style="width:100px;">
+      <button onclick="salvarConfig('${c.chave}')">Salvar</button>
+    </div>
+  `).join('');
+}
+
+async function salvarConfig(chave) {
+  const valor = document.getElementById(`cfg-${chave}`).value;
+  await fetch(`/admin/configuracoes/${chave}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ valor }),
+  });
+  carregarConfiguracoes();
+}
+
+async function cadastrarCor() {
+  const tipo = document.getElementById('cor-tipo').value;
+  const nome = document.getElementById('cor-nome').value;
+  const cor_hex = document.getElementById('cor-hex').value;
+  await fetch('/admin/cores', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tipo, nome, cor_hex }),
+  });
+  carregarCores();
+}
+
+async function carregarCores() {
+  const res = await fetch('/admin/cores');
+  const dados = await res.json();
+  const div = document.getElementById('cores-lista');
+  div.innerHTML = dados.map((c) => `
+    <div style="margin:6px 0;">
+      #${c.id} [${c.tipo}] ${c.nome} ${c.cor_hex || ''} —
+      <label><input type="checkbox" ${c.disponivel ? 'checked' : ''} onchange="mudarDisponibilidade(${c.id}, this.checked)"> disponível</label>
+    </div>
+  `).join('');
+}
+
+async function mudarDisponibilidade(id, disponivel) {
+  await fetch(`/admin/cores/${id}/disponibilidade`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ disponivel }),
+  });
+}
+
+async function cadastrarCupom() {
+  const codigo = document.getElementById('cupom-codigo').value;
+  const desconto_percentual = document.getElementById('cupom-desconto').value;
+  const aplicacao = document.getElementById('cupom-aplicacao').value;
+  const usos_maximos = document.getElementById('cupom-usos').value || null;
+  const validade_ate = document.getElementById('cupom-validade').value || null;
+  const res = await fetch('/admin/cupons', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ codigo, desconto_percentual, aplicacao, usos_maximos, validade_ate }),
+  });
+  carregarCupons();
+}
+
+async function carregarCupons() {
+  const res = await fetch('/admin/cupons');
+  const dados = await res.json();
+  const div = document.getElementById('cupons-lista');
+  div.innerHTML = dados.map((c) => `
+    <div style="margin:6px 0;">
+      <strong>${c.codigo}</strong> — ${c.desconto_percentual}% — ${c.aplicacao} —
+      usos: ${c.usos_atuais}${c.usos_maximos ? '/' + c.usos_maximos : ''} —
+      validade: ${formatarData(c.validade_ate)} —
+      <label><input type="checkbox" ${c.ativo ? 'checked' : ''} onchange="mudarCupomAtivo(${c.id}, this.checked)"> ativo</label>
+    </div>
+  `).join('');
+}
+
+async function mudarCupomAtivo(id, ativo) {
+  await fetch(`/admin/cupons/${id}/ativo`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ativo }),
+  });
 }
 </script>
 </body>

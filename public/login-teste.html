@@ -21,7 +21,26 @@
   <button onclick="verificarCodigo()">Entrar</button>
 
   <h1>3. Criar assinatura (depois de logado)</h1>
+  <input id="a-cupom" placeholder="cupom (opcional)">
+  <input id="a-disco" placeholder="ID cor do disco (opcional)">
+  <input id="a-elastico" placeholder="ID cor do elástico (opcional)">
   <button onclick="criarAssinatura()">Criar assinatura de teste</button>
+
+  <h1>4. Membro da família</h1>
+  <input id="m-nome" placeholder="nome do membro">
+  <input id="m-nascimento" type="date">
+  <input id="m-genero" placeholder="gênero">
+  <button onclick="adicionarMembro()">Adicionar</button>
+  <button onclick="listarMembros()">Listar membros</button>
+
+  <h1>5. Endereço</h1>
+  <input id="e-cep" placeholder="CEP">
+  <input id="e-logradouro" placeholder="rua">
+  <input id="e-numero" placeholder="número">
+  <input id="e-bairro" placeholder="bairro">
+  <input id="e-cidade" placeholder="cidade">
+  <input id="e-estado" placeholder="UF" maxlength="2">
+  <button onclick="salvarEndereco()">Salvar endereço</button>
 
   <div id="resultado">O resultado aparece aqui.</div>
 
@@ -59,13 +78,57 @@ async function verificarCodigo() {
   }
 }async function criarAssinatura() {
   document.getElementById('resultado').textContent = 'Criando assinatura...';
+  const corpo = {
+    cupomCodigo: document.getElementById('a-cupom').value || undefined,
+    discoCorId: document.getElementById('a-disco').value || undefined,
+    elasticoCorId: document.getElementById('a-elastico').value || undefined,
+  };
   try {
-    const res = await fetch('/assinatura/criar', { method: 'POST' });
+    const res = await fetch('/assinatura/criar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo),
+    });
     const texto = await res.text();
     document.getElementById('resultado').textContent = 'Status: ' + res.status + '\n' + texto;
   } catch (err) {
     document.getElementById('resultado').textContent = 'Erro no navegador: ' + err.message;
   }
+}async function adicionarMembro() {
+  const nome = document.getElementById('m-nome').value;
+  const data_nascimento = document.getElementById('m-nascimento').value;
+  const genero = document.getElementById('m-genero').value;
+  document.getElementById('resultado').textContent = 'Adicionando...';
+  const res = await fetch('/area-cliente/membros', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nome, data_nascimento, genero }),
+  });
+  document.getElementById('resultado').textContent = 'Status: ' + res.status + '\n' + await res.text();
+}
+
+async function listarMembros() {
+  document.getElementById('resultado').textContent = 'Carregando...';
+  const res = await fetch('/area-cliente/membros');
+  document.getElementById('resultado').textContent = 'Status: ' + res.status + '\n' + await res.text();
+}
+
+async function salvarEndereco() {
+  const corpo = {
+    cep: document.getElementById('e-cep').value,
+    logradouro: document.getElementById('e-logradouro').value,
+    numero: document.getElementById('e-numero').value,
+    bairro: document.getElementById('e-bairro').value,
+    cidade: document.getElementById('e-cidade').value,
+    estado: document.getElementById('e-estado').value,
+  };
+  document.getElementById('resultado').textContent = 'Salvando...';
+  const res = await fetch('/area-cliente/endereco', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpo),
+  });
+  document.getElementById('resultado').textContent = 'Status: ' + res.status + '\n' + await res.text();
 }
 </script>
 </body>

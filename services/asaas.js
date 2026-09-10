@@ -31,8 +31,7 @@ async function criarClienteAsaas({ nome, email, cpf, telefone }) {
   });
 }
 
-async function criarAssinaturaAsaas(customerId) {
-  const valor = Number(process.env.ASSINATURA_VALOR_MENSAL || '89.90');
+async function criarAssinaturaAsaas(customerId, valor) {
   const hoje = new Date().toISOString().slice(0, 10);
 
   return chamarAsaas('/subscriptions', {
@@ -48,11 +47,18 @@ async function criarAssinaturaAsaas(customerId) {
   });
 }
 
-// Pega o link de pagamento da primeira cobrança gerada pela assinatura
-async function buscarLinkPrimeiraCobranca(subscriptionId) {
-  const dados = await chamarAsaas(`/payments?subscription=${subscriptionId}`);
-  const primeira = dados.data?.[0];
-  return primeira?.invoiceUrl || null;
+// Muda o valor de UM pagamento específico (usado pro cupom "só primeira cobrança")
+async function atualizarValorPagamento(paymentId, novoValor) {
+  return chamarAsaas(`/payments/${paymentId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ value: novoValor }),
+  });
 }
 
-module.exports = { criarClienteAsaas, criarAssinaturaAsaas, buscarLinkPrimeiraCobranca };
+// Pega a primeira cobrança gerada pela assinatura (id + link de pagamento)
+async function buscarPrimeiraCobranca(subscriptionId) {
+  const dados = await chamarAsaas(`/payments?subscription=${subscriptionId}`);
+  return dados.data?.[0] || null;
+}
+
+module.exports = { criarClienteAsaas, criarAssinaturaAsaas, buscarPrimeiraCobranca, atualizarValorPagamento };
