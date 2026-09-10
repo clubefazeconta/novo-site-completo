@@ -44,11 +44,12 @@ router.post('/criar', async (req, res) => {
     // Cria a assinatura no Asaas
     const assinaturaAsaas = await criarAssinaturaAsaas(asaasCustomerId);
 
-    // Salva localmente (status inicial; o webhook vai manter atualizado depois)
+    // Nasce sempre "aguardando pagamento" — só vira ACTIVE quando o
+    // webhook confirmar que a cobrança foi paga (ver routes/webhooks.js)
     await pool.query(
       `INSERT INTO assinaturas (cliente_id, asaas_subscription_id, status, data_inicio)
-       VALUES ($1, $2, $3, NOW())`,
-      [clienteId, assinaturaAsaas.id, assinaturaAsaas.status || 'PENDING']
+       VALUES ($1, $2, 'AGUARDANDO_PAGAMENTO', NOW())`,
+      [clienteId, assinaturaAsaas.id]
     );
 
     const linkPagamento = await buscarLinkPrimeiraCobranca(assinaturaAsaas.id);
