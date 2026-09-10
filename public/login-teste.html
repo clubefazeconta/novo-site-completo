@@ -129,7 +129,16 @@ async function adicionarMembro() {
 async function listarMembros() {
   document.getElementById('resultado').textContent = 'Carregando...';
   const res = await fetch('/area-cliente/membros');
-  document.getElementById('resultado').textContent = 'Status: ' + res.status + '\n' + await res.text();
+  const membros = await res.json();
+  const linhas = membros.map((m) =>
+    `${m.id}: ${m.nome} <button onclick="apagarMembro(${m.id})">apagar</button>`
+  ).join('\n');
+  document.getElementById('resultado').innerHTML = 'Status: ' + res.status + '\n' + (linhas || '(nenhum membro)');
+}
+
+async function apagarMembro(id) {
+  await fetch(`/area-cliente/membros/${id}`, { method: 'DELETE' });
+  listarMembros();
 }
 
 async function salvarEndereco() {
