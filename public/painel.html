@@ -49,7 +49,10 @@
   <div id="config-lista"></div>
 
   <h2>Cores do diário</h2>
-  <input id="cor-tipo" placeholder="tipo (disco ou elastico)">
+  <select id="cor-tipo">
+    <option value="disco">Disco</option>
+    <option value="elastico">Elástico</option>
+  </select>
   <input id="cor-nome" placeholder="nome da cor">
   <input id="cor-hex" placeholder="#hex (opcional)">
   <button onclick="cadastrarCor()">Cadastrar cor</button>
