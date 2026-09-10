@@ -133,7 +133,7 @@ async function verFicha(clienteId) {
   const div = document.getElementById('ficha-cliente');
 
   const membrosHtml = dados.membrosFamilia.length
-    ? dados.membrosFamilia.map((m) => `<li>${m.nome}${m.data_nascimento ? ' — ' + formatarData(m.data_nascimento) : ''}</li>`).join('')
+    ? dados.membrosFamilia.map((m) => `<li>${m.nome}${m.genero ? ' (' + m.genero + ')' : ''}${m.data_nascimento ? ' — ' + formatarData(m.data_nascimento) : ''}</li>`).join('')
     : '<li>Nenhum membro cadastrado</li>';
 
   const end = dados.endereco;
@@ -141,11 +141,17 @@ async function verFicha(clienteId) {
     ? `${end.logradouro}, ${end.numero || 's/n'} — ${end.bairro || ''}, ${end.cidade || ''}/${end.estado || ''} — CEP ${end.cep || '-'}`
     : 'Nenhum endereço cadastrado';
 
+  const a = dados.assinatura;
+  const personalizacaoHtml = a
+    ? `Disco: ${a.disco_nome || '-'} · Elástico: ${a.elastico_nome || '-'}`
+    : 'Sem assinatura ainda';
+
   div.style.display = 'block';
   div.innerHTML = `
     <h2 style="margin-top:0;">${dados.cliente.nome}</h2>
     <p>${dados.cliente.email} · ${dados.cliente.telefone || 'sem telefone'} · CPF ${dados.cliente.cpf || '-'}</p>
     <p><strong>Endereço:</strong> ${enderecoHtml}</p>
+    <p><strong>Personalização do diário:</strong> ${personalizacaoHtml}</p>
     <p><strong>Membros da família:</strong></p>
     <ul>${membrosHtml}</ul>
   `;

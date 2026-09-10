@@ -192,17 +192,22 @@ router.get('/clientes/:id/ficha', async (req, res) => {
     if (cliente.rows.length === 0) return res.status(404).json({ erro: 'Cliente não encontrado' });
 
     const membros = await pool.query(
-      'SELECT id, nome, data_nascimento FROM membros_familia WHERE cliente_id = $1 ORDER BY id',
+      'SELECT id, nome, data_nascimento, genero FROM membros_familia WHERE cliente_id = $1 ORDER BY id',
       [clienteId]
     );
     const endereco = await pool.query(
       'SELECT * FROM enderecos WHERE cliente_id = $1 AND padrao = true LIMIT 1',
       [clienteId]
     );
-    const assinatura = await pool.query(
-      'SELECT id, status, data_inicio, proxima_cobranca FROM assinaturas WHERE cliente_id = $1 ORDER BY data_inicio DESC LIMIT 1',
-      [clienteId]
-    );
+    const assinatura = await pool.query(`
+      SELECT a.id, a.status, a.data_inicio, a.proxima_cobranca,
+             disco.nome AS disco_nome, elastico.nome AS elastico_nome
+      FROM assinaturas a
+      LEFT JOIN cores_diario disco ON disco.id = a.disco_cor_id
+      LEFT JOIN cores_diario elastico ON elastico.id = a.elastico_cor_id
+      WHERE a.cliente_id = $1
+      ORDER BY a.data_inicio DESC LIMIT 1
+    `, [clienteId]);
 
     res.json({
       cliente: cliente.rows[0],
