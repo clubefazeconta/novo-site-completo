@@ -20,6 +20,9 @@
   <input id="codigo" type="text" placeholder="código recebido por e-mail">
   <button onclick="verificarCodigo()">Entrar</button>
 
+  <h1>3. Criar assinatura (depois de logado)</h1>
+  <button onclick="criarAssinatura()">Criar assinatura de teste</button>
+
   <div id="resultado">O resultado aparece aqui.</div>
 
 <script>
@@ -49,6 +52,15 @@ async function verificarCodigo() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, codigo }),
     });
+    const texto = await res.text();
+    document.getElementById('resultado').textContent = 'Status: ' + res.status + '\n' + texto;
+  } catch (err) {
+    document.getElementById('resultado').textContent = 'Erro no navegador: ' + err.message;
+  }
+}async function criarAssinatura() {
+  document.getElementById('resultado').textContent = 'Criando assinatura...';
+  try {
+    const res = await fetch('/assinatura/criar', { method: 'POST' });
     const texto = await res.text();
     document.getElementById('resultado').textContent = 'Status: ' + res.status + '\n' + texto;
   } catch (err) {
