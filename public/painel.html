@@ -67,6 +67,15 @@ async function login() {
   }
 }
 
+function formatarData(dataISO) {
+  if (!dataISO) return '-';
+  // Pega só a parte "AAAA-MM-DD" e remonta como texto, sem passar por
+  // new Date() — isso evita o problema de fuso horário que empurra a
+  // data um dia pra trás na exibição.
+  const [ano, mes, dia] = dataISO.slice(0, 10).split('-');
+  return `${dia}/${mes}/${ano}`;
+}
+
 async function carregarAssinaturas() {
   const res = await fetch('/admin/assinaturas');
   const dados = await res.json();
@@ -79,7 +88,7 @@ async function carregarAssinaturas() {
       <td>${a.email}</td>
       <td class="status-${a.status_assinatura}">${a.status_assinatura}</td>
       <td class="status-${a.status_ultimo_pagamento || ''}">${a.status_ultimo_pagamento || '-'}</td>
-      <td>${a.vencimento_ultimo_pagamento ? new Date(a.vencimento_ultimo_pagamento).toLocaleDateString('pt-BR') : '-'}</td>
+      <td>${formatarData(a.vencimento_ultimo_pagamento)}</td>
     `;
     corpo.appendChild(linha);
   });
