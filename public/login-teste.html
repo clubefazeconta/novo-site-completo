@@ -20,18 +20,18 @@
   <input id="codigo" type="text" placeholder="código recebido por e-mail">
   <button onclick="verificarCodigo()">Entrar</button>
 
-  <h1>3. Criar assinatura (depois de logado)</h1>
-  <input id="a-cupom" placeholder="cupom (opcional)">
-  <input id="a-disco" placeholder="ID cor do disco (opcional)">
-  <input id="a-elastico" placeholder="ID cor do elástico (opcional)">
-  <button onclick="criarAssinatura()">Criar assinatura de teste</button>
-
-  <h1>4. Membro da família</h1>
+  <h1>3. Membro da família</h1>
   <input id="m-nome" placeholder="nome do membro">
   <input id="m-nascimento" type="date">
   <input id="m-genero" placeholder="gênero">
   <button onclick="adicionarMembro()">Adicionar</button>
   <button onclick="listarMembros()">Listar membros</button>
+
+  <h1>4. Criar assinatura (depois de cadastrar os membros)</h1>
+  <input id="a-cupom" placeholder="cupom (opcional)">
+  <select id="a-disco"><option value="">cor do disco</option></select>
+  <select id="a-elastico"><option value="">cor do elástico</option></select>
+  <button onclick="criarAssinatura()">Criar assinatura de teste</button>
 
   <h1>5. Endereço</h1>
   <input id="e-cep" placeholder="CEP">
@@ -73,10 +73,27 @@ async function verificarCodigo() {
     });
     const texto = await res.text();
     document.getElementById('resultado').textContent = 'Status: ' + res.status + '\n' + texto;
+    if (res.ok) carregarCoresDisponiveis();
   } catch (err) {
     document.getElementById('resultado').textContent = 'Erro no navegador: ' + err.message;
   }
-}async function criarAssinatura() {
+}
+
+async function carregarCoresDisponiveis() {
+  const res = await fetch('/area-cliente/cores-disponiveis');
+  const cores = await res.json();
+  const selectDisco = document.getElementById('a-disco');
+  const selectElastico = document.getElementById('a-elastico');
+  selectDisco.innerHTML = '<option value="">cor do disco</option>';
+  selectElastico.innerHTML = '<option value="">cor do elástico</option>';
+  cores.forEach((c) => {
+    const opcao = `<option value="${c.id}">${c.nome}</option>`;
+    if (c.tipo === 'disco') selectDisco.insertAdjacentHTML('beforeend', opcao);
+    if (c.tipo === 'elastico') selectElastico.insertAdjacentHTML('beforeend', opcao);
+  });
+}
+
+async function criarAssinatura() {
   document.getElementById('resultado').textContent = 'Criando assinatura...';
   const corpo = {
     cupomCodigo: document.getElementById('a-cupom').value || undefined,
@@ -94,7 +111,9 @@ async function verificarCodigo() {
   } catch (err) {
     document.getElementById('resultado').textContent = 'Erro no navegador: ' + err.message;
   }
-}async function adicionarMembro() {
+}
+
+async function adicionarMembro() {
   const nome = document.getElementById('m-nome').value;
   const data_nascimento = document.getElementById('m-nascimento').value;
   const genero = document.getElementById('m-genero').value;

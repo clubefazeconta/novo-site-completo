@@ -116,6 +116,18 @@ router.put('/endereco', async (req, res) => {
   }
 });
 
+router.get('/cores-disponiveis', async (req, res) => {
+  try {
+    const resultado = await pool.query(
+      'SELECT id, tipo, nome, cor_hex FROM cores_diario WHERE disponivel = true ORDER BY tipo, nome'
+    );
+    res.json(resultado.rows);
+  } catch (err) {
+    console.error('Erro ao listar cores disponíveis:', err);
+    res.status(500).json({ erro: 'Erro interno ao listar cores' });
+  }
+});
+
 router.get('/boxes', async (req, res) => {
   const clienteId = req.clienteId; // preenchido pelo middleware exigirLogin
   try {
