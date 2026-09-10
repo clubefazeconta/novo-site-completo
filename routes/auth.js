@@ -13,6 +13,7 @@ function gerarCodigo() {
 router.post('/solicitar-codigo', async (req, res) => {
   const { email } = req.body;
   if (!email) return res.status(400).json({ erro: 'email é obrigatório' });
+  console.log(`[solicitar-codigo] pedido recebido pra ${email}`);
 
   try {
     const clienteResult = await pool.query('SELECT id FROM clientes WHERE email = $1', [email]);
@@ -32,7 +33,9 @@ router.post('/solicitar-codigo', async (req, res) => {
       [clienteId, codigo, expiraEm]
     );
 
+    console.log(`[solicitar-codigo] código gerado, tentando enviar e-mail...`);
     await enviarCodigoLogin(email, codigo);
+    console.log(`[solicitar-codigo] e-mail enviado com sucesso`);
 
     res.json({ mensagem: 'Código enviado pro seu e-mail.' });
   } catch (err) {
