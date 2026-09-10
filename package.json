@@ -1,0 +1,21 @@
+{
+  "name": "faz-conta-site",
+  "version": "1.0.0",
+  "description": "Ambiente unificado Faz&Conta — site, área do cliente, assinaturas",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "migrate": "node scripts/migrate.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "pg": "^8.13.1",
+    "dotenv": "^16.4.5",
+    "cookie-parser": "^1.4.7",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7"
+  }
+}
