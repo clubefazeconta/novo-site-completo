@@ -33,7 +33,7 @@ async function criarClienteAsaas({ nome, email, cpf, telefone }) {
 
 async function criarAssinaturaAsaas(customerId) {
   const valor = Number(process.env.ASSINATURA_VALOR_MENSAL || '89.90');
-  const amanha = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const hoje = new Date().toISOString().slice(0, 10);
 
   return chamarAsaas('/subscriptions', {
     method: 'POST',
@@ -41,7 +41,7 @@ async function criarAssinaturaAsaas(customerId) {
       customer: customerId,
       billingType: 'UNDEFINED', // cliente escolhe Pix, boleto ou cartão no checkout
       value: valor,
-      nextDueDate: amanha,
+      nextDueDate: hoje,
       cycle: 'MONTHLY',
       description: 'Assinatura Faz & Conta',
     }),
