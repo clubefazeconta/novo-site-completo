@@ -39,7 +39,7 @@ async function criarAssinaturaAsaas(customerId) {
     method: 'POST',
     body: JSON.stringify({
       customer: customerId,
-      billingType: 'UNDEFINED', // cliente escolhe Pix, boleto ou cartão no checkout
+      billingType: 'CREDIT_CARD',
       value: valor,
       nextDueDate: hoje,
       cycle: 'MONTHLY',
