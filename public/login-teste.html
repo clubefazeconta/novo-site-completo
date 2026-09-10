@@ -25,25 +25,35 @@
 <script>
 async function solicitarCodigo() {
   const email = document.getElementById('email').value;
-  const res = await fetch('/auth/solicitar-codigo', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email }),
-  });
-  const data = await res.json();
-  document.getElementById('resultado').textContent = JSON.stringify(data, null, 2);
+  document.getElementById('resultado').textContent = 'Enviando...';
+  try {
+    const res = await fetch('/auth/solicitar-codigo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const texto = await res.text();
+    document.getElementById('resultado').textContent = 'Status: ' + res.status + '\n' + texto;
+  } catch (err) {
+    document.getElementById('resultado').textContent = 'Erro no navegador: ' + err.message;
+  }
 }
 
 async function verificarCodigo() {
   const email = document.getElementById('email').value;
   const codigo = document.getElementById('codigo').value;
-  const res = await fetch('/auth/verificar-codigo', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, codigo }),
-  });
-  const data = await res.json();
-  document.getElementById('resultado').textContent = JSON.stringify(data, null, 2);
+  document.getElementById('resultado').textContent = 'Verificando...';
+  try {
+    const res = await fetch('/auth/verificar-codigo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, codigo }),
+    });
+    const texto = await res.text();
+    document.getElementById('resultado').textContent = 'Status: ' + res.status + '\n' + texto;
+  } catch (err) {
+    document.getElementById('resultado').textContent = 'Erro no navegador: ' + err.message;
+  }
 }
 </script>
 </body>
