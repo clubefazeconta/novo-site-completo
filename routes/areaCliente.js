@@ -3,16 +3,8 @@ const pool = require('../db');
 
 const router = express.Router();
 
-// TODO (Fase 2): trocar `req.query.cliente_id` por `req.cliente_id`,
-// vindo do middleware de sessão do login por código. Por enquanto aceita
-// via query string só pra dar pra testar a rota isoladamente.
 router.get('/boxes', async (req, res) => {
-  const clienteId = req.query.cliente_id;
-
-  if (!clienteId) {
-    return res.status(400).json({ erro: 'cliente_id é obrigatório (temporário até a Fase 2)' });
-  }
-
+  const clienteId = req.clienteId; // preenchido pelo middleware exigirLogin
   try {
     // Box atual = a de mes_referencia mais recente do cliente
     const atualResult = await pool.query(

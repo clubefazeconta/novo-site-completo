@@ -3,11 +3,15 @@ const express = require('express');
 const cookieParser = require('cookie-parser');
 const pool = require('./db');
 const areaClienteRoutes = require('./routes/areaCliente');
+const authRoutes = require('./routes/auth');
+const { exigirLogin } = require('./middleware/auth');
 
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
-app.use('/area-cliente', areaClienteRoutes);
+app.use(express.static('public'));
+app.use('/auth', authRoutes);
+app.use('/area-cliente', exigirLogin, areaClienteRoutes);
 
 // Evita que um erro solto derrube o processo inteiro no Railway
 // (mesma lição já aprendida no Painel Arello)

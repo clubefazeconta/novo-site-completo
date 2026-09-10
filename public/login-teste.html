@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Teste de Login — Faz & Conta</title>
+<style>
+  body { font-family: sans-serif; background: #FDF9EF; color: #1E3A5F; max-width: 400px; margin: 60px auto; padding: 0 20px; }
+  h1 { font-size: 20px; }
+  input { width: 100%; padding: 10px; margin: 8px 0; border-radius: 12px; border: 1px solid #ccc; box-sizing: border-box; }
+  button { width: 100%; padding: 10px; margin: 8px 0; border-radius: 50px; border: none; background: #F47C5A; color: white; font-weight: bold; cursor: pointer; }
+  #resultado { margin-top: 16px; padding: 10px; border-radius: 12px; background: #eee; white-space: pre-wrap; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>1. Pedir código</h1>
+  <input id="email" type="email" placeholder="seu e-mail cadastrado">
+  <button onclick="solicitarCodigo()">Enviar código</button>
+
+  <h1>2. Confirmar código</h1>
+  <input id="codigo" type="text" placeholder="código recebido por e-mail">
+  <button onclick="verificarCodigo()">Entrar</button>
+
+  <div id="resultado">O resultado aparece aqui.</div>
+
+<script>
+async function solicitarCodigo() {
+  const email = document.getElementById('email').value;
+  const res = await fetch('/auth/solicitar-codigo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  const data = await res.json();
+  document.getElementById('resultado').textContent = JSON.stringify(data, null, 2);
+}
+
+async function verificarCodigo() {
+  const email = document.getElementById('email').value;
+  const codigo = document.getElementById('codigo').value;
+  const res = await fetch('/auth/verificar-codigo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, codigo }),
+  });
+  const data = await res.json();
+  document.getElementById('resultado').textContent = JSON.stringify(data, null, 2);
+}
+</script>
+</body>
+</html>
