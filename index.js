@@ -7,6 +7,7 @@ const authRoutes = require('./routes/auth');
 const assinaturaRoutes = require('./routes/assinatura');
 const webhookRoutes = require('./routes/webhooks');
 const adminRoutes = require('./routes/admin');
+const publicoRoutes = require('./routes/publico');
 const { exigirLogin } = require('./middleware/auth');
 
 const app = express();
@@ -18,6 +19,7 @@ app.use('/area-cliente', exigirLogin, areaClienteRoutes);
 app.use('/assinatura', exigirLogin, assinaturaRoutes);
 app.use('/webhooks', webhookRoutes);
 app.use('/admin', adminRoutes);
+app.use('/publico', publicoRoutes);
 
 // Evita que um erro solto derrube o processo inteiro no Railway
 // (mesma lição já aprendida no Painel Arello)
