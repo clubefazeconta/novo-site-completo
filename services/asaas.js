@@ -109,7 +109,7 @@ async function criarCheckoutAvulso(customerId, valor, descricao, externalReferen
         cancelUrl: `${base}/carrinho.html?status=cancelado`,
         expiredUrl: `${base}/carrinho.html?status=expirado`,
       },
-      items: [{ name: 'Faz & Conta — primeira cobrança', description: descricao, quantity: 1, value: valor }],
+      items: [{ name: 'Faz & Conta', description: descricao, quantity: 1, value: valor }],
     }),
   });
 }
