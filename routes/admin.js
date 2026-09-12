@@ -181,6 +181,20 @@ router.put('/cupons/:id/ativo', async (req, res) => {
   }
 });
 
+// Apaga TODOS os dados de clientes e tudo que depende deles (assinaturas,
+// pagamentos, membros, endereços, checkouts pendentes). NÃO apaga cores,
+// cupons nem configurações — isso é config do produto, não dado de teste.
+// Só existe pra facilitar testar do zero — tirar depois que estabilizar.
+router.post('/reset-tudo', async (req, res) => {
+  try {
+    await pool.query('TRUNCATE clientes CASCADE');
+    res.json({ mensagem: 'Todos os clientes, assinaturas, pagamentos, membros e endereços foram apagados. Cores, cupons e configurações continuam do jeito que estavam.' });
+  } catch (err) {
+    console.error('Erro ao resetar dados:', err);
+    res.status(500).json({ erro: 'Erro interno ao resetar' });
+  }
+});
+
 // Ficha detalhada de um cliente: perfil, membros da família, endereço e assinatura
 router.get('/clientes/:id/ficha', async (req, res) => {
   const clienteId = req.params.id;

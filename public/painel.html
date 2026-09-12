@@ -44,6 +44,10 @@
 
   <div id="ficha-cliente" style="display:none; background:white; border-radius:16px; padding:16px; margin-top:16px;"></div>
 
+  <h2 style="color:#c0392b;">⚠️ Zona de teste</h2>
+  <p style="font-size:13px;">Apaga todos os clientes, assinaturas, pagamentos, membros e endereços — pra recomeçar do zero. Cores, cupons e configurações de preço NÃO são apagados. Isso é definitivo, sem volta.</p>
+  <button style="background:#c0392b;" onclick="resetarTudo()">Apagar tudo e recomeçar</button>
+
   <h2>Configurações de preço</h2>
   <button onclick="carregarConfiguracoes()">Carregar</button>
   <div id="config-lista"></div>
@@ -259,6 +263,14 @@ async function mudarCupomAtivo(id, ativo) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ativo }),
   });
+}
+async function resetarTudo() {
+  if (!confirm('Isso apaga TODOS os clientes, assinaturas e pagamentos. Sem volta. Tem certeza?')) return;
+  if (!confirm('Confirma de novo: apagar tudo mesmo?')) return;
+  const res = await fetch('/admin/reset-tudo', { method: 'POST' });
+  const dados = await res.json();
+  alert(dados.mensagem || dados.erro);
+  carregarAssinaturas();
 }
 </script>
 </body>
