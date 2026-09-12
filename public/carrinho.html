@@ -44,14 +44,7 @@
   }
   .subtitulo { font-size: 13px; color: rgba(30,58,95,.7); margin: 6px 0 16px; }
 
-  /* trilha de progresso */
-  #trilha { display: flex; align-items: center; justify-content: center; gap: 6px; }
-  .ponto { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 12px; background: white; color: rgba(30,58,95,.35);
-    border: 2px solid rgba(30,58,95,.15); transition: all .2s ease; }
-  .ponto.feito { background: var(--marinho); color: white; border-color: var(--marinho); }
-  .ponto.atual { background: var(--coral); color: white; border-color: var(--coral); }
-  .trilha-linha { width: 16px; height: 2px; background: rgba(30,58,95,.15); }
+  /* (trilha de progresso removida — os próprios cards já mostram o progresso) */
 
   /* layout em 2 colunas */
   .carrinho-grid { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: 1.3fr 1fr; gap: 22px; align-items: start; }
@@ -63,7 +56,6 @@
   .etapa-numero { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; background: rgba(30,58,95,.08); color: var(--marinho);
     display: flex; align-items: center; justify-content: center; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 14px; }
   .etapa-card.concluida .etapa-numero { background: #1a7a3a; color: white; }
-  .etapa-card.concluida .etapa-numero::before { content: '✓'; }
   .etapa-card.aberta .etapa-numero { background: var(--coral); color: white; }
   .etapa-titulo { flex: 1; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 15px; }
   .etapa-seta { font-size: 13px; color: rgba(30,58,95,.4); transition: transform .2s ease; }
@@ -131,15 +123,6 @@
 
 <div class="topo">
   <h1>Assinar Faz &amp; Conta</h1>
-  <div id="trilha">
-    <div class="ponto" data-ponto="1">1</div>
-    <div class="trilha-linha"></div>
-    <div class="ponto" data-ponto="2">2</div>
-    <div class="trilha-linha"></div>
-    <div class="ponto" data-ponto="3">3</div>
-    <div class="trilha-linha"></div>
-    <div class="ponto" data-ponto="4">4</div>
-  </div>
 </div>
 
 <div class="carrinho-grid">
@@ -149,7 +132,7 @@
     <!-- Etapa 1: cores -->
     <div class="etapa-card aberta" id="card-1">
       <div class="etapa-cabecalho" onclick="abrirEtapa(1)">
-        <div class="etapa-numero"></div>
+        <div class="etapa-numero" id="numero-1">1</div>
         <div class="etapa-titulo">Escolha as cores do Diário</div>
         <div class="etapa-seta">▾</div>
       </div>
@@ -181,7 +164,7 @@
     <!-- Etapa 2: membros -->
     <div class="etapa-card" id="card-2">
       <div class="etapa-cabecalho" onclick="abrirEtapa(2)">
-        <div class="etapa-numero"></div>
+        <div class="etapa-numero" id="numero-2">2</div>
         <div class="etapa-titulo">Membros da família</div>
         <div class="etapa-seta">▾</div>
       </div>
@@ -210,7 +193,7 @@
     <!-- Etapa 3: cadastro -->
     <div class="etapa-card" id="card-3">
       <div class="etapa-cabecalho" onclick="abrirEtapa(3)">
-        <div class="etapa-numero"></div>
+        <div class="etapa-numero" id="numero-3">3</div>
         <div class="etapa-titulo">Seus dados</div>
         <div class="etapa-seta">▾</div>
       </div>
@@ -225,7 +208,8 @@
         <label>CPF</label>
         <input id="c-cpf" placeholder="CPF">
         <label>Endereço de entrega</label>
-        <input id="c-cep" placeholder="CEP">
+        <input id="c-cep" placeholder="CEP" oninput="buscarCep(this.value)">
+        <div id="cep-status" style="font-size:12px; color:rgba(30,58,95,.6); margin:-2px 0 4px;"></div>
         <input id="c-logradouro" placeholder="rua">
         <input id="c-numero" placeholder="número">
         <input id="c-bairro" placeholder="bairro">
@@ -247,7 +231,7 @@
     <!-- Etapa 4: pagamento -->
     <div class="etapa-card" id="card-4">
       <div class="etapa-cabecalho" onclick="abrirEtapa(4)">
-        <div class="etapa-numero"></div>
+        <div class="etapa-numero" id="numero-4">4</div>
         <div class="etapa-titulo">Pagamento</div>
         <div class="etapa-seta">▾</div>
       </div>
@@ -269,26 +253,8 @@
   <div class="coluna-resumo">
     <div class="resumo-card">
       <h2 style="margin-bottom:14px;">Sua box</h2>
-
-      <div class="resumo-secao" id="resumo-cores">
-        <h3>Personalização</h3>
-        <p class="resumo-vazio">Escolha as cores na etapa 1</p>
-      </div>
-
-      <div class="resumo-secao" id="resumo-membros">
-        <h3>Membros da família</h3>
-        <p class="resumo-vazio">Adicione na etapa 2</p>
-      </div>
-
-      <div class="resumo-secao" id="resumo-entrega">
-        <h3>Entrega</h3>
-        <p class="resumo-vazio">Preencha na etapa 3</p>
-      </div>
-
-      <div class="resumo-secao" id="resumo-valores">
-        <h3>Valores</h3>
-        <p class="resumo-vazio">Aparece depois da etapa 2</p>
-      </div>
+      <p class="resumo-vazio" id="resumo-vazio-geral">Vai se montando aqui conforme você preenche as etapas ao lado ✨</p>
+      <div id="resumo-secoes"></div>
     </div>
   </div>
 
@@ -302,19 +268,27 @@ let discoCorId, elasticoCorId;
 let coresCarregadas = [];
 let etapaMaxLiberada = 1;
 
+function definirSecaoResumo(id, html) {
+  document.getElementById('resumo-vazio-geral').style.display = 'none';
+  let secao = document.getElementById(id);
+  if (!secao) {
+    secao = document.createElement('div');
+    secao.className = 'resumo-secao';
+    secao.id = id;
+    document.getElementById('resumo-secoes').appendChild(secao);
+  }
+  secao.innerHTML = html;
+}
 function abrirEtapa(numero) {
   if (numero > etapaMaxLiberada) return; // não deixa pular pra etapa que ainda não foi liberada
   document.querySelectorAll('.etapa-card').forEach((c) => c.classList.remove('aberta'));
   document.getElementById('card-' + numero).classList.add('aberta');
-  document.querySelectorAll('.ponto').forEach((p) => {
-    const n = Number(p.dataset.ponto);
-    p.classList.toggle('feito', n < etapaMaxLiberada || (n < numero));
-    p.classList.toggle('atual', n === numero);
-  });
 }
 
 function marcarConcluida(numero) {
-  document.getElementById('card-' + numero).classList.add('concluida');
+  const card = document.getElementById('card-' + numero);
+  card.classList.add('concluida');
+  document.getElementById('numero-' + numero).textContent = '✓';
 }
 
 function confirmarEtapa(numero) {
@@ -372,11 +346,11 @@ function nomeCor(tipo, id) {
 function atualizarResumoCores() {
   const disco = nomeCor('disco', discoCorId);
   const elastico = nomeCor('elastico', elasticoCorId);
-  document.getElementById('resumo-cores').innerHTML = `
+  definirSecaoResumo('resumo-cores', `
     <h3>Personalização</h3>
     ${disco ? `<div class="resumo-cor-linha"><div class="resumo-cor-bolinha" style="background:${disco.hex || '#ccc'};"></div> Disco: ${disco.nome}</div>` : ''}
     ${elastico ? `<div class="resumo-cor-linha"><div class="resumo-cor-bolinha" style="background:${elastico.hex || '#ccc'};"></div> Elástico: ${elastico.nome}</div>` : ''}
-  `;
+  `);
 }
 
 function adicionarMembroLocal() {
@@ -392,9 +366,17 @@ function adicionarMembroLocal() {
   renderizarMembros();
 }
 
+function avatarMembro(genero) {
+  const cor = genero === 'Masculino' ? 'var(--celeste)' : genero === 'Feminino' ? 'var(--coral)' : '#B8C2CC';
+  return `<svg width="26" height="26" viewBox="0 0 24 24" style="flex:0 0 auto;"><circle cx="12" cy="12" r="12" fill="${cor}"></circle><circle cx="12" cy="9.5" r="3.6" fill="white"></circle><path d="M4.5 20c1-3.6 4-5.4 7.5-5.4s6.5 1.8 7.5 5.4" fill="white"></path></svg>`;
+}
+
 function renderizarMembros() {
   document.getElementById('lista-membros').innerHTML = membrosLocais
-    .map((m, i) => `<div class="membro-card">${m.nome}${m.genero ? ' — ' + m.genero : ''} <button class="secundario" onclick="removerMembroLocal(${i})">remover</button></div>`)
+    .map((m, i) => `<div class="membro-card">
+        <span style="display:flex; align-items:center; gap:8px;">${avatarMembro(m.genero)} ${m.nome}${m.genero ? ' — ' + m.genero : ''}</span>
+        <button class="secundario" onclick="removerMembroLocal(${i})">remover</button>
+      </div>`)
     .join('');
 }
 
@@ -404,13 +386,14 @@ function removerMembroLocal(i) {
 }
 
 function atualizarResumoMembros() {
-  const el = document.getElementById('resumo-membros');
   if (membrosLocais.length === 0) {
-    el.innerHTML = `<h3>Membros da família</h3><p class="resumo-vazio">Nenhum membro extra adicionado</p>`;
+    definirSecaoResumo('resumo-membros', `<h3>Membros da família</h3><p class="resumo-vazio">Nenhum membro extra adicionado</p>`);
     return;
   }
-  el.innerHTML = `<h3>Membros da família</h3>` +
-    membrosLocais.map((m) => `<div class="resumo-membro-linha">• ${m.nome}${m.genero ? ' — ' + m.genero : ''}</div>`).join('');
+  const linhas = membrosLocais.map((m) => `
+    <div class="resumo-membro-linha" style="display:flex; align-items:center; gap:8px;">${avatarMembro(m.genero)} ${m.nome}${m.genero ? ' — ' + m.genero : ''}</div>
+  `).join('');
+  definirSecaoResumo('resumo-membros', `<h3>Membros da família</h3>${linhas}`);
 }
 
 function calcularValorBase() {
@@ -460,13 +443,13 @@ function atualizarResumoValores() {
     linhaCupom = `<div id="resumo-linha-total"><span>${rotulo}</span><span>- R$ ${desconto.toFixed(2)}</span></div>`;
   }
 
-  document.getElementById('resumo-valores').innerHTML = `
+  definirSecaoResumo('resumo-valores', `
     <h3>Valores</h3>
     <div id="resumo-linha-total"><span>Valor base</span><span>R$ ${window.configPreco.valorBaseAssinatura.toFixed(2)}</span></div>
     <div id="resumo-linha-total"><span>${extras} membro(s) extra</span><span>R$ ${(extras * window.configPreco.valorPorMembroExtra).toFixed(2)}</span></div>
     ${linhaCupom}
     <div id="resumo-linha-total" class="total"><span>Total ${cupomAplicado?.aplicacao === 'PRIMEIRO_PAGAMENTO' ? 'do primeiro mês' : 'mensal'}</span><span>R$ ${valorFinal.toFixed(2)}</span></div>
-  `;
+  `);
 }
 
 function atualizarResumoEntrega() {
@@ -476,11 +459,35 @@ function atualizarResumoEntrega() {
   const bairro = document.getElementById('c-bairro').value;
   const cidade = document.getElementById('c-cidade').value;
   const estado = document.getElementById('c-estado').value;
-  document.getElementById('resumo-entrega').innerHTML = `
+  definirSecaoResumo('resumo-entrega', `
     <h3>Entrega</h3>
     <p style="font-size:13px; margin:2px 0;">${nome}</p>
     <p style="font-size:13px; margin:2px 0; color:rgba(30,58,95,.75);">${rua}, ${numero || 's/n'} — ${bairro}<br>${cidade}/${estado}</p>
-  `;
+  `);
+}
+
+async function buscarCep(valor) {
+  const cep = valor.replace(/\D/g, '');
+  const status = document.getElementById('cep-status');
+  if (cep.length !== 8) { status.textContent = ''; return; }
+
+  status.textContent = 'Buscando endereço...';
+  try {
+    const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+    const dados = await res.json();
+    if (dados.erro) {
+      status.textContent = 'CEP não encontrado, preenche o endereço manual.';
+      return;
+    }
+    document.getElementById('c-logradouro').value = dados.logradouro || '';
+    document.getElementById('c-bairro').value = dados.bairro || '';
+    document.getElementById('c-cidade').value = dados.localidade || '';
+    document.getElementById('c-estado').value = dados.uf || '';
+    document.getElementById('c-numero').focus();
+    status.textContent = '✅ Endereço encontrado';
+  } catch (err) {
+    status.textContent = 'Não deu pra buscar o CEP agora, preenche manual.';
+  }
 }
 
 async function enviarCadastro() {
