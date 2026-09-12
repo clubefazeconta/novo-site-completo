@@ -140,15 +140,13 @@
         <p class="subtitulo">Personalize o disco e o elástico do Diário da Família.</p>
 
         <div class="preview-box">
-          <svg width="150" height="150" viewBox="0 0 200 200">
-            <rect x="10" y="60" width="180" height="120" rx="16" fill="#D9B98A"></rect>
-            <rect x="10" y="60" width="180" height="26" rx="16" fill="#C9A876"></rect>
-            <rect x="55" y="30" width="90" height="120" rx="10" fill="white" stroke="rgba(30,58,95,.15)"></rect>
-            <circle id="preview-disco" cx="63" cy="42" r="6" fill="#ccc"></circle>
-            <circle id="preview-disco-2" cx="63" cy="70" r="6" fill="#ccc"></circle>
-            <circle id="preview-disco-3" cx="63" cy="98" r="6" fill="#ccc"></circle>
-            <rect id="preview-elastico" x="96" y="26" width="8" height="128" rx="4" fill="#ccc"></rect>
-          </svg>
+          <div>
+            <img src="/images/diario-familia.png" alt="Diário da Família" style="width:220px; max-width:100%; border-radius:18px; box-shadow:0 10px 24px rgba(30,58,95,.15); display:block;">
+            <div style="display:flex; justify-content:center; gap:16px; margin-top:10px; font-size:12px; color:rgba(30,58,95,.7);">
+              <span style="display:flex; align-items:center; gap:6px;"><span id="preview-disco-chip" style="width:16px; height:16px; border-radius:50%; background:#ccc; display:inline-block; border:1px solid rgba(30,58,95,.15);"></span>disco</span>
+              <span style="display:flex; align-items:center; gap:6px;"><span id="preview-elastico-chip" style="width:16px; height:16px; border-radius:50%; background:#ccc; display:inline-block; border:1px solid rgba(30,58,95,.15);"></span>elástico</span>
+            </div>
+          </div>
         </div>
 
         <h3>Cor do disco</h3>
@@ -329,12 +327,10 @@ function selecionarCor(tipo, id, hex) {
 
   if (tipo === 'disco') {
     discoCorId = id;
-    ['preview-disco', 'preview-disco-2', 'preview-disco-3'].forEach((elId) => {
-      document.getElementById(elId).setAttribute('fill', hex);
-    });
+    document.getElementById('preview-disco-chip').style.background = hex;
   } else {
     elasticoCorId = id;
-    document.getElementById('preview-elastico').setAttribute('fill', hex);
+    document.getElementById('preview-elastico-chip').style.background = hex;
   }
 }
 
