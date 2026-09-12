@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Assinar — Faz & Conta</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
     --coral: #F47C5A;
@@ -20,109 +20,128 @@
     background: var(--creme);
     color: var(--marinho);
     margin: 0;
-    padding: 28px 20px 60px;
+    padding: 0 0 60px;
   }
-  .topo { max-width: 920px; margin: 0 auto 20px; text-align: center; }
-  h1 {
-    font-family: 'Fredoka', sans-serif;
-    font-weight: 600;
-    font-size: 24px;
-    margin: 0 0 18px;
-  }
+
+  /* cabeçalho com a marca */
+  .cabecalho { background: white; border-bottom: 1px solid rgba(30,58,95,.08); padding: 18px 20px; text-align: center; margin-bottom: 28px; }
+  .logo { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: .02em; color: var(--marinho); }
+  .logo .amp { color: var(--coral); }
+  .logo .ponto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--amarelo); margin: 0 1px; }
+
+  .topo { max-width: 940px; margin: 0 auto 8px; padding: 0 20px; }
+
   h2 {
     font-family: 'Fredoka', sans-serif;
     font-weight: 600;
-    font-size: 17px;
+    font-size: 19px;
     margin: 0;
   }
   h3 {
     font-family: 'Fredoka', sans-serif;
     font-weight: 600;
     font-size: 15px;
-    margin: 0 0 6px;
+    margin: 0 0 8px;
     color: var(--marinho);
   }
-  .subtitulo { font-size: 13px; color: rgba(30,58,95,.7); margin: 6px 0 16px; }
-
-  /* (trilha de progresso removida — os próprios cards já mostram o progresso) */
+  .subtitulo { font-size: 13.5px; line-height: 1.5; color: rgba(30,58,95,.65); margin: 6px 0 18px; }
 
   /* layout em 2 colunas */
-  .carrinho-grid { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: 1.3fr 1fr; gap: 22px; align-items: start; }
+  .carrinho-grid { max-width: 940px; margin: 0 auto; padding: 0 20px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px; align-items: start; }
   @media (max-width: 760px) { .carrinho-grid { grid-template-columns: 1fr; } .coluna-resumo { order: -1; } }
 
   /* cards de etapa (acordeão) */
-  .etapa-card { background: white; border-radius: 20px; margin-bottom: 14px; box-shadow: 0 6px 18px rgba(30,58,95,.06); overflow: hidden; }
-  .etapa-cabecalho { display: flex; align-items: center; gap: 12px; padding: 16px 20px; cursor: pointer; user-select: none; }
-  .etapa-numero { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; background: rgba(30,58,95,.08); color: var(--marinho);
+  .etapa-card { background: white; border-radius: 22px; margin-bottom: 16px; border: 2px solid rgba(30,58,95,.07);
+    box-shadow: 0 4px 14px rgba(30,58,95,.04); overflow: hidden; transition: border-color .2s ease; }
+  .etapa-card.aberta { border-color: var(--coral); }
+  .etapa-card.concluida { border-color: rgba(26,122,58,.35); }
+  .etapa-cabecalho { display: flex; align-items: center; gap: 14px; padding: 18px 22px; cursor: pointer; user-select: none; }
+  .etapa-numero { width: 32px; height: 32px; flex: 0 0 auto; border-radius: 50%; background: rgba(30,58,95,.08); color: var(--marinho);
     display: flex; align-items: center; justify-content: center; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 14px; }
   .etapa-card.concluida .etapa-numero { background: #1a7a3a; color: white; }
   .etapa-card.aberta .etapa-numero { background: var(--coral); color: white; }
-  .etapa-titulo { flex: 1; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 15px; }
-  .etapa-seta { font-size: 13px; color: rgba(30,58,95,.4); transition: transform .2s ease; }
+  .etapa-titulo-grupo { flex: 1; }
+  .etapa-titulo { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .etapa-seta { font-size: 13px; color: rgba(30,58,95,.35); transition: transform .2s ease; }
   .etapa-card.aberta .etapa-seta { transform: rotate(180deg); }
-  .etapa-corpo { max-height: 0; overflow: hidden; transition: max-height .3s ease; padding: 0 20px; }
-  .etapa-card.aberta .etapa-corpo { max-height: 1400px; padding: 0 20px 20px; }
+  .etapa-corpo { max-height: 0; overflow: hidden; transition: max-height .35s ease; padding: 0 22px; }
+  .etapa-card.aberta .etapa-corpo { max-height: 1600px; padding: 0 22px 22px; }
 
-  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; color: rgba(30,58,95,.85); }
+  .campo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  label { display: block; font-size: 12.5px; font-weight: 700; margin: 12px 0 5px; color: rgba(30,58,95,.75); text-transform: uppercase; letter-spacing: .02em; }
   input, select {
-    width: 100%; padding: 12px 14px; margin: 0 0 4px; border-radius: 14px;
-    border: 1.5px solid rgba(30,58,95,.15); box-sizing: border-box; font-family: inherit; font-size: 15px;
+    width: 100%; padding: 13px 14px; margin: 0 0 4px; border-radius: 14px;
+    border: 1.5px solid rgba(30,58,95,.14); box-sizing: border-box; font-family: inherit; font-size: 15px;
     background: var(--creme); color: var(--marinho);
   }
-  input:focus, select:focus { outline: none; border-color: var(--coral); }
-  input::placeholder { color: rgba(30,58,95,.4); }
+  input:focus, select:focus { outline: none; border-color: var(--coral); background: white; }
+  input::placeholder { color: rgba(30,58,95,.38); }
 
   button {
-    padding: 12px 22px; border-radius: 50px; border: none; background: var(--coral); color: white;
-    font-family: 'Inter', sans-serif; font-weight: 600; font-size: 14px; cursor: pointer;
-    margin: 14px 8px 0 0; transition: transform .15s ease, box-shadow .15s ease;
+    padding: 13px 24px; border-radius: 50px; border: none; background: var(--coral); color: white;
+    font-family: 'Inter', sans-serif; font-weight: 700; font-size: 14px; cursor: pointer;
+    margin: 16px 8px 0 0; transition: transform .15s ease, box-shadow .15s ease;
   }
-  button:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(244,124,90,.3); }
-  button.secundario { background: transparent; color: var(--marinho); border: 1.5px solid var(--marinho); box-shadow: none; }
-  button.secundario:hover { box-shadow: 0 6px 14px rgba(30,58,95,.12); }
+  button:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(244,124,90,.32); }
+  button.secundario { background: transparent; color: var(--marinho); border: 1.5px solid rgba(30,58,95,.25); box-shadow: none; }
+  button.secundario:hover { box-shadow: 0 6px 14px rgba(30,58,95,.1); }
   button.full { width: 100%; margin-right: 0; }
 
-  /* prévia do diário, etapa 1 */
-  .preview-box { display: flex; justify-content: center; margin: 4px 0 14px; }
+  /* prévia da foto do produto */
+  .preview-box { display: flex; justify-content: center; margin: 4px 0 18px; }
 
   /* bolinhas de cor */
   .cores-grade { display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0 4px; }
-  .cor-opcao { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; width: 56px; }
-  .cor-bolinha { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(30,58,95,.12);
+  .cor-opcao { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; width: 58px; }
+  .cor-bolinha { width: 42px; height: 42px; border-radius: 50%; border: 2px solid rgba(30,58,95,.12);
     display: flex; align-items: center; justify-content: center; font-size: 16px; color: white; transition: transform .15s ease, border-color .15s ease; }
-  .cor-opcao:hover .cor-bolinha { transform: scale(1.06); }
+  .cor-opcao:hover .cor-bolinha { transform: scale(1.08); }
   .cor-opcao.selecionada .cor-bolinha { border-color: var(--marinho); box-shadow: 0 0 0 3px rgba(30,58,95,.12); }
-  .cor-nome { font-size: 12px; text-align: center; color: rgba(30,58,95,.8); }
+  .cor-nome { font-size: 11.5px; text-align: center; color: rgba(30,58,95,.75); }
+
+  /* crachás tipo "incluso" / "+R$" */
+  .badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 20px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+  .badge.incluso { background: rgba(140,201,240,.3); color: #1E3A5F; }
+  .badge.extra { background: rgba(244,124,90,.18); color: #b3502f; }
 
   .membro-card {
     background: var(--creme); border: 1.5px solid rgba(30,58,95,.1); border-radius: 16px;
-    padding: 10px 14px; margin: 8px 0; display: flex; align-items: center; justify-content: space-between; font-size: 14px;
+    padding: 12px 16px; margin: 10px 0;
   }
-  .membro-card button { margin: 0; padding: 6px 14px; font-size: 12px; }
+  .membro-card-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+  .membro-card-nome { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+  .membro-card button { margin: 0; padding: 5px 12px; font-size: 11.5px; }
 
-  #login-existente { margin-top: 16px; background: var(--amarelo); border-radius: 18px; padding: 16px; }
-  #login-existente p { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  #login-existente { margin-top: 18px; background: var(--amarelo); border-radius: 18px; padding: 18px; }
+  #login-existente p { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
 
-  #mensagem { max-width: 920px; margin: 14px auto 0; padding: 12px 14px; border-radius: 14px; background: rgba(30,58,95,.06);
+  #mensagem { max-width: 940px; margin: 16px auto 0; padding: 12px 20px; border-radius: 14px; background: rgba(30,58,95,.06);
     white-space: pre-wrap; font-size: 13px; color: rgba(30,58,95,.85); }
   #mensagem:empty { display: none; }
 
   /* coluna do resumo */
-  .resumo-card { background: white; border-radius: 20px; padding: 22px; box-shadow: 0 6px 18px rgba(30,58,95,.06); position: sticky; top: 20px; }
-  .resumo-secao { padding: 12px 0; border-bottom: 1px dashed rgba(30,58,95,.15); }
+  .resumo-card { background: white; border-radius: 22px; padding: 24px; box-shadow: 0 4px 14px rgba(30,58,95,.05); position: sticky; top: 20px; border: 2px solid rgba(30,58,95,.07); }
+  .resumo-secao { padding: 13px 0; border-bottom: 1px dashed rgba(30,58,95,.15); }
   .resumo-secao:last-child { border-bottom: none; }
-  .resumo-vazio { font-size: 13px; color: rgba(30,58,95,.4); font-style: italic; }
+  .resumo-vazio { font-size: 13px; color: rgba(30,58,95,.4); font-style: italic; margin: 0; }
   .resumo-cor-linha { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; }
   .resumo-cor-bolinha { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(30,58,95,.15); flex: 0 0 auto; }
-  .resumo-membro-linha { font-size: 13px; margin: 3px 0; }
+  .resumo-membro-linha { font-size: 13px; margin: 5px 0; }
   #resumo-linha-total { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
-  #resumo-linha-total.total { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 16px; border-top: 1.5px dashed rgba(30,58,95,.2); margin-top: 8px; padding-top: 10px; }
+  #resumo-linha-total.total { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 17px; border-top: 1.5px dashed rgba(30,58,95,.2); margin-top: 8px; padding-top: 10px; }
 </style>
 </head>
 <body>
 
+<div class="cabecalho">
+  <div class="logo">FAZ <span class="amp">&amp;</span> C<span class="ponto"></span>NTA</div>
+</div>
+
 <div class="topo">
-  <h1>Assinar Faz &amp; Conta</h1>
+  <h2 style="font-size:22px;">Vamos montar a sua box 🎁</h2>
+  <p class="subtitulo">São só 4 passinhos rápidos — e você acompanha tudo se montando no resumo ao lado.</p>
 </div>
 
 <div class="carrinho-grid">
@@ -133,7 +152,9 @@
     <div class="etapa-card aberta" id="card-1">
       <div class="etapa-cabecalho" onclick="abrirEtapa(1)">
         <div class="etapa-numero" id="numero-1">1</div>
-        <div class="etapa-titulo">Escolha as cores do Diário</div>
+        <div class="etapa-titulo-grupo">
+          <div class="etapa-titulo">Escolha as cores do Diário 🎨</div>
+        </div>
         <div class="etapa-seta">▾</div>
       </div>
       <div class="etapa-corpo">
@@ -152,7 +173,7 @@
         <h3>Cor do disco</h3>
         <div class="cores-grade" id="cores-disco"></div>
 
-        <h3 style="margin-top:16px;">Cor do elástico</h3>
+        <h3 style="margin-top:18px;">Cor do elástico</h3>
         <div class="cores-grade" id="cores-elastico"></div>
 
         <button class="full" onclick="confirmarEtapa(1)">Continuar</button>
@@ -163,23 +184,31 @@
     <div class="etapa-card" id="card-2">
       <div class="etapa-cabecalho" onclick="abrirEtapa(2)">
         <div class="etapa-numero" id="numero-2">2</div>
-        <div class="etapa-titulo">Membros da família</div>
+        <div class="etapa-titulo-grupo">
+          <div class="etapa-titulo">Quem vai participar? 👨‍👩‍👧</div>
+        </div>
         <div class="etapa-seta">▾</div>
       </div>
       <div class="etapa-corpo">
-        <p class="subtitulo">Os 2 primeiros já estão inclusos no valor da box. Cada membro a mais soma no preço.</p>
+        <p class="subtitulo">Os 2 primeiros membros já estão inclusos no valor da box. A partir do 3º, cada um soma no preço.</p>
         <div id="lista-membros"></div>
         <label>Nome</label>
         <input id="membro-nome" placeholder="nome do membro">
-        <label>Data de nascimento</label>
-        <input id="membro-nascimento" type="date">
-        <label>Gênero</label>
-        <select id="membro-genero">
-          <option value="">opcional</option>
-          <option value="Feminino">Feminino</option>
-          <option value="Masculino">Masculino</option>
-          <option value="Outro">Outro</option>
-        </select>
+        <div class="campo-grid">
+          <div>
+            <label>Data de nascimento</label>
+            <input id="membro-nascimento" type="date">
+          </div>
+          <div>
+            <label>Gênero</label>
+            <select id="membro-genero">
+              <option value="">opcional</option>
+              <option value="Feminino">Feminino</option>
+              <option value="Masculino">Masculino</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </div>
+        </div>
         <button class="secundario" onclick="adicionarMembroLocal()">+ Adicionar membro</button>
         <div>
           <button class="secundario" onclick="abrirEtapa(1)">Voltar</button>
@@ -192,27 +221,52 @@
     <div class="etapa-card" id="card-3">
       <div class="etapa-cabecalho" onclick="abrirEtapa(3)">
         <div class="etapa-numero" id="numero-3">3</div>
-        <div class="etapa-titulo">Seus dados</div>
+        <div class="etapa-titulo-grupo">
+          <div class="etapa-titulo">Pra onde enviamos? 📦</div>
+        </div>
         <div class="etapa-seta">▾</div>
       </div>
       <div class="etapa-corpo">
-        <p class="subtitulo">Pra gente saber pra quem enviar a box.</p>
+        <p class="subtitulo">Seus dados e o endereço de entrega da box.</p>
         <label>Nome completo</label>
         <input id="c-nome" placeholder="nome completo">
-        <label>E-mail</label>
-        <input id="c-email" placeholder="e-mail" type="email">
-        <label>WhatsApp</label>
-        <input id="c-telefone" placeholder="WhatsApp">
+        <div class="campo-grid">
+          <div>
+            <label>E-mail</label>
+            <input id="c-email" placeholder="e-mail" type="email">
+          </div>
+          <div>
+            <label>WhatsApp</label>
+            <input id="c-telefone" placeholder="WhatsApp">
+          </div>
+        </div>
         <label>CPF</label>
         <input id="c-cpf" placeholder="CPF">
-        <label>Endereço de entrega</label>
+        <label>CEP</label>
         <input id="c-cep" placeholder="CEP" oninput="buscarCep(this.value)">
         <div id="cep-status" style="font-size:12px; color:rgba(30,58,95,.6); margin:-2px 0 4px;"></div>
-        <input id="c-logradouro" placeholder="rua">
-        <input id="c-numero" placeholder="número">
+        <div class="campo-grid">
+          <div>
+            <label>Rua</label>
+            <input id="c-logradouro" placeholder="rua">
+          </div>
+          <div>
+            <label>Número</label>
+            <input id="c-numero" placeholder="número">
+          </div>
+        </div>
+        <label>Bairro</label>
         <input id="c-bairro" placeholder="bairro">
-        <input id="c-cidade" placeholder="cidade">
-        <input id="c-estado" placeholder="UF" maxlength="2">
+        <div class="campo-grid">
+          <div>
+            <label>Cidade</label>
+            <input id="c-cidade" placeholder="cidade">
+          </div>
+          <div>
+            <label>UF</label>
+            <input id="c-estado" placeholder="UF" maxlength="2">
+          </div>
+        </div>
         <div>
           <button class="secundario" onclick="abrirEtapa(2)">Voltar</button>
           <button onclick="enviarCadastro()">Continuar</button>
@@ -230,7 +284,9 @@
     <div class="etapa-card" id="card-4">
       <div class="etapa-cabecalho" onclick="abrirEtapa(4)">
         <div class="etapa-numero" id="numero-4">4</div>
-        <div class="etapa-titulo">Pagamento</div>
+        <div class="etapa-titulo-grupo">
+          <div class="etapa-titulo">Hora de fechar! 💳</div>
+        </div>
         <div class="etapa-seta">▾</div>
       </div>
       <div class="etapa-corpo">
@@ -238,7 +294,7 @@
         <label>Cupom de desconto</label>
         <input id="cupom" placeholder="opcional">
         <button class="secundario" onclick="aplicarCupom()">Aplicar</button>
-        <div id="cupom-mensagem" style="font-size:13px; font-weight:600; margin:6px 0 2px;"></div>
+        <div id="cupom-mensagem" style="font-size:13px; font-weight:700; margin:6px 0 2px;"></div>
         <div>
           <button class="secundario" onclick="abrirEtapa(3)">Voltar</button>
           <button onclick="finalizarAssinatura()">Ir para pagamento</button>
@@ -250,8 +306,8 @@
 
   <div class="coluna-resumo">
     <div class="resumo-card">
-      <h2 style="margin-bottom:14px;">Sua box</h2>
-      <p class="resumo-vazio" id="resumo-vazio-geral">Vai se montando aqui conforme você preenche as etapas ao lado ✨</p>
+      <h2 style="margin-bottom:16px;">Sua box ✨</h2>
+      <p class="resumo-vazio" id="resumo-vazio-geral">Vai se montando aqui conforme você preenche as etapas ao lado</p>
       <div id="resumo-secoes"></div>
     </div>
   </div>
@@ -277,6 +333,7 @@ function definirSecaoResumo(id, html) {
   }
   secao.innerHTML = html;
 }
+
 function abrirEtapa(numero) {
   if (numero > etapaMaxLiberada) return; // não deixa pular pra etapa que ainda não foi liberada
   document.querySelectorAll('.etapa-card').forEach((c) => c.classList.remove('aberta'));
@@ -349,6 +406,19 @@ function atualizarResumoCores() {
   `);
 }
 
+function avatarMembro(genero) {
+  const cor = genero === 'Masculino' ? 'var(--celeste)' : genero === 'Feminino' ? 'var(--coral)' : '#B8C2CC';
+  return `<svg width="26" height="26" viewBox="0 0 24 24" style="flex:0 0 auto;"><circle cx="12" cy="12" r="12" fill="${cor}"></circle><circle cx="12" cy="9.5" r="3.6" fill="white"></circle><path d="M4.5 20c1-3.6 4-5.4 7.5-5.4s6.5 1.8 7.5 5.4" fill="white"></path></svg>`;
+}
+
+function badgeMembro(index) {
+  const incluidos = window.configPreco?.membrosIncluidos ?? 2;
+  const valorExtra = window.configPreco?.valorPorMembroExtra ?? 0;
+  return index < incluidos
+    ? `<span class="badge incluso">incluso</span>`
+    : `<span class="badge extra">+R$ ${valorExtra.toFixed(2)}</span>`;
+}
+
 function adicionarMembroLocal() {
   const nome = document.getElementById('membro-nome').value;
   if (!nome) return;
@@ -362,16 +432,16 @@ function adicionarMembroLocal() {
   renderizarMembros();
 }
 
-function avatarMembro(genero) {
-  const cor = genero === 'Masculino' ? 'var(--celeste)' : genero === 'Feminino' ? 'var(--coral)' : '#B8C2CC';
-  return `<svg width="26" height="26" viewBox="0 0 24 24" style="flex:0 0 auto;"><circle cx="12" cy="12" r="12" fill="${cor}"></circle><circle cx="12" cy="9.5" r="3.6" fill="white"></circle><path d="M4.5 20c1-3.6 4-5.4 7.5-5.4s6.5 1.8 7.5 5.4" fill="white"></path></svg>`;
-}
-
 function renderizarMembros() {
   document.getElementById('lista-membros').innerHTML = membrosLocais
     .map((m, i) => `<div class="membro-card">
-        <span style="display:flex; align-items:center; gap:8px;">${avatarMembro(m.genero)} ${m.nome}${m.genero ? ' — ' + m.genero : ''}</span>
-        <button class="secundario" onclick="removerMembroLocal(${i})">remover</button>
+        <div class="membro-card-topo">
+          <span class="membro-card-nome">${avatarMembro(m.genero)} ${m.nome}</span>
+          ${badgeMembro(i)}
+        </div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button class="secundario" onclick="removerMembroLocal(${i})">remover</button>
+        </div>
       </div>`)
     .join('');
 }
@@ -448,20 +518,6 @@ function atualizarResumoValores() {
   `);
 }
 
-function atualizarResumoEntrega() {
-  const nome = document.getElementById('c-nome').value;
-  const rua = document.getElementById('c-logradouro').value;
-  const numero = document.getElementById('c-numero').value;
-  const bairro = document.getElementById('c-bairro').value;
-  const cidade = document.getElementById('c-cidade').value;
-  const estado = document.getElementById('c-estado').value;
-  definirSecaoResumo('resumo-entrega', `
-    <h3>Entrega</h3>
-    <p style="font-size:13px; margin:2px 0;">${nome}</p>
-    <p style="font-size:13px; margin:2px 0; color:rgba(30,58,95,.75);">${rua}, ${numero || 's/n'} — ${bairro}<br>${cidade}/${estado}</p>
-  `);
-}
-
 async function buscarCep(valor) {
   const cep = valor.replace(/\D/g, '');
   const status = document.getElementById('cep-status');
@@ -484,6 +540,20 @@ async function buscarCep(valor) {
   } catch (err) {
     status.textContent = 'Não deu pra buscar o CEP agora, preenche manual.';
   }
+}
+
+function atualizarResumoEntrega() {
+  const nome = document.getElementById('c-nome').value;
+  const rua = document.getElementById('c-logradouro').value;
+  const numero = document.getElementById('c-numero').value;
+  const bairro = document.getElementById('c-bairro').value;
+  const cidade = document.getElementById('c-cidade').value;
+  const estado = document.getElementById('c-estado').value;
+  definirSecaoResumo('resumo-entrega', `
+    <h3>Entrega</h3>
+    <p style="font-size:13px; margin:2px 0;">${nome}</p>
+    <p style="font-size:13px; margin:2px 0; color:rgba(30,58,95,.75);">${rua}, ${numero || 's/n'} — ${bairro}<br>${cidade}/${estado}</p>
+  `);
 }
 
 async function enviarCadastro() {
