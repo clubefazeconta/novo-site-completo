@@ -57,8 +57,8 @@ async function atualizarClienteAsaas(customerId, endereco) {
   });
 }
 
-async function criarAssinaturaAsaas(customerId, valor) {
-  const hoje = new Date().toISOString().slice(0, 10);
+async function criarAssinaturaAsaas(customerId, valor, nextDueDate) {
+  const data = nextDueDate || new Date().toISOString().slice(0, 10);
 
   return chamarAsaas('/subscriptions', {
     method: 'POST',
@@ -66,18 +66,10 @@ async function criarAssinaturaAsaas(customerId, valor) {
       customer: customerId,
       billingType: 'CREDIT_CARD',
       value: valor,
-      nextDueDate: hoje,
+      nextDueDate: data,
       cycle: 'MONTHLY',
       description: 'Assinatura Faz & Conta',
     }),
-  });
-}
-
-// Muda o valor de UM pagamento específico (usado pro cupom "só primeira cobrança")
-async function atualizarValorPagamento(paymentId, novoValor) {
-  return chamarAsaas(`/payments/${paymentId}`, {
-    method: 'PUT',
-    body: JSON.stringify({ value: novoValor }),
   });
 }
 
@@ -85,6 +77,41 @@ async function atualizarValorPagamento(paymentId, novoValor) {
 async function buscarPrimeiraCobranca(subscriptionId) {
   const dados = await chamarAsaas(`/payments?subscription=${subscriptionId}`);
   return dados.data?.[0] || null;
+}
+
+// Muda o valor de UM pagamento específico, só funciona antes do pagamento
+// ser processado (cobrança ainda pendente)
+async function atualizarValorPagamento(paymentId, novoValor) {
+  return chamarAsaas(`/payments/${paymentId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ value: novoValor }),
+  });
+}
+
+// Checkout de cobrança ÚNICA (não recorrente) — usado pro cupom "só
+// primeira cobrança": em vez de mexer no valor da assinatura depois de
+// paga, a gente cobra o primeiro mês como uma cobrança avulsa separada,
+// já no valor certo, e a assinatura de verdade (preço cheio) só começa
+// a cobrar a partir do segundo mês.
+async function criarCheckoutAvulso(customerId, valor, descricao, externalReference) {
+  const base = process.env.SITE_URL || 'https://novo-site-completo-production.up.railway.app';
+
+  return chamarAsaas('/checkouts', {
+    method: 'POST',
+    body: JSON.stringify({
+      billingTypes: ['CREDIT_CARD'],
+      chargeTypes: ['DETACHED'],
+      minutesToExpire: 60,
+      customer: customerId,
+      externalReference,
+      callback: {
+        successUrl: `${base}/carrinho.html?status=sucesso`,
+        cancelUrl: `${base}/carrinho.html?status=cancelado`,
+        expiredUrl: `${base}/carrinho.html?status=expirado`,
+      },
+      items: [{ name: 'Faz & Conta — primeira cobrança', description: descricao, quantity: 1, value: valor }],
+    }),
+  });
 }
 
 // Cria um Checkout do Asaas (página de pagamento hospedada por eles) já
@@ -130,5 +157,6 @@ module.exports = {
   buscarPrimeiraCobranca,
   atualizarValorPagamento,
   criarCheckoutAssinatura,
+  criarCheckoutAvulso,
   buscarAssinaturaMaisRecenteDoCliente,
 };

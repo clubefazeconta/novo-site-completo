@@ -1,6 +1,12 @@
 const express = require('express');
 const pool = require('../db');
-const { criarClienteAsaas, atualizarClienteAsaas, criarCheckoutAssinatura } = require('../services/asaas');
+const {
+  criarClienteAsaas,
+  atualizarClienteAsaas,
+  criarAssinaturaAsaas,
+  criarCheckoutAssinatura,
+  criarCheckoutAvulso,
+} = require('../services/asaas');
 const { buscarConfiguracoes } = require('../services/config');
 
 const router = express.Router();
@@ -105,17 +111,6 @@ router.post('/criar', async (req, res) => {
       return res.status(400).json({ erro: erroCupom.message });
     }
 
-    let valorAssinatura = valorCheio;
-    let valorPrimeiraCobranca = null;
-    if (cupom) {
-      const valorComDesconto = Number((valorCheio * (1 - cupom.desconto_percentual / 100)).toFixed(2));
-      if (cupom.aplicacao === 'TODOS_OS_MESES') {
-        valorAssinatura = valorComDesconto; // desconto embutido no valor recorrente
-      } else {
-        valorPrimeiraCobranca = valorComDesconto; // ajustado depois que a 1ª cobrança existir
-      }
-    }
-
     let asaasCustomerId = cliente.asaas_customer_id;
     if (!asaasCustomerId) {
       const clienteAsaas = await criarClienteAsaas({
@@ -128,24 +123,63 @@ router.post('/criar', async (req, res) => {
       asaasCustomerId = clienteAsaas.id;
       await pool.query('UPDATE clientes SET asaas_customer_id = $1 WHERE id = $2', [asaasCustomerId, clienteId]);
     } else {
-      // Cliente já existia no Asaas — garante que o endereço está atualizado lá também
       await atualizarClienteAsaas(asaasCustomerId, endereco);
+    }
+
+    // Cupom "só primeira cobrança": cobra hoje uma cobrança AVULSA já com
+    // desconto, e a assinatura de verdade (preço cheio) só começa a valer
+    // a partir do próximo ciclo — assim o valor sai certo desde já, sem
+    // precisar mexer em nada depois de pago.
+    if (cupom && cupom.aplicacao === 'PRIMEIRO_PAGAMENTO') {
+      const valorComDesconto = Number((valorCheio * (1 - cupom.desconto_percentual / 100)).toFixed(2));
+
+      const proximoCiclo = new Date();
+      proximoCiclo.setMonth(proximoCiclo.getMonth() + 1);
+      const proximoCicloData = proximoCiclo.toISOString().slice(0, 10);
+
+      const assinaturaAsaas = await criarAssinaturaAsaas(asaasCustomerId, valorCheio, proximoCicloData);
+
+      const novaAssinatura = await pool.query(
+        `INSERT INTO assinaturas (cliente_id, asaas_subscription_id, status, data_inicio, cupom_id, disco_cor_id, elastico_cor_id)
+         VALUES ($1, $2, 'AGUARDANDO_PAGAMENTO', NOW(), $3, $4, $5)
+         RETURNING id`,
+        [clienteId, assinaturaAsaas.id, cupom.id, discoCorId || null, elasticoCorId || null]
+      );
+      const assinaturaId = novaAssinatura.rows[0].id;
+
+      await pool.query('INSERT INTO cupons_utilizados (cupom_id, assinatura_id) VALUES ($1, $2)', [cupom.id, assinaturaId]);
+
+      const checkoutAvulso = await criarCheckoutAvulso(
+        asaasCustomerId,
+        valorComDesconto,
+        `Primeira cobrança com cupom ${cupom.codigo}`,
+        String(clienteId)
+      );
+
+      await pool.query(
+        `INSERT INTO checkouts_pendentes (cliente_id, asaas_checkout_id, tipo, assinatura_id, cupom_id, valor)
+         VALUES ($1, $2, 'PRIMEIRO_PAGAMENTO_AVULSO', $3, $4, $5)`,
+        [clienteId, checkoutAvulso.id, assinaturaId, cupom.id, valorComDesconto]
+      );
+
+      return res.json({ mensagem: 'Checkout criado', linkPagamento: checkoutAvulso.link });
+    }
+
+    // Sem cupom, ou cupom "todo mês" (desconto já embutido no valor recorrente)
+    let valorAssinatura = valorCheio;
+    if (cupom && cupom.aplicacao === 'TODOS_OS_MESES') {
+      valorAssinatura = Number((valorCheio * (1 - cupom.desconto_percentual / 100)).toFixed(2));
     }
 
     const checkout = await criarCheckoutAssinatura(asaasCustomerId, valorAssinatura, String(clienteId));
 
-    // Guarda as escolhas — a assinatura só nasce de verdade quando o
-    // webhook CHECKOUT_PAID confirmar que o pagamento foi concluído
     await pool.query(
-      `INSERT INTO checkouts_pendentes (cliente_id, asaas_checkout_id, cupom_id, disco_cor_id, elastico_cor_id, valor_primeira_cobranca)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [clienteId, checkout.id, cupom?.id || null, discoCorId || null, elasticoCorId || null, valorPrimeiraCobranca]
+      `INSERT INTO checkouts_pendentes (cliente_id, asaas_checkout_id, tipo, cupom_id, disco_cor_id, elastico_cor_id)
+       VALUES ($1, $2, 'RECORRENTE', $3, $4, $5)`,
+      [clienteId, checkout.id, cupom?.id || null, discoCorId || null, elasticoCorId || null]
     );
 
-    res.json({
-      mensagem: 'Checkout criado',
-      linkPagamento: checkout.link,
-    });
+    res.json({ mensagem: 'Checkout criado', linkPagamento: checkout.link });
   } catch (err) {
     console.error('Erro ao criar assinatura:', err);
     res.status(500).json({ erro: 'Erro interno ao criar assinatura' });
