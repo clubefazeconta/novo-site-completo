@@ -61,4 +61,47 @@ async function buscarPrimeiraCobranca(subscriptionId) {
   return dados.data?.[0] || null;
 }
 
-module.exports = { criarClienteAsaas, criarAssinaturaAsaas, buscarPrimeiraCobranca, atualizarValorPagamento };
+// Cria um Checkout do Asaas (página de pagamento hospedada por eles) já
+// configurado como assinatura recorrente, restrita a cartão de crédito
+// (diferente do link de fatura simples, aqui dá pra tirar a opção de débito).
+async function criarCheckoutAssinatura(customerId, valor, externalReference) {
+  const hoje = new Date().toISOString().slice(0, 10);
+  const base = process.env.SITE_URL || 'https://novo-site-completo-production.up.railway.app';
+
+  return chamarAsaas('/checkouts', {
+    method: 'POST',
+    body: JSON.stringify({
+      billingTypes: ['CREDIT_CARD'],
+      chargeTypes: ['RECURRENT'],
+      minutesToExpire: 60,
+      customer: customerId,
+      externalReference,
+      callback: {
+        successUrl: `${base}/carrinho.html?status=sucesso`,
+        cancelUrl: `${base}/carrinho.html?status=cancelado`,
+        expiredUrl: `${base}/carrinho.html?status=expirado`,
+      },
+      items: [{ name: 'Assinatura Faz & Conta', description: 'Assinatura mensal', quantity: 1, value: valor }],
+      subscription: { cycle: 'MONTHLY', nextDueDate: hoje },
+    }),
+  });
+}
+
+// Depois que o Checkout é pago, o Asaas cria a assinatura de verdade por
+// trás — essa função acha a mais recente do cliente pra gente linkar.
+async function buscarAssinaturaMaisRecenteDoCliente(customerId) {
+  const dados = await chamarAsaas(`/subscriptions?customer=${customerId}&status=ACTIVE`);
+  const lista = (dados.data || []).slice().sort(
+    (a, b) => new Date(b.dateCreated) - new Date(a.dateCreated)
+  );
+  return lista[0] || null;
+}
+
+module.exports = {
+  criarClienteAsaas,
+  criarAssinaturaAsaas,
+  buscarPrimeiraCobranca,
+  atualizarValorPagamento,
+  criarCheckoutAssinatura,
+  buscarAssinaturaMaisRecenteDoCliente,
+};

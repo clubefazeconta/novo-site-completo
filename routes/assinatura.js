@@ -1,11 +1,6 @@
 const express = require('express');
 const pool = require('../db');
-const {
-  criarClienteAsaas,
-  criarAssinaturaAsaas,
-  buscarPrimeiraCobranca,
-  atualizarValorPagamento,
-} = require('../services/asaas');
+const { criarClienteAsaas, criarCheckoutAssinatura } = require('../services/asaas');
 const { buscarConfiguracoes } = require('../services/config');
 
 const router = express.Router();
@@ -57,7 +52,14 @@ router.post('/criar', async (req, res) => {
       return res.status(409).json({ erro: 'Esse cliente já tem uma assinatura ativa ou pendente' });
     }
 
-    // Calcula o valor: base + (membros além dos incluídos) × valor por membro extra
+    const checkoutPendente = await pool.query(
+      'SELECT id FROM checkouts_pendentes WHERE cliente_id = $1',
+      [clienteId]
+    );
+    if (checkoutPendente.rows.length > 0) {
+      return res.status(409).json({ erro: 'Já existe um checkout em aberto pra esse cliente' });
+    }
+
     const config = await buscarConfiguracoes();
     const membrosResult = await pool.query(
       'SELECT COUNT(*) FROM membros_familia WHERE cliente_id = $1',
@@ -72,7 +74,6 @@ router.post('/criar', async (req, res) => {
     const membrosExtras = Math.max(0, totalMembros - config.membrosIncluidos);
     const valorCheio = config.valorBaseAssinatura + membrosExtras * config.valorPorMembroExtra;
 
-    // Cupom (se informado)
     let cupom = null;
     try {
       cupom = await validarCupom(cupomCodigo);
@@ -81,17 +82,16 @@ router.post('/criar', async (req, res) => {
     }
 
     let valorAssinatura = valorCheio;
-    let valorPrimeiraCobranca = null; // só usado se o cupom for "primeiro pagamento"
+    let valorPrimeiraCobranca = null;
     if (cupom) {
       const valorComDesconto = Number((valorCheio * (1 - cupom.desconto_percentual / 100)).toFixed(2));
       if (cupom.aplicacao === 'TODOS_OS_MESES') {
         valorAssinatura = valorComDesconto; // desconto embutido no valor recorrente
       } else {
-        valorPrimeiraCobranca = valorComDesconto; // só a primeira cobrança sai com desconto
+        valorPrimeiraCobranca = valorComDesconto; // ajustado depois que a 1ª cobrança existir
       }
     }
 
-    // Cria o customer no Asaas se ainda não existir
     let asaasCustomerId = cliente.asaas_customer_id;
     if (!asaasCustomerId) {
       const clienteAsaas = await criarClienteAsaas({
@@ -104,32 +104,19 @@ router.post('/criar', async (req, res) => {
       await pool.query('UPDATE clientes SET asaas_customer_id = $1 WHERE id = $2', [asaasCustomerId, clienteId]);
     }
 
-    const assinaturaAsaas = await criarAssinaturaAsaas(asaasCustomerId, valorAssinatura);
+    const checkout = await criarCheckoutAssinatura(asaasCustomerId, valorAssinatura, String(clienteId));
 
-    const novaAssinatura = await pool.query(
-      `INSERT INTO assinaturas (cliente_id, asaas_subscription_id, status, data_inicio, cupom_id, disco_cor_id, elastico_cor_id)
-       VALUES ($1, $2, 'AGUARDANDO_PAGAMENTO', NOW(), $3, $4, $5)
-       RETURNING id`,
-      [clienteId, assinaturaAsaas.id, cupom?.id || null, discoCorId || null, elasticoCorId || null]
+    // Guarda as escolhas — a assinatura só nasce de verdade quando o
+    // webhook CHECKOUT_PAID confirmar que o pagamento foi concluído
+    await pool.query(
+      `INSERT INTO checkouts_pendentes (cliente_id, asaas_checkout_id, cupom_id, disco_cor_id, elastico_cor_id, valor_primeira_cobranca)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [clienteId, checkout.id, cupom?.id || null, discoCorId || null, elasticoCorId || null, valorPrimeiraCobranca]
     );
-    const assinaturaId = novaAssinatura.rows[0].id;
-
-    if (cupom) {
-      await pool.query('INSERT INTO cupons_utilizados (cupom_id, assinatura_id) VALUES ($1, $2)', [cupom.id, assinaturaId]);
-    }
-
-    const primeiraCobranca = await buscarPrimeiraCobranca(assinaturaAsaas.id);
-
-    // Se o cupom é só pra primeira cobrança, ajusta o valor dela isoladamente
-    if (valorPrimeiraCobranca !== null && primeiraCobranca) {
-      await atualizarValorPagamento(primeiraCobranca.id, valorPrimeiraCobranca);
-    }
 
     res.json({
-      mensagem: 'Assinatura criada',
-      valorMensal: valorAssinatura,
-      valorPrimeiraCobranca: valorPrimeiraCobranca || valorAssinatura,
-      linkPagamento: primeiraCobranca?.invoiceUrl || null,
+      mensagem: 'Checkout criado',
+      linkPagamento: checkout.link,
     });
   } catch (err) {
     console.error('Erro ao criar assinatura:', err);
