@@ -19,45 +19,59 @@
     font-family: 'Inter', sans-serif;
     background: var(--creme);
     color: var(--marinho);
-    max-width: 480px;
-    margin: 0 auto;
+    margin: 0;
     padding: 28px 20px 60px;
   }
+  .topo { max-width: 920px; margin: 0 auto 20px; text-align: center; }
   h1 {
     font-family: 'Fredoka', sans-serif;
     font-weight: 600;
-    font-size: 22px;
-    text-align: center;
-    margin: 0 0 22px;
+    font-size: 24px;
+    margin: 0 0 18px;
   }
   h2 {
     font-family: 'Fredoka', sans-serif;
     font-weight: 600;
-    font-size: 18px;
-    margin: 0 0 6px;
+    font-size: 17px;
+    margin: 0;
   }
-  .subtitulo { font-size: 13px; color: rgba(30,58,95,.7); margin: 0 0 16px; }
+  h3 {
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    margin: 0 0 6px;
+    color: var(--marinho);
+  }
+  .subtitulo { font-size: 13px; color: rgba(30,58,95,.7); margin: 6px 0 16px; }
 
   /* trilha de progresso */
-  #trilha { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 24px; }
-  .ponto { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 13px; background: white; color: rgba(30,58,95,.35);
+  #trilha { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .ponto { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 12px; background: white; color: rgba(30,58,95,.35);
     border: 2px solid rgba(30,58,95,.15); transition: all .2s ease; }
   .ponto.feito { background: var(--marinho); color: white; border-color: var(--marinho); }
   .ponto.atual { background: var(--coral); color: white; border-color: var(--coral); }
-  .trilha-linha { width: 18px; height: 2px; background: rgba(30,58,95,.15); }
+  .trilha-linha { width: 16px; height: 2px; background: rgba(30,58,95,.15); }
 
-  .card {
-    background: white;
-    border-radius: 24px;
-    padding: 24px 22px;
-    box-shadow: 0 8px 24px rgba(30,58,95,.07);
-  }
-  .etapa { display: none; }
-  .etapa.ativa { display: block; animation: surgir .3s ease; }
-  @keyframes surgir { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  /* layout em 2 colunas */
+  .carrinho-grid { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: 1.3fr 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 760px) { .carrinho-grid { grid-template-columns: 1fr; } .coluna-resumo { order: -1; } }
 
-  label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 4px; color: rgba(30,58,95,.85); }
+  /* cards de etapa (acordeão) */
+  .etapa-card { background: white; border-radius: 20px; margin-bottom: 14px; box-shadow: 0 6px 18px rgba(30,58,95,.06); overflow: hidden; }
+  .etapa-cabecalho { display: flex; align-items: center; gap: 12px; padding: 16px 20px; cursor: pointer; user-select: none; }
+  .etapa-numero { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; background: rgba(30,58,95,.08); color: var(--marinho);
+    display: flex; align-items: center; justify-content: center; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 14px; }
+  .etapa-card.concluida .etapa-numero { background: #1a7a3a; color: white; }
+  .etapa-card.concluida .etapa-numero::before { content: '✓'; }
+  .etapa-card.aberta .etapa-numero { background: var(--coral); color: white; }
+  .etapa-titulo { flex: 1; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 15px; }
+  .etapa-seta { font-size: 13px; color: rgba(30,58,95,.4); transition: transform .2s ease; }
+  .etapa-card.aberta .etapa-seta { transform: rotate(180deg); }
+  .etapa-corpo { max-height: 0; overflow: hidden; transition: max-height .3s ease; padding: 0 20px; }
+  .etapa-card.aberta .etapa-corpo { max-height: 1400px; padding: 0 20px 20px; }
+
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; color: rgba(30,58,95,.85); }
   input, select {
     width: 100%; padding: 12px 14px; margin: 0 0 4px; border-radius: 14px;
     border: 1.5px solid rgba(30,58,95,.15); box-sizing: border-box; font-family: inherit; font-size: 15px;
@@ -67,8 +81,8 @@
   input::placeholder { color: rgba(30,58,95,.4); }
 
   button {
-    padding: 13px 24px; border-radius: 50px; border: none; background: var(--coral); color: white;
-    font-family: 'Inter', sans-serif; font-weight: 600; font-size: 15px; cursor: pointer;
+    padding: 12px 22px; border-radius: 50px; border: none; background: var(--coral); color: white;
+    font-family: 'Inter', sans-serif; font-weight: 600; font-size: 14px; cursor: pointer;
     margin: 14px 8px 0 0; transition: transform .15s ease, box-shadow .15s ease;
   }
   button:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(244,124,90,.3); }
@@ -76,120 +90,207 @@
   button.secundario:hover { box-shadow: 0 6px 14px rgba(30,58,95,.12); }
   button.full { width: 100%; margin-right: 0; }
 
+  /* prévia do diário, etapa 1 */
+  .preview-box { display: flex; justify-content: center; margin: 4px 0 14px; }
+
+  /* bolinhas de cor */
+  .cores-grade { display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0 4px; }
+  .cor-opcao { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; width: 56px; }
+  .cor-bolinha { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(30,58,95,.12);
+    display: flex; align-items: center; justify-content: center; font-size: 16px; color: white; transition: transform .15s ease, border-color .15s ease; }
+  .cor-opcao:hover .cor-bolinha { transform: scale(1.06); }
+  .cor-opcao.selecionada .cor-bolinha { border-color: var(--marinho); box-shadow: 0 0 0 3px rgba(30,58,95,.12); }
+  .cor-nome { font-size: 12px; text-align: center; color: rgba(30,58,95,.8); }
+
   .membro-card {
     background: var(--creme); border: 1.5px solid rgba(30,58,95,.1); border-radius: 16px;
     padding: 10px 14px; margin: 8px 0; display: flex; align-items: center; justify-content: space-between; font-size: 14px;
   }
   .membro-card button { margin: 0; padding: 6px 14px; font-size: 12px; }
 
-  #resumo-linha { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
-  #resumo-linha:last-child { border-top: 1.5px dashed rgba(30,58,95,.2); margin-top: 6px; padding-top: 12px; font-size: 16px; }
+  #login-existente { margin-top: 16px; background: var(--amarelo); border-radius: 18px; padding: 16px; }
+  #login-existente p { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 
-  #cupom-mensagem { font-size: 13px; font-weight: 600; margin: 6px 0 2px; }
-  #mensagem { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: rgba(30,58,95,.06);
+  #mensagem { max-width: 920px; margin: 14px auto 0; padding: 12px 14px; border-radius: 14px; background: rgba(30,58,95,.06);
     white-space: pre-wrap; font-size: 13px; color: rgba(30,58,95,.85); }
   #mensagem:empty { display: none; }
 
-  #login-existente {
-    margin-top: 16px; background: var(--amarelo); border-radius: 18px; padding: 16px;
-  }
-  #login-existente p { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  /* coluna do resumo */
+  .resumo-card { background: white; border-radius: 20px; padding: 22px; box-shadow: 0 6px 18px rgba(30,58,95,.06); position: sticky; top: 20px; }
+  .resumo-secao { padding: 12px 0; border-bottom: 1px dashed rgba(30,58,95,.15); }
+  .resumo-secao:last-child { border-bottom: none; }
+  .resumo-vazio { font-size: 13px; color: rgba(30,58,95,.4); font-style: italic; }
+  .resumo-cor-linha { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; }
+  .resumo-cor-bolinha { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(30,58,95,.15); flex: 0 0 auto; }
+  .resumo-membro-linha { font-size: 13px; margin: 3px 0; }
+  #resumo-linha-total { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
+  #resumo-linha-total.total { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 16px; border-top: 1.5px dashed rgba(30,58,95,.2); margin-top: 8px; padding-top: 10px; }
 </style>
 </head>
 <body>
 
-<h1>Assinar Faz &amp; Conta</h1>
-
-<div id="trilha">
-  <div class="ponto" data-ponto="1">1</div>
-  <div class="trilha-linha"></div>
-  <div class="ponto" data-ponto="2">2</div>
-  <div class="trilha-linha"></div>
-  <div class="ponto" data-ponto="3">3</div>
-  <div class="trilha-linha"></div>
-  <div class="ponto" data-ponto="4">4</div>
-</div>
-
-<div class="card">
-
-<!-- Etapa 1: cores -->
-<div class="etapa ativa" id="etapa-1">
-  <h2>Escolha as cores do Diário</h2>
-  <p class="subtitulo">Personalize o disco e o elástico do Diário da Família.</p>
-  <label>Cor do disco</label>
-  <select id="disco-select"></select>
-  <label>Cor do elástico</label>
-  <select id="elastico-select"></select>
-  <button class="full" onclick="irPara(2)">Continuar</button>
-</div>
-
-<!-- Etapa 2: membros -->
-<div class="etapa" id="etapa-2">
-  <h2>Membros da família</h2>
-  <p class="subtitulo">Os 2 primeiros já estão inclusos no valor da box. Cada membro a mais soma no preço.</p>
-  <div id="lista-membros"></div>
-  <label>Nome</label>
-  <input id="membro-nome" placeholder="nome do membro">
-  <label>Data de nascimento</label>
-  <input id="membro-nascimento" type="date">
-  <label>Gênero</label>
-  <select id="membro-genero">
-    <option value="">opcional</option>
-    <option value="Feminino">Feminino</option>
-    <option value="Masculino">Masculino</option>
-    <option value="Outro">Outro</option>
-  </select>
-  <button class="secundario" onclick="adicionarMembroLocal()">+ Adicionar membro</button>
-  <div style="margin-top:10px;">
-    <button class="secundario" onclick="irPara(1)">Voltar</button>
-    <button onclick="irPara(3)">Continuar</button>
+<div class="topo">
+  <h1>Assinar Faz &amp; Conta</h1>
+  <div id="trilha">
+    <div class="ponto" data-ponto="1">1</div>
+    <div class="trilha-linha"></div>
+    <div class="ponto" data-ponto="2">2</div>
+    <div class="trilha-linha"></div>
+    <div class="ponto" data-ponto="3">3</div>
+    <div class="trilha-linha"></div>
+    <div class="ponto" data-ponto="4">4</div>
   </div>
 </div>
 
-<!-- Etapa 3: cadastro -->
-<div class="etapa" id="etapa-3">
-  <h2>Seus dados</h2>
-  <p class="subtitulo">Pra gente saber pra quem enviar a box.</p>
-  <label>Nome completo</label>
-  <input id="c-nome" placeholder="nome completo">
-  <label>E-mail</label>
-  <input id="c-email" placeholder="e-mail" type="email">
-  <label>WhatsApp</label>
-  <input id="c-telefone" placeholder="WhatsApp">
-  <label>CPF</label>
-  <input id="c-cpf" placeholder="CPF">
-  <label>Endereço de entrega</label>
-  <input id="c-cep" placeholder="CEP">
-  <input id="c-logradouro" placeholder="rua">
-  <input id="c-numero" placeholder="número">
-  <input id="c-bairro" placeholder="bairro">
-  <input id="c-cidade" placeholder="cidade">
-  <input id="c-estado" placeholder="UF" maxlength="2">
-  <div style="margin-top:10px;">
-    <button class="secundario" onclick="irPara(2)">Voltar</button>
-    <button onclick="enviarCadastro()">Continuar</button>
+<div class="carrinho-grid">
+
+  <div class="coluna-etapas">
+
+    <!-- Etapa 1: cores -->
+    <div class="etapa-card aberta" id="card-1">
+      <div class="etapa-cabecalho" onclick="abrirEtapa(1)">
+        <div class="etapa-numero"></div>
+        <div class="etapa-titulo">Escolha as cores do Diário</div>
+        <div class="etapa-seta">▾</div>
+      </div>
+      <div class="etapa-corpo">
+        <p class="subtitulo">Personalize o disco e o elástico do Diário da Família.</p>
+
+        <div class="preview-box">
+          <svg width="150" height="150" viewBox="0 0 200 200">
+            <rect x="10" y="60" width="180" height="120" rx="16" fill="#D9B98A"></rect>
+            <rect x="10" y="60" width="180" height="26" rx="16" fill="#C9A876"></rect>
+            <rect x="55" y="30" width="90" height="120" rx="10" fill="white" stroke="rgba(30,58,95,.15)"></rect>
+            <circle id="preview-disco" cx="63" cy="42" r="6" fill="#ccc"></circle>
+            <circle id="preview-disco-2" cx="63" cy="70" r="6" fill="#ccc"></circle>
+            <circle id="preview-disco-3" cx="63" cy="98" r="6" fill="#ccc"></circle>
+            <rect id="preview-elastico" x="96" y="26" width="8" height="128" rx="4" fill="#ccc"></rect>
+          </svg>
+        </div>
+
+        <h3>Cor do disco</h3>
+        <div class="cores-grade" id="cores-disco"></div>
+
+        <h3 style="margin-top:16px;">Cor do elástico</h3>
+        <div class="cores-grade" id="cores-elastico"></div>
+
+        <button class="full" onclick="confirmarEtapa(1)">Continuar</button>
+      </div>
+    </div>
+
+    <!-- Etapa 2: membros -->
+    <div class="etapa-card" id="card-2">
+      <div class="etapa-cabecalho" onclick="abrirEtapa(2)">
+        <div class="etapa-numero"></div>
+        <div class="etapa-titulo">Membros da família</div>
+        <div class="etapa-seta">▾</div>
+      </div>
+      <div class="etapa-corpo">
+        <p class="subtitulo">Os 2 primeiros já estão inclusos no valor da box. Cada membro a mais soma no preço.</p>
+        <div id="lista-membros"></div>
+        <label>Nome</label>
+        <input id="membro-nome" placeholder="nome do membro">
+        <label>Data de nascimento</label>
+        <input id="membro-nascimento" type="date">
+        <label>Gênero</label>
+        <select id="membro-genero">
+          <option value="">opcional</option>
+          <option value="Feminino">Feminino</option>
+          <option value="Masculino">Masculino</option>
+          <option value="Outro">Outro</option>
+        </select>
+        <button class="secundario" onclick="adicionarMembroLocal()">+ Adicionar membro</button>
+        <div>
+          <button class="secundario" onclick="abrirEtapa(1)">Voltar</button>
+          <button onclick="confirmarEtapa(2)">Continuar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Etapa 3: cadastro -->
+    <div class="etapa-card" id="card-3">
+      <div class="etapa-cabecalho" onclick="abrirEtapa(3)">
+        <div class="etapa-numero"></div>
+        <div class="etapa-titulo">Seus dados</div>
+        <div class="etapa-seta">▾</div>
+      </div>
+      <div class="etapa-corpo">
+        <p class="subtitulo">Pra gente saber pra quem enviar a box.</p>
+        <label>Nome completo</label>
+        <input id="c-nome" placeholder="nome completo">
+        <label>E-mail</label>
+        <input id="c-email" placeholder="e-mail" type="email">
+        <label>WhatsApp</label>
+        <input id="c-telefone" placeholder="WhatsApp">
+        <label>CPF</label>
+        <input id="c-cpf" placeholder="CPF">
+        <label>Endereço de entrega</label>
+        <input id="c-cep" placeholder="CEP">
+        <input id="c-logradouro" placeholder="rua">
+        <input id="c-numero" placeholder="número">
+        <input id="c-bairro" placeholder="bairro">
+        <input id="c-cidade" placeholder="cidade">
+        <input id="c-estado" placeholder="UF" maxlength="2">
+        <div>
+          <button class="secundario" onclick="abrirEtapa(2)">Voltar</button>
+          <button onclick="enviarCadastro()">Continuar</button>
+        </div>
+
+        <div id="login-existente" style="display:none;">
+          <p>Esse e-mail já tem cadastro. Digite o código que enviamos:</p>
+          <input id="codigo-existente" placeholder="código recebido por e-mail">
+          <button class="full" onclick="loginExistente()">Entrar e continuar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Etapa 4: pagamento -->
+    <div class="etapa-card" id="card-4">
+      <div class="etapa-cabecalho" onclick="abrirEtapa(4)">
+        <div class="etapa-numero"></div>
+        <div class="etapa-titulo">Pagamento</div>
+        <div class="etapa-seta">▾</div>
+      </div>
+      <div class="etapa-corpo">
+        <p class="subtitulo">Confere o resumo ao lado e finalize quando estiver tudo certo.</p>
+        <label>Cupom de desconto</label>
+        <input id="cupom" placeholder="opcional">
+        <button class="secundario" onclick="aplicarCupom()">Aplicar</button>
+        <div id="cupom-mensagem" style="font-size:13px; font-weight:600; margin:6px 0 2px;"></div>
+        <div>
+          <button class="secundario" onclick="abrirEtapa(3)">Voltar</button>
+          <button onclick="finalizarAssinatura()">Ir para pagamento</button>
+        </div>
+      </div>
+    </div>
+
   </div>
 
-  <div id="login-existente" style="display:none;">
-    <p>Esse e-mail já tem cadastro. Digite o código que enviamos:</p>
-    <input id="codigo-existente" placeholder="código recebido por e-mail">
-    <button class="full" onclick="loginExistente()">Entrar e continuar</button>
-  </div>
-</div>
+  <div class="coluna-resumo">
+    <div class="resumo-card">
+      <h2 style="margin-bottom:14px;">Sua box</h2>
 
-<!-- Etapa 4: resumo + pagamento -->
-<div class="etapa" id="etapa-4">
-  <h2>Resumo e pagamento</h2>
-  <div id="resumo"></div>
-  <label>Cupom de desconto</label>
-  <input id="cupom" placeholder="opcional">
-  <button class="secundario" onclick="aplicarCupom()">Aplicar</button>
-  <div id="cupom-mensagem"></div>
-  <div style="margin-top:10px;">
-    <button class="secundario" onclick="irPara(3)">Voltar</button>
-    <button onclick="finalizarAssinatura()">Ir para pagamento</button>
+      <div class="resumo-secao" id="resumo-cores">
+        <h3>Personalização</h3>
+        <p class="resumo-vazio">Escolha as cores na etapa 1</p>
+      </div>
+
+      <div class="resumo-secao" id="resumo-membros">
+        <h3>Membros da família</h3>
+        <p class="resumo-vazio">Adicione na etapa 2</p>
+      </div>
+
+      <div class="resumo-secao" id="resumo-entrega">
+        <h3>Entrega</h3>
+        <p class="resumo-vazio">Preencha na etapa 3</p>
+      </div>
+
+      <div class="resumo-secao" id="resumo-valores">
+        <h3>Valores</h3>
+        <p class="resumo-vazio">Aparece depois da etapa 2</p>
+      </div>
+    </div>
   </div>
-</div>
 
 </div>
 
@@ -198,17 +299,30 @@
 <script>
 let membrosLocais = [];
 let discoCorId, elasticoCorId;
+let coresCarregadas = [];
+let etapaMaxLiberada = 1;
 
-async function irPara(numero) {
-  document.querySelectorAll('.etapa').forEach((e) => e.classList.remove('ativa'));
-  document.getElementById('etapa-' + numero).classList.add('ativa');
+function abrirEtapa(numero) {
+  if (numero > etapaMaxLiberada) return; // não deixa pular pra etapa que ainda não foi liberada
+  document.querySelectorAll('.etapa-card').forEach((c) => c.classList.remove('aberta'));
+  document.getElementById('card-' + numero).classList.add('aberta');
   document.querySelectorAll('.ponto').forEach((p) => {
     const n = Number(p.dataset.ponto);
-    p.classList.toggle('feito', n < numero);
+    p.classList.toggle('feito', n < etapaMaxLiberada || (n < numero));
     p.classList.toggle('atual', n === numero);
   });
-  if (numero === 2) renderizarMembros();
-  if (numero === 4) montarResumo();
+}
+
+function marcarConcluida(numero) {
+  document.getElementById('card-' + numero).classList.add('concluida');
+}
+
+function confirmarEtapa(numero) {
+  marcarConcluida(numero);
+  etapaMaxLiberada = Math.max(etapaMaxLiberada, numero + 1);
+  if (numero === 1) atualizarResumoCores();
+  if (numero === 2) { atualizarResumoMembros(); atualizarResumoValores(); }
+  abrirEtapa(numero + 1);
 }
 
 async function carregarInicial() {
@@ -216,19 +330,54 @@ async function carregarInicial() {
     fetch('/publico/cores'),
     fetch('/publico/configuracoes'),
   ]);
-  const cores = await coresRes.json();
+  coresCarregadas = await coresRes.json();
   window.configPreco = await configRes.json();
-
-  const discoSelect = document.getElementById('disco-select');
-  const elasticoSelect = document.getElementById('elastico-select');
-  cores.forEach((c) => {
-    const opcao = `<option value="${c.id}">${c.nome}</option>`;
-    if (c.tipo === 'disco') discoSelect.insertAdjacentHTML('beforeend', opcao);
-    if (c.tipo === 'elastico') elasticoSelect.insertAdjacentHTML('beforeend', opcao);
-  });
+  renderizarCores('disco', 'cores-disco');
+  renderizarCores('elastico', 'cores-elastico');
 }
 carregarInicial();
-document.querySelector('[data-ponto="1"]').classList.add('atual');
+
+function renderizarCores(tipo, containerId) {
+  const container = document.getElementById(containerId);
+  const lista = coresCarregadas.filter((c) => c.tipo === tipo);
+  container.innerHTML = lista.map((c) => `
+    <div class="cor-opcao" data-id="${c.id}" data-tipo="${tipo}" onclick="selecionarCor('${tipo}', ${c.id}, '${(c.cor_hex || '#ccc')}')">
+      <div class="cor-bolinha" style="background:${c.cor_hex || '#ccc'};"></div>
+      <div class="cor-nome">${c.nome}</div>
+    </div>
+  `).join('');
+}
+
+function selecionarCor(tipo, id, hex) {
+  const container = document.getElementById(tipo === 'disco' ? 'cores-disco' : 'cores-elastico');
+  container.querySelectorAll('.cor-opcao').forEach((el) => el.classList.remove('selecionada'));
+  container.querySelector(`[data-id="${id}"]`).classList.add('selecionada');
+
+  if (tipo === 'disco') {
+    discoCorId = id;
+    ['preview-disco', 'preview-disco-2', 'preview-disco-3'].forEach((elId) => {
+      document.getElementById(elId).setAttribute('fill', hex);
+    });
+  } else {
+    elasticoCorId = id;
+    document.getElementById('preview-elastico').setAttribute('fill', hex);
+  }
+}
+
+function nomeCor(tipo, id) {
+  const cor = coresCarregadas.find((c) => c.tipo === tipo && c.id === Number(id));
+  return cor ? { nome: cor.nome, hex: cor.cor_hex } : null;
+}
+
+function atualizarResumoCores() {
+  const disco = nomeCor('disco', discoCorId);
+  const elastico = nomeCor('elastico', elasticoCorId);
+  document.getElementById('resumo-cores').innerHTML = `
+    <h3>Personalização</h3>
+    ${disco ? `<div class="resumo-cor-linha"><div class="resumo-cor-bolinha" style="background:${disco.hex || '#ccc'};"></div> Disco: ${disco.nome}</div>` : ''}
+    ${elastico ? `<div class="resumo-cor-linha"><div class="resumo-cor-bolinha" style="background:${elastico.hex || '#ccc'};"></div> Elástico: ${elastico.nome}</div>` : ''}
+  `;
+}
 
 function adicionarMembroLocal() {
   const nome = document.getElementById('membro-nome').value;
@@ -254,10 +403,87 @@ function removerMembroLocal(i) {
   renderizarMembros();
 }
 
-async function enviarCadastro() {
-  discoCorId = document.getElementById('disco-select').value;
-  elasticoCorId = document.getElementById('elastico-select').value;
+function atualizarResumoMembros() {
+  const el = document.getElementById('resumo-membros');
+  if (membrosLocais.length === 0) {
+    el.innerHTML = `<h3>Membros da família</h3><p class="resumo-vazio">Nenhum membro extra adicionado</p>`;
+    return;
+  }
+  el.innerHTML = `<h3>Membros da família</h3>` +
+    membrosLocais.map((m) => `<div class="resumo-membro-linha">• ${m.nome}${m.genero ? ' — ' + m.genero : ''}</div>`).join('');
+}
 
+function calcularValorBase() {
+  const totalMembros = membrosLocais.length;
+  const extras = Math.max(0, totalMembros - window.configPreco.membrosIncluidos);
+  return {
+    extras,
+    valor: window.configPreco.valorBaseAssinatura + extras * window.configPreco.valorPorMembroExtra,
+  };
+}
+
+let cupomAplicado = null;
+
+async function aplicarCupom() {
+  const codigo = document.getElementById('cupom').value;
+  const mensagemEl = document.getElementById('cupom-mensagem');
+  if (!codigo) {
+    cupomAplicado = null;
+    mensagemEl.textContent = '';
+    atualizarResumoValores();
+    return;
+  }
+  const res = await fetch(`/assinatura/verificar-cupom?codigo=${encodeURIComponent(codigo)}`);
+  const dados = await res.json();
+  if (!res.ok) {
+    cupomAplicado = null;
+    mensagemEl.style.color = '#c0392b';
+    mensagemEl.textContent = `❌ ${dados.erro}`;
+  } else {
+    cupomAplicado = dados;
+    mensagemEl.style.color = '#1a7a3a';
+    const quando = dados.aplicacao === 'TODOS_OS_MESES' ? 'todo mês' : 'só na primeira cobrança';
+    mensagemEl.textContent = `✅ Cupom aplicado: ${dados.desconto_percentual}% de desconto (${quando})`;
+  }
+  atualizarResumoValores();
+}
+
+function atualizarResumoValores() {
+  const { extras, valor } = calcularValorBase();
+  let linhaCupom = '';
+  let valorFinal = valor;
+
+  if (cupomAplicado) {
+    const desconto = valor * (cupomAplicado.desconto_percentual / 100);
+    valorFinal = valor - desconto;
+    const rotulo = cupomAplicado.aplicacao === 'TODOS_OS_MESES' ? 'Cupom (todo mês)' : 'Cupom (1ª cobrança)';
+    linhaCupom = `<div id="resumo-linha-total"><span>${rotulo}</span><span>- R$ ${desconto.toFixed(2)}</span></div>`;
+  }
+
+  document.getElementById('resumo-valores').innerHTML = `
+    <h3>Valores</h3>
+    <div id="resumo-linha-total"><span>Valor base</span><span>R$ ${window.configPreco.valorBaseAssinatura.toFixed(2)}</span></div>
+    <div id="resumo-linha-total"><span>${extras} membro(s) extra</span><span>R$ ${(extras * window.configPreco.valorPorMembroExtra).toFixed(2)}</span></div>
+    ${linhaCupom}
+    <div id="resumo-linha-total" class="total"><span>Total ${cupomAplicado?.aplicacao === 'PRIMEIRO_PAGAMENTO' ? 'do primeiro mês' : 'mensal'}</span><span>R$ ${valorFinal.toFixed(2)}</span></div>
+  `;
+}
+
+function atualizarResumoEntrega() {
+  const nome = document.getElementById('c-nome').value;
+  const rua = document.getElementById('c-logradouro').value;
+  const numero = document.getElementById('c-numero').value;
+  const bairro = document.getElementById('c-bairro').value;
+  const cidade = document.getElementById('c-cidade').value;
+  const estado = document.getElementById('c-estado').value;
+  document.getElementById('resumo-entrega').innerHTML = `
+    <h3>Entrega</h3>
+    <p style="font-size:13px; margin:2px 0;">${nome}</p>
+    <p style="font-size:13px; margin:2px 0; color:rgba(30,58,95,.75);">${rua}, ${numero || 's/n'} — ${bairro}<br>${cidade}/${estado}</p>
+  `;
+}
+
+async function enviarCadastro() {
   const corpo = {
     nome: document.getElementById('c-nome').value,
     email: document.getElementById('c-email').value,
@@ -299,7 +525,8 @@ async function enviarCadastro() {
     return;
   }
 
-  irPara(4);
+  atualizarResumoEntrega();
+  confirmarEtapa(3);
 }
 
 async function loginExistente() {
@@ -311,65 +538,10 @@ async function loginExistente() {
     body: JSON.stringify({ email, codigo }),
   });
   if (res.ok) {
-    irPara(4);
+    confirmarEtapa(3);
   } else {
     document.getElementById('mensagem').textContent = 'Código incorreto.';
   }
-}
-
-let cupomAplicado = null;
-
-function calcularValorBase() {
-  const totalMembros = membrosLocais.length;
-  const extras = Math.max(0, totalMembros - window.configPreco.membrosIncluidos);
-  return {
-    extras,
-    valor: window.configPreco.valorBaseAssinatura + extras * window.configPreco.valorPorMembroExtra,
-  };
-}
-
-async function aplicarCupom() {
-  const codigo = document.getElementById('cupom').value;
-  const mensagemEl = document.getElementById('cupom-mensagem');
-  if (!codigo) {
-    cupomAplicado = null;
-    mensagemEl.textContent = '';
-    montarResumo();
-    return;
-  }
-  const res = await fetch(`/assinatura/verificar-cupom?codigo=${encodeURIComponent(codigo)}`);
-  const dados = await res.json();
-  if (!res.ok) {
-    cupomAplicado = null;
-    mensagemEl.style.color = '#c0392b';
-    mensagemEl.textContent = `❌ ${dados.erro}`;
-  } else {
-    cupomAplicado = dados;
-    mensagemEl.style.color = '#1a7a3a';
-    const quando = dados.aplicacao === 'TODOS_OS_MESES' ? 'todo mês' : 'só na primeira cobrança';
-    mensagemEl.textContent = `✅ Cupom aplicado: ${dados.desconto_percentual}% de desconto (${quando})`;
-  }
-  montarResumo();
-}
-
-function montarResumo() {
-  const { extras, valor } = calcularValorBase();
-  let linhaCupom = '';
-  let valorFinal = valor;
-
-  if (cupomAplicado) {
-    const desconto = valor * (cupomAplicado.desconto_percentual / 100);
-    valorFinal = valor - desconto;
-    const rotulo = cupomAplicado.aplicacao === 'TODOS_OS_MESES' ? 'Cupom (todo mês)' : 'Cupom (1ª cobrança)';
-    linhaCupom = `<div id="resumo-linha"><span>${rotulo}</span><span>- R$ ${desconto.toFixed(2)}</span></div>`;
-  }
-
-  document.getElementById('resumo').innerHTML = `
-    <div id="resumo-linha"><span>Valor base</span><span>R$ ${window.configPreco.valorBaseAssinatura.toFixed(2)}</span></div>
-    <div id="resumo-linha"><span>${extras} membro(s) extra</span><span>R$ ${(extras * window.configPreco.valorPorMembroExtra).toFixed(2)}</span></div>
-    ${linhaCupom}
-    <div id="resumo-linha"><strong>Total ${cupomAplicado?.aplicacao === 'PRIMEIRO_PAGAMENTO' ? 'do primeiro mês' : 'mensal'}</strong><strong>R$ ${valorFinal.toFixed(2)}</strong></div>
-  `;
 }
 
 async function finalizarAssinatura() {
