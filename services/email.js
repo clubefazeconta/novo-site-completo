@@ -8,7 +8,7 @@ async function enviarCodigoLogin(destinatario, codigo) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: 'Faz & Conta <onboarding@resend.dev>',
+      from: 'Faz & Conta <codigo@clubefazeconta.com.br>',
       to: [destinatario],
       subject: 'Seu código de acesso — Faz & Conta',
       html: `<p>Seu código de acesso é: <strong style="font-size:20px;">${codigo}</strong></p><p>Ele expira em 10 minutos.</p>`,

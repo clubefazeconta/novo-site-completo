@@ -19,7 +19,7 @@ async function chamarAsaas(caminho, opcoes = {}) {
   return dados;
 }
 
-async function criarClienteAsaas({ nome, email, cpf, telefone }) {
+async function criarClienteAsaas({ nome, email, cpf, telefone, endereco }) {
   return chamarAsaas('/customers', {
     method: 'POST',
     body: JSON.stringify({
@@ -27,6 +27,32 @@ async function criarClienteAsaas({ nome, email, cpf, telefone }) {
       email,
       cpfCnpj: cpf,
       mobilePhone: telefone,
+      ...(endereco
+        ? {
+            address: endereco.logradouro,
+            addressNumber: endereco.numero,
+            complement: endereco.complemento,
+            province: endereco.bairro,
+            postalCode: endereco.cep,
+            city: endereco.cidade,
+          }
+        : {}),
+    }),
+  });
+}
+
+// Usado quando o cliente já existe no Asaas mas ainda não tinha endereço
+// salvo lá (o Checkout exige endereço completo pra criar a cobrança)
+async function atualizarClienteAsaas(customerId, endereco) {
+  return chamarAsaas(`/customers/${customerId}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      address: endereco.logradouro,
+      addressNumber: endereco.numero,
+      complement: endereco.complemento,
+      province: endereco.bairro,
+      postalCode: endereco.cep,
+      city: endereco.cidade,
     }),
   });
 }
@@ -99,6 +125,7 @@ async function buscarAssinaturaMaisRecenteDoCliente(customerId) {
 
 module.exports = {
   criarClienteAsaas,
+  atualizarClienteAsaas,
   criarAssinaturaAsaas,
   buscarPrimeiraCobranca,
   atualizarValorPagamento,

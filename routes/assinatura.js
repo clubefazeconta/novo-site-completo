@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../db');
-const { criarClienteAsaas, criarCheckoutAssinatura } = require('../services/asaas');
+const { criarClienteAsaas, atualizarClienteAsaas, criarCheckoutAssinatura } = require('../services/asaas');
 const { buscarConfiguracoes } = require('../services/config');
 
 const router = express.Router();
@@ -42,6 +42,15 @@ router.post('/criar', async (req, res) => {
     if (!cliente) return res.status(404).json({ erro: 'Cliente não encontrado' });
     if (!cliente.cpf) {
       return res.status(400).json({ erro: 'Cadastre o CPF do cliente antes de criar a assinatura' });
+    }
+
+    const enderecoResult = await pool.query(
+      'SELECT * FROM enderecos WHERE cliente_id = $1 AND padrao = true LIMIT 1',
+      [clienteId]
+    );
+    const endereco = enderecoResult.rows[0];
+    if (!endereco) {
+      return res.status(400).json({ erro: 'Cadastre o endereço antes de criar a assinatura (o Checkout do Asaas exige isso)' });
     }
 
     const assinaturaAtiva = await pool.query(
@@ -99,9 +108,13 @@ router.post('/criar', async (req, res) => {
         email: cliente.email,
         cpf: cliente.cpf,
         telefone: cliente.telefone,
+        endereco,
       });
       asaasCustomerId = clienteAsaas.id;
       await pool.query('UPDATE clientes SET asaas_customer_id = $1 WHERE id = $2', [asaasCustomerId, clienteId]);
+    } else {
+      // Cliente já existia no Asaas — garante que o endereço está atualizado lá também
+      await atualizarClienteAsaas(asaasCustomerId, endereco);
     }
 
     const checkout = await criarCheckoutAssinatura(asaasCustomerId, valorAssinatura, String(clienteId));
