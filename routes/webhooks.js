@@ -86,12 +86,16 @@ router.post('/asaas', async (req, res) => {
   }
 
   const evento = req.body;
-  console.log(`[webhook asaas] evento recebido: ${evento.event} (${evento.id})`);
+  // O ID do Asaas vem como "evt_hash&numero" — o número depois do & muda a
+  // cada tentativa de reenvio, então só a parte antes do & identifica o
+  // evento de verdade. Usar o ID inteiro fazia reenvios parecerem "novos".
+  const eventoId = evento.id?.split('&')[0] || evento.id;
+  console.log(`[webhook asaas] evento recebido: ${evento.event} (${eventoId})`);
 
   try {
     const jaProcessado = await pool.query(
       'SELECT 1 FROM eventos_asaas_processados WHERE id = $1',
-      [evento.id]
+      [eventoId]
     );
     if (jaProcessado.rows.length > 0) {
       return res.status(200).json({ status: 'evento já processado antes' });
@@ -159,11 +163,22 @@ router.post('/asaas', async (req, res) => {
         await registrarPagamento(evento.payment, 'PENDING');
         break;
 
+      // Cobrança pendente foi removida (ex: assinatura cancelada e a
+      // cobrança do próximo mês, ainda não paga, some junto)
+      case 'PAYMENT_DELETED':
+        if (evento.payment?.id) {
+          await pool.query(
+            `UPDATE pagamentos SET status = 'DELETED' WHERE asaas_payment_id = $1`,
+            [evento.payment.id]
+          );
+        }
+        break;
+
       default:
         console.log(`[webhook asaas] evento ignorado (sem regra ainda): ${evento.event}`);
     }
 
-    await pool.query('INSERT INTO eventos_asaas_processados (id) VALUES ($1)', [evento.id]);
+    await pool.query('INSERT INTO eventos_asaas_processados (id) VALUES ($1)', [eventoId]);
     res.status(200).json({ status: 'ok' });
   } catch (err) {
     console.error('Erro ao processar webhook Asaas:', err);

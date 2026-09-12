@@ -195,6 +195,28 @@ async function loginExistente() {
     body: JSON.stringify({ email, codigo }),
   });
   if (res.ok) {
+    // Login normal não passa pelo /publico/cadastro, então os membros e o
+    // endereço que ficaram só no navegador ainda não foram salvos — manda
+    // agora, do mesmo jeito que aconteceria pra um lead novo.
+    for (const membro of membrosLocais) {
+      await fetch('/area-cliente/membros', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(membro),
+      });
+    }
+    await fetch('/area-cliente/endereco', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cep: document.getElementById('c-cep').value,
+        logradouro: document.getElementById('c-logradouro').value,
+        numero: document.getElementById('c-numero').value,
+        bairro: document.getElementById('c-bairro').value,
+        cidade: document.getElementById('c-cidade').value,
+        estado: document.getElementById('c-estado').value,
+      }),
+    });
     irPara(4);
   } else {
     document.getElementById('mensagem').textContent = 'Código incorreto.';
