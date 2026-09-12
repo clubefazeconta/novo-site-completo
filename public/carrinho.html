@@ -23,34 +23,18 @@
     padding: 0 0 60px;
   }
 
-  /* cabeçalho com a marca */
   .cabecalho { background: white; border-bottom: 1px solid rgba(30,58,95,.08); padding: 18px 20px; text-align: center; margin-bottom: 28px; }
   .logo { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: .02em; color: var(--marinho); }
   .logo .amp { color: var(--coral); }
   .logo .ponto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--amarelo); margin: 0 1px; }
 
-  .topo { max-width: 940px; margin: 0 auto 8px; padding: 0 20px; }
+  .topo { max-width: 640px; margin: 0 auto 8px; padding: 0 20px; }
+  .conteudo { max-width: 640px; margin: 0 auto; padding: 0 20px; }
 
-  h2 {
-    font-family: 'Fredoka', sans-serif;
-    font-weight: 600;
-    font-size: 19px;
-    margin: 0;
-  }
-  h3 {
-    font-family: 'Fredoka', sans-serif;
-    font-weight: 600;
-    font-size: 15px;
-    margin: 0 0 8px;
-    color: var(--marinho);
-  }
+  h2 { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 19px; margin: 0; }
+  h3 { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 15px; margin: 0 0 8px; color: var(--marinho); }
   .subtitulo { font-size: 13.5px; line-height: 1.5; color: rgba(30,58,95,.65); margin: 6px 0 18px; }
 
-  /* layout em 2 colunas */
-  .carrinho-grid { max-width: 940px; margin: 0 auto; padding: 0 20px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px; align-items: start; }
-  @media (max-width: 760px) { .carrinho-grid { grid-template-columns: 1fr; } .coluna-resumo { order: -1; } }
-
-  /* cards de etapa (acordeão) */
   .etapa-card { background: white; border-radius: 22px; margin-bottom: 16px; border: 2px solid rgba(30,58,95,.07);
     box-shadow: 0 4px 14px rgba(30,58,95,.04); overflow: hidden; transition: border-color .2s ease; }
   .etapa-card.aberta { border-color: var(--coral); }
@@ -60,14 +44,15 @@
     display: flex; align-items: center; justify-content: center; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 14px; }
   .etapa-card.concluida .etapa-numero { background: #1a7a3a; color: white; }
   .etapa-card.aberta .etapa-numero { background: var(--coral); color: white; }
-  .etapa-titulo-grupo { flex: 1; }
-  .etapa-titulo { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .etapa-titulo { flex: 1; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 16px; }
   .etapa-seta { font-size: 13px; color: rgba(30,58,95,.35); transition: transform .2s ease; }
   .etapa-card.aberta .etapa-seta { transform: rotate(180deg); }
   .etapa-corpo { max-height: 0; overflow: hidden; transition: max-height .35s ease; padding: 0 22px; }
-  .etapa-card.aberta .etapa-corpo { max-height: 1600px; padding: 0 22px 22px; }
+  .etapa-card.aberta .etapa-corpo { max-height: 2200px; padding: 0 22px 22px; }
 
   .campo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .etapa1-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 560px) { .etapa1-grid { grid-template-columns: 1fr; } }
 
   label { display: block; font-size: 12.5px; font-weight: 700; margin: 12px 0 5px; color: rgba(30,58,95,.75); text-transform: uppercase; letter-spacing: .02em; }
   input, select {
@@ -88,10 +73,11 @@
   button.secundario:hover { box-shadow: 0 6px 14px rgba(30,58,95,.1); }
   button.full { width: 100%; margin-right: 0; }
 
-  /* prévia da foto do produto */
-  .preview-box { display: flex; justify-content: center; margin: 4px 0 18px; }
+  .preview-box img { width: 100%; max-width: 260px; border-radius: 18px; box-shadow: 0 10px 24px rgba(30,58,95,.15); display: block; margin: 0 auto; }
+  .preview-chips { display: flex; justify-content: center; gap: 16px; margin-top: 10px; font-size: 12px; color: rgba(30,58,95,.7); }
+  .preview-chips span { display: flex; align-items: center; gap: 6px; }
+  .chip-bolinha { width: 16px; height: 16px; border-radius: 50%; background: #ccc; display: inline-block; border: 1px solid rgba(30,58,95,.15); }
 
-  /* bolinhas de cor */
   .cores-grade { display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0 4px; }
   .cor-opcao { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; width: 58px; }
   .cor-bolinha { width: 42px; height: 42px; border-radius: 50%; border: 2px solid rgba(30,58,95,.12);
@@ -100,16 +86,12 @@
   .cor-opcao.selecionada .cor-bolinha { border-color: var(--marinho); box-shadow: 0 0 0 3px rgba(30,58,95,.12); }
   .cor-nome { font-size: 11.5px; text-align: center; color: rgba(30,58,95,.75); }
 
-  /* crachás tipo "incluso" / "+R$" */
   .badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 20px;
     font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
   .badge.incluso { background: rgba(140,201,240,.3); color: #1E3A5F; }
   .badge.extra { background: rgba(244,124,90,.18); color: #b3502f; }
 
-  .membro-card {
-    background: var(--creme); border: 1.5px solid rgba(30,58,95,.1); border-radius: 16px;
-    padding: 12px 16px; margin: 10px 0;
-  }
+  .membro-card { background: var(--creme); border: 1.5px solid rgba(30,58,95,.1); border-radius: 16px; padding: 12px 16px; margin: 10px 0; }
   .membro-card-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
   .membro-card-nome { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
   .membro-card button { margin: 0; padding: 5px 12px; font-size: 11.5px; }
@@ -117,20 +99,27 @@
   #login-existente { margin-top: 18px; background: var(--amarelo); border-radius: 18px; padding: 18px; }
   #login-existente p { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
 
-  #mensagem { max-width: 940px; margin: 16px auto 0; padding: 12px 20px; border-radius: 14px; background: rgba(30,58,95,.06);
+  #mensagem { max-width: 640px; margin: 16px auto 0; padding: 12px 20px; border-radius: 14px; background: rgba(30,58,95,.06);
     white-space: pre-wrap; font-size: 13px; color: rgba(30,58,95,.85); }
   #mensagem:empty { display: none; }
 
-  /* coluna do resumo */
-  .resumo-card { background: white; border-radius: 22px; padding: 24px; box-shadow: 0 4px 14px rgba(30,58,95,.05); position: sticky; top: 20px; border: 2px solid rgba(30,58,95,.07); }
-  .resumo-secao { padding: 13px 0; border-bottom: 1px dashed rgba(30,58,95,.15); }
+  /* resumo dentro da etapa 4 */
+  .resumo-bloco { background: var(--creme); border-radius: 18px; padding: 16px 18px; margin: 4px 0 18px; }
+  .resumo-secao { padding: 10px 0; border-bottom: 1px dashed rgba(30,58,95,.15); }
   .resumo-secao:last-child { border-bottom: none; }
-  .resumo-vazio { font-size: 13px; color: rgba(30,58,95,.4); font-style: italic; margin: 0; }
   .resumo-cor-linha { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; }
   .resumo-cor-bolinha { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(30,58,95,.15); flex: 0 0 auto; }
-  .resumo-membro-linha { font-size: 13px; margin: 5px 0; }
+  .resumo-membro-linha { font-size: 13px; margin: 5px 0; display: flex; align-items: center; gap: 8px; }
   #resumo-linha-total { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
   #resumo-linha-total.total { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 17px; border-top: 1.5px dashed rgba(30,58,95,.2); margin-top: 8px; padding-top: 10px; }
+
+  /* selos de confiança */
+  .selos-grade { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 4px 0 18px; }
+  @media (min-width: 480px) { .selos-grade { grid-template-columns: repeat(4, 1fr); } }
+  .selo { background: white; border: 1.5px solid rgba(30,58,95,.08); border-radius: 16px; padding: 14px 10px; text-align: center; }
+  .selo-icone { width: 40px; height: 40px; border-radius: 50%; background: var(--celeste); display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; }
+  .selo-titulo { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 12.5px; color: var(--marinho); }
+  .selo-sub { font-size: 11px; color: rgba(30,58,95,.6); margin-top: 2px; }
 </style>
 </head>
 <body>
@@ -140,175 +129,179 @@
 </div>
 
 <div class="topo">
-  <h2 style="font-size:22px;">Vamos montar a sua box 🎁</h2>
-  <p class="subtitulo">São só 4 passinhos rápidos — e você acompanha tudo se montando no resumo ao lado.</p>
+  <h2 style="font-size:22px;">Vamos montar a sua box</h2>
+  <p class="subtitulo">São só 3 passinhos rápidos.</p>
 </div>
 
-<div class="carrinho-grid">
+<div class="conteudo">
 
-  <div class="coluna-etapas">
+  <!-- Etapa 1: cores -->
+  <div class="etapa-card aberta" id="card-1">
+    <div class="etapa-cabecalho" onclick="abrirEtapa(1)">
+      <div class="etapa-numero" id="numero-1">1</div>
+      <div class="etapa-titulo">Escolha as cores do Diário</div>
+      <div class="etapa-seta">▾</div>
+    </div>
+    <div class="etapa-corpo">
+      <p class="subtitulo">Personalize o disco e o elástico do Diário da Família.</p>
 
-    <!-- Etapa 1: cores -->
-    <div class="etapa-card aberta" id="card-1">
-      <div class="etapa-cabecalho" onclick="abrirEtapa(1)">
-        <div class="etapa-numero" id="numero-1">1</div>
-        <div class="etapa-titulo-grupo">
-          <div class="etapa-titulo">Escolha as cores do Diário 🎨</div>
+      <div class="etapa1-grid">
+        <div>
+          <h3>Cor do disco</h3>
+          <div class="cores-grade" id="cores-disco"></div>
+          <h3 style="margin-top:18px;">Cor do elástico</h3>
+          <div class="cores-grade" id="cores-elastico"></div>
         </div>
-        <div class="etapa-seta">▾</div>
-      </div>
-      <div class="etapa-corpo">
-        <p class="subtitulo">Personalize o disco e o elástico do Diário da Família.</p>
-
         <div class="preview-box">
-          <div>
-            <img src="/images/diario-familia.png" alt="Diário da Família" style="width:220px; max-width:100%; border-radius:18px; box-shadow:0 10px 24px rgba(30,58,95,.15); display:block;">
-            <div style="display:flex; justify-content:center; gap:16px; margin-top:10px; font-size:12px; color:rgba(30,58,95,.7);">
-              <span style="display:flex; align-items:center; gap:6px;"><span id="preview-disco-chip" style="width:16px; height:16px; border-radius:50%; background:#ccc; display:inline-block; border:1px solid rgba(30,58,95,.15);"></span>disco</span>
-              <span style="display:flex; align-items:center; gap:6px;"><span id="preview-elastico-chip" style="width:16px; height:16px; border-radius:50%; background:#ccc; display:inline-block; border:1px solid rgba(30,58,95,.15);"></span>elástico</span>
-            </div>
+          <img src="/images/diario-familia.png" alt="Diário da Família">
+          <div class="preview-chips">
+            <span><span class="chip-bolinha" id="preview-disco-chip"></span>disco</span>
+            <span><span class="chip-bolinha" id="preview-elastico-chip"></span>elástico</span>
           </div>
         </div>
-
-        <h3>Cor do disco</h3>
-        <div class="cores-grade" id="cores-disco"></div>
-
-        <h3 style="margin-top:18px;">Cor do elástico</h3>
-        <div class="cores-grade" id="cores-elastico"></div>
-
-        <button class="full" onclick="confirmarEtapa(1)">Continuar</button>
       </div>
+
+      <button class="full" onclick="confirmarEtapa(1)">Continuar</button>
     </div>
-
-    <!-- Etapa 2: membros -->
-    <div class="etapa-card" id="card-2">
-      <div class="etapa-cabecalho" onclick="abrirEtapa(2)">
-        <div class="etapa-numero" id="numero-2">2</div>
-        <div class="etapa-titulo-grupo">
-          <div class="etapa-titulo">Quem vai participar? 👨‍👩‍👧</div>
-        </div>
-        <div class="etapa-seta">▾</div>
-      </div>
-      <div class="etapa-corpo">
-        <p class="subtitulo">Os 2 primeiros membros já estão inclusos no valor da box. A partir do 3º, cada um soma no preço.</p>
-        <div id="lista-membros"></div>
-        <label>Nome</label>
-        <input id="membro-nome" placeholder="nome do membro">
-        <div class="campo-grid">
-          <div>
-            <label>Data de nascimento</label>
-            <input id="membro-nascimento" type="date">
-          </div>
-          <div>
-            <label>Gênero</label>
-            <select id="membro-genero">
-              <option value="">opcional</option>
-              <option value="Feminino">Feminino</option>
-              <option value="Masculino">Masculino</option>
-              <option value="Outro">Outro</option>
-            </select>
-          </div>
-        </div>
-        <button class="secundario" onclick="adicionarMembroLocal()">+ Adicionar membro</button>
-        <div>
-          <button class="secundario" onclick="abrirEtapa(1)">Voltar</button>
-          <button onclick="confirmarEtapa(2)">Continuar</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Etapa 3: cadastro -->
-    <div class="etapa-card" id="card-3">
-      <div class="etapa-cabecalho" onclick="abrirEtapa(3)">
-        <div class="etapa-numero" id="numero-3">3</div>
-        <div class="etapa-titulo-grupo">
-          <div class="etapa-titulo">Pra onde enviamos? 📦</div>
-        </div>
-        <div class="etapa-seta">▾</div>
-      </div>
-      <div class="etapa-corpo">
-        <p class="subtitulo">Seus dados e o endereço de entrega da box.</p>
-        <label>Nome completo</label>
-        <input id="c-nome" placeholder="nome completo">
-        <div class="campo-grid">
-          <div>
-            <label>E-mail</label>
-            <input id="c-email" placeholder="e-mail" type="email">
-          </div>
-          <div>
-            <label>WhatsApp</label>
-            <input id="c-telefone" placeholder="WhatsApp">
-          </div>
-        </div>
-        <label>CPF</label>
-        <input id="c-cpf" placeholder="CPF">
-        <label>CEP</label>
-        <input id="c-cep" placeholder="CEP" oninput="buscarCep(this.value)">
-        <div id="cep-status" style="font-size:12px; color:rgba(30,58,95,.6); margin:-2px 0 4px;"></div>
-        <div class="campo-grid">
-          <div>
-            <label>Rua</label>
-            <input id="c-logradouro" placeholder="rua">
-          </div>
-          <div>
-            <label>Número</label>
-            <input id="c-numero" placeholder="número">
-          </div>
-        </div>
-        <label>Bairro</label>
-        <input id="c-bairro" placeholder="bairro">
-        <div class="campo-grid">
-          <div>
-            <label>Cidade</label>
-            <input id="c-cidade" placeholder="cidade">
-          </div>
-          <div>
-            <label>UF</label>
-            <input id="c-estado" placeholder="UF" maxlength="2">
-          </div>
-        </div>
-        <div>
-          <button class="secundario" onclick="abrirEtapa(2)">Voltar</button>
-          <button onclick="enviarCadastro()">Continuar</button>
-        </div>
-
-        <div id="login-existente" style="display:none;">
-          <p>Esse e-mail já tem cadastro. Digite o código que enviamos:</p>
-          <input id="codigo-existente" placeholder="código recebido por e-mail">
-          <button class="full" onclick="loginExistente()">Entrar e continuar</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Etapa 4: pagamento -->
-    <div class="etapa-card" id="card-4">
-      <div class="etapa-cabecalho" onclick="abrirEtapa(4)">
-        <div class="etapa-numero" id="numero-4">4</div>
-        <div class="etapa-titulo-grupo">
-          <div class="etapa-titulo">Hora de fechar! 💳</div>
-        </div>
-        <div class="etapa-seta">▾</div>
-      </div>
-      <div class="etapa-corpo">
-        <p class="subtitulo">Confere o resumo ao lado e finalize quando estiver tudo certo.</p>
-        <label>Cupom de desconto</label>
-        <input id="cupom" placeholder="opcional">
-        <button class="secundario" onclick="aplicarCupom()">Aplicar</button>
-        <div id="cupom-mensagem" style="font-size:13px; font-weight:700; margin:6px 0 2px;"></div>
-        <div>
-          <button class="secundario" onclick="abrirEtapa(3)">Voltar</button>
-          <button onclick="finalizarAssinatura()">Ir para pagamento</button>
-        </div>
-      </div>
-    </div>
-
   </div>
 
-  <div class="coluna-resumo">
-    <div class="resumo-card">
-      <h2 style="margin-bottom:16px;">Sua box ✨</h2>
-      <p class="resumo-vazio" id="resumo-vazio-geral">Vai se montando aqui conforme você preenche as etapas ao lado</p>
-      <div id="resumo-secoes"></div>
+  <!-- Etapa 2: membros -->
+  <div class="etapa-card" id="card-2">
+    <div class="etapa-cabecalho" onclick="abrirEtapa(2)">
+      <div class="etapa-numero" id="numero-2">2</div>
+      <div class="etapa-titulo">Quem vai participar?</div>
+      <div class="etapa-seta">▾</div>
+    </div>
+    <div class="etapa-corpo">
+      <p class="subtitulo">Os 2 primeiros membros já estão inclusos no valor da box. A partir do 3º, cada um soma no preço.</p>
+      <div id="lista-membros"></div>
+      <label>Nome</label>
+      <input id="membro-nome" placeholder="nome do membro">
+      <div class="campo-grid">
+        <div>
+          <label>Data de nascimento</label>
+          <input id="membro-nascimento" type="date">
+        </div>
+        <div>
+          <label>Gênero</label>
+          <select id="membro-genero">
+            <option value="">opcional</option>
+            <option value="Feminino">Feminino</option>
+            <option value="Masculino">Masculino</option>
+            <option value="Outro">Outro</option>
+          </select>
+        </div>
+      </div>
+      <button class="secundario" onclick="adicionarMembroLocal()">+ Adicionar membro</button>
+      <div>
+        <button class="secundario" onclick="abrirEtapa(1)">Voltar</button>
+        <button onclick="confirmarEtapa(2)">Continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Etapa 3: cadastro -->
+  <div class="etapa-card" id="card-3">
+    <div class="etapa-cabecalho" onclick="abrirEtapa(3)">
+      <div class="etapa-numero" id="numero-3">3</div>
+      <div class="etapa-titulo">Pra onde enviamos?</div>
+      <div class="etapa-seta">▾</div>
+    </div>
+    <div class="etapa-corpo">
+      <p class="subtitulo">Seus dados e o endereço de entrega da box.</p>
+      <label>Nome completo</label>
+      <input id="c-nome" placeholder="nome completo">
+      <div class="campo-grid">
+        <div>
+          <label>E-mail</label>
+          <input id="c-email" placeholder="e-mail" type="email">
+        </div>
+        <div>
+          <label>WhatsApp</label>
+          <input id="c-telefone" placeholder="WhatsApp">
+        </div>
+      </div>
+      <label>CPF</label>
+      <input id="c-cpf" placeholder="CPF">
+      <label>CEP</label>
+      <input id="c-cep" placeholder="CEP" oninput="buscarCep(this.value)">
+      <div id="cep-status" style="font-size:12px; color:rgba(30,58,95,.6); margin:-2px 0 4px;"></div>
+      <div class="campo-grid">
+        <div>
+          <label>Rua</label>
+          <input id="c-logradouro" placeholder="rua">
+        </div>
+        <div>
+          <label>Número</label>
+          <input id="c-numero" placeholder="número">
+        </div>
+      </div>
+      <label>Bairro</label>
+      <input id="c-bairro" placeholder="bairro">
+      <div class="campo-grid">
+        <div>
+          <label>Cidade</label>
+          <input id="c-cidade" placeholder="cidade">
+        </div>
+        <div>
+          <label>UF</label>
+          <input id="c-estado" placeholder="UF" maxlength="2">
+        </div>
+      </div>
+      <div>
+        <button class="secundario" onclick="abrirEtapa(2)">Voltar</button>
+        <button onclick="enviarCadastro()">Continuar</button>
+      </div>
+
+      <div id="login-existente" style="display:none;">
+        <p>Esse e-mail já tem cadastro. Digite o código que enviamos:</p>
+        <input id="codigo-existente" placeholder="código recebido por e-mail">
+        <button class="full" onclick="loginExistente()">Entrar e continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Etapa 4: resumo + pagamento -->
+  <div class="etapa-card" id="card-4">
+    <div class="etapa-cabecalho" onclick="abrirEtapa(4)">
+      <div class="etapa-numero" id="numero-4">4</div>
+      <div class="etapa-titulo">Resumo e pagamento</div>
+      <div class="etapa-seta">▾</div>
+    </div>
+    <div class="etapa-corpo">
+      <div class="resumo-bloco" id="resumo-bloco"></div>
+
+      <div class="selos-grade">
+        <div class="selo">
+          <div class="selo-icone"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2"><rect x="1" y="6" width="14" height="10" rx="1"></rect><path d="M15 9h4l3 3v4h-7z"></path><circle cx="6" cy="18" r="1.6"></circle><circle cx="17.5" cy="18" r="1.6"></circle></svg></div>
+          <div class="selo-titulo">Frete grátis</div>
+          <div class="selo-sub">Pra todo o Brasil</div>
+        </div>
+        <div class="selo">
+          <div class="selo-icone"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M9 9l6 6M15 9l-6 6"></path></svg></div>
+          <div class="selo-titulo">Cancele quando quiser</div>
+          <div class="selo-sub">Sem burocracia</div>
+        </div>
+        <div class="selo">
+          <div class="selo-icone"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2"><circle cx="12" cy="8" r="3.4"></circle><path d="M5 20c1.2-4.2 4.6-6.2 7-6.2S17.8 15.8 19 20"></path></svg></div>
+          <div class="selo-titulo">2 a 10 anos</div>
+          <div class="selo-sub">Feito pra essa fase</div>
+        </div>
+        <div class="selo">
+          <div class="selo-icone"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2"><rect x="3" y="9" width="18" height="11" rx="1"></rect><path d="M3 13h18M12 9v11"></path><path d="M12 9c-1.5-4-6-3.5-6-1s3 1.6 6 1zM12 9c1.5-4 6-3.5 6-1s-3 1.6-6 1z"></path></svg></div>
+          <div class="selo-titulo">Indique e ganhe</div>
+          <div class="selo-sub">Brindes exclusivos</div>
+        </div>
+      </div>
+
+      <label>Cupom de desconto</label>
+      <input id="cupom" placeholder="opcional">
+      <button class="secundario" onclick="aplicarCupom()">Aplicar</button>
+      <div id="cupom-mensagem" style="font-size:13px; font-weight:700; margin:6px 0 2px;"></div>
+      <div>
+        <button class="secundario" onclick="abrirEtapa(3)">Voltar</button>
+        <button onclick="finalizarAssinatura()">Ir para pagamento</button>
+      </div>
     </div>
   </div>
 
@@ -322,22 +315,11 @@ let discoCorId, elasticoCorId;
 let coresCarregadas = [];
 let etapaMaxLiberada = 1;
 
-function definirSecaoResumo(id, html) {
-  document.getElementById('resumo-vazio-geral').style.display = 'none';
-  let secao = document.getElementById(id);
-  if (!secao) {
-    secao = document.createElement('div');
-    secao.className = 'resumo-secao';
-    secao.id = id;
-    document.getElementById('resumo-secoes').appendChild(secao);
-  }
-  secao.innerHTML = html;
-}
-
 function abrirEtapa(numero) {
-  if (numero > etapaMaxLiberada) return; // não deixa pular pra etapa que ainda não foi liberada
+  if (numero > etapaMaxLiberada) return;
   document.querySelectorAll('.etapa-card').forEach((c) => c.classList.remove('aberta'));
   document.getElementById('card-' + numero).classList.add('aberta');
+  if (numero === 4) montarResumoCompleto();
 }
 
 function marcarConcluida(numero) {
@@ -349,8 +331,6 @@ function marcarConcluida(numero) {
 function confirmarEtapa(numero) {
   marcarConcluida(numero);
   etapaMaxLiberada = Math.max(etapaMaxLiberada, numero + 1);
-  if (numero === 1) atualizarResumoCores();
-  if (numero === 2) { atualizarResumoMembros(); atualizarResumoValores(); }
   abrirEtapa(numero + 1);
 }
 
@@ -396,19 +376,9 @@ function nomeCor(tipo, id) {
   return cor ? { nome: cor.nome, hex: cor.cor_hex } : null;
 }
 
-function atualizarResumoCores() {
-  const disco = nomeCor('disco', discoCorId);
-  const elastico = nomeCor('elastico', elasticoCorId);
-  definirSecaoResumo('resumo-cores', `
-    <h3>Personalização</h3>
-    ${disco ? `<div class="resumo-cor-linha"><div class="resumo-cor-bolinha" style="background:${disco.hex || '#ccc'};"></div> Disco: ${disco.nome}</div>` : ''}
-    ${elastico ? `<div class="resumo-cor-linha"><div class="resumo-cor-bolinha" style="background:${elastico.hex || '#ccc'};"></div> Elástico: ${elastico.nome}</div>` : ''}
-  `);
-}
-
 function avatarMembro(genero) {
   const cor = genero === 'Masculino' ? 'var(--celeste)' : genero === 'Feminino' ? 'var(--coral)' : '#B8C2CC';
-  return `<svg width="26" height="26" viewBox="0 0 24 24" style="flex:0 0 auto;"><circle cx="12" cy="12" r="12" fill="${cor}"></circle><circle cx="12" cy="9.5" r="3.6" fill="white"></circle><path d="M4.5 20c1-3.6 4-5.4 7.5-5.4s6.5 1.8 7.5 5.4" fill="white"></path></svg>`;
+  return `<svg width="24" height="24" viewBox="0 0 24 24" style="flex:0 0 auto;"><circle cx="12" cy="12" r="12" fill="${cor}"></circle><circle cx="12" cy="9.5" r="3.6" fill="white"></circle><path d="M4.5 20c1-3.6 4-5.4 7.5-5.4s6.5 1.8 7.5 5.4" fill="white"></path></svg>`;
 }
 
 function badgeMembro(index) {
@@ -451,17 +421,6 @@ function removerMembroLocal(i) {
   renderizarMembros();
 }
 
-function atualizarResumoMembros() {
-  if (membrosLocais.length === 0) {
-    definirSecaoResumo('resumo-membros', `<h3>Membros da família</h3><p class="resumo-vazio">Nenhum membro extra adicionado</p>`);
-    return;
-  }
-  const linhas = membrosLocais.map((m) => `
-    <div class="resumo-membro-linha" style="display:flex; align-items:center; gap:8px;">${avatarMembro(m.genero)} ${m.nome}${m.genero ? ' — ' + m.genero : ''}</div>
-  `).join('');
-  definirSecaoResumo('resumo-membros', `<h3>Membros da família</h3>${linhas}`);
-}
-
 function calcularValorBase() {
   const totalMembros = membrosLocais.length;
   const extras = Math.max(0, totalMembros - window.configPreco.membrosIncluidos);
@@ -479,7 +438,7 @@ async function aplicarCupom() {
   if (!codigo) {
     cupomAplicado = null;
     mensagemEl.textContent = '';
-    atualizarResumoValores();
+    renderizarValores();
     return;
   }
   const res = await fetch(`/assinatura/verificar-cupom?codigo=${encodeURIComponent(codigo)}`);
@@ -494,10 +453,12 @@ async function aplicarCupom() {
     const quando = dados.aplicacao === 'TODOS_OS_MESES' ? 'todo mês' : 'só na primeira cobrança';
     mensagemEl.textContent = `✅ Cupom aplicado: ${dados.desconto_percentual}% de desconto (${quando})`;
   }
-  atualizarResumoValores();
+  renderizarValores();
 }
 
-function atualizarResumoValores() {
+function renderizarValores() {
+  const el = document.getElementById('resumo-valores-linhas');
+  if (!el) return;
   const { extras, valor } = calcularValorBase();
   let linhaCupom = '';
   let valorFinal = valor;
@@ -509,13 +470,50 @@ function atualizarResumoValores() {
     linhaCupom = `<div id="resumo-linha-total"><span>${rotulo}</span><span>- R$ ${desconto.toFixed(2)}</span></div>`;
   }
 
-  definirSecaoResumo('resumo-valores', `
-    <h3>Valores</h3>
+  el.innerHTML = `
     <div id="resumo-linha-total"><span>Valor base</span><span>R$ ${window.configPreco.valorBaseAssinatura.toFixed(2)}</span></div>
     <div id="resumo-linha-total"><span>${extras} membro(s) extra</span><span>R$ ${(extras * window.configPreco.valorPorMembroExtra).toFixed(2)}</span></div>
     ${linhaCupom}
     <div id="resumo-linha-total" class="total"><span>Total ${cupomAplicado?.aplicacao === 'PRIMEIRO_PAGAMENTO' ? 'do primeiro mês' : 'mensal'}</span><span>R$ ${valorFinal.toFixed(2)}</span></div>
-  `);
+  `;
+}
+
+function montarResumoCompleto() {
+  const disco = nomeCor('disco', discoCorId);
+  const elastico = nomeCor('elastico', elasticoCorId);
+
+  const membrosHtml = membrosLocais.length
+    ? membrosLocais.map((m) => `<div class="resumo-membro-linha">${avatarMembro(m.genero)} ${m.nome}${m.genero ? ' — ' + m.genero : ''}</div>`).join('')
+    : '<p class="subtitulo" style="margin:0;">Nenhum membro extra adicionado</p>';
+
+  const nome = document.getElementById('c-nome').value;
+  const rua = document.getElementById('c-logradouro').value;
+  const numero = document.getElementById('c-numero').value;
+  const bairro = document.getElementById('c-bairro').value;
+  const cidade = document.getElementById('c-cidade').value;
+  const estado = document.getElementById('c-estado').value;
+
+  document.getElementById('resumo-bloco').innerHTML = `
+    <div class="resumo-secao">
+      <h3>Personalização</h3>
+      ${disco ? `<div class="resumo-cor-linha"><div class="resumo-cor-bolinha" style="background:${disco.hex || '#ccc'};"></div> Disco: ${disco.nome}</div>` : ''}
+      ${elastico ? `<div class="resumo-cor-linha"><div class="resumo-cor-bolinha" style="background:${elastico.hex || '#ccc'};"></div> Elástico: ${elastico.nome}</div>` : ''}
+    </div>
+    <div class="resumo-secao">
+      <h3>Membros da família</h3>
+      ${membrosHtml}
+    </div>
+    <div class="resumo-secao">
+      <h3>Entrega</h3>
+      <p style="font-size:13px; margin:2px 0;">${nome}</p>
+      <p style="font-size:13px; margin:2px 0; color:rgba(30,58,95,.75);">${rua}, ${numero || 's/n'} — ${bairro}<br>${cidade}/${estado}</p>
+    </div>
+    <div class="resumo-secao">
+      <h3>Valores</h3>
+      <div id="resumo-valores-linhas"></div>
+    </div>
+  `;
+  renderizarValores();
 }
 
 async function buscarCep(valor) {
@@ -540,20 +538,6 @@ async function buscarCep(valor) {
   } catch (err) {
     status.textContent = 'Não deu pra buscar o CEP agora, preenche manual.';
   }
-}
-
-function atualizarResumoEntrega() {
-  const nome = document.getElementById('c-nome').value;
-  const rua = document.getElementById('c-logradouro').value;
-  const numero = document.getElementById('c-numero').value;
-  const bairro = document.getElementById('c-bairro').value;
-  const cidade = document.getElementById('c-cidade').value;
-  const estado = document.getElementById('c-estado').value;
-  definirSecaoResumo('resumo-entrega', `
-    <h3>Entrega</h3>
-    <p style="font-size:13px; margin:2px 0;">${nome}</p>
-    <p style="font-size:13px; margin:2px 0; color:rgba(30,58,95,.75);">${rua}, ${numero || 's/n'} — ${bairro}<br>${cidade}/${estado}</p>
-  `);
 }
 
 async function enviarCadastro() {
@@ -598,7 +582,6 @@ async function enviarCadastro() {
     return;
   }
 
-  atualizarResumoEntrega();
   confirmarEtapa(3);
 }
 
