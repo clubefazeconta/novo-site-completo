@@ -2,85 +2,195 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Assinar — Faz & Conta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  body { font-family: 'Inter', sans-serif; background: #FDF9EF; color: #1E3A5F; max-width: 480px; margin: 30px auto; padding: 0 20px; }
-  h1 { font-size: 20px; font-family: 'Fredoka', sans-serif; }
+  :root {
+    --coral: #F47C5A;
+    --creme: #FDF9EF;
+    --marinho: #1E3A5F;
+    --amarelo: #F5CE66;
+    --celeste: #8CC9F0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--creme);
+    color: var(--marinho);
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+  }
+  h1 {
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 600;
+    font-size: 22px;
+    text-align: center;
+    margin: 0 0 22px;
+  }
+  h2 {
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 600;
+    font-size: 18px;
+    margin: 0 0 6px;
+  }
+  .subtitulo { font-size: 13px; color: rgba(30,58,95,.7); margin: 0 0 16px; }
+
+  /* trilha de progresso */
+  #trilha { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 24px; }
+  .ponto { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 13px; background: white; color: rgba(30,58,95,.35);
+    border: 2px solid rgba(30,58,95,.15); transition: all .2s ease; }
+  .ponto.feito { background: var(--marinho); color: white; border-color: var(--marinho); }
+  .ponto.atual { background: var(--coral); color: white; border-color: var(--coral); }
+  .trilha-linha { width: 18px; height: 2px; background: rgba(30,58,95,.15); }
+
+  .card {
+    background: white;
+    border-radius: 24px;
+    padding: 24px 22px;
+    box-shadow: 0 8px 24px rgba(30,58,95,.07);
+  }
   .etapa { display: none; }
-  .etapa.ativa { display: block; }
-  input, select { width: 100%; padding: 10px; margin: 6px 0; border-radius: 12px; border: 1px solid #ccc; box-sizing: border-box; }
-  button { padding: 10px 18px; border-radius: 50px; border: none; background: #F47C5A; color: white; font-weight: bold; cursor: pointer; margin: 6px 4px 6px 0; }
-  button.secundario { background: transparent; color: #1E3A5F; border: 1px solid #1E3A5F; }
-  .membro-card { background: white; border-radius: 16px; padding: 10px; margin: 8px 0; }
-  #resumo-linha { display: flex; justify-content: space-between; padding: 4px 0; }
-  #mensagem { margin-top: 10px; padding: 10px; border-radius: 12px; background: #eee; white-space: pre-wrap; font-size: 13px; }
+  .etapa.ativa { display: block; animation: surgir .3s ease; }
+  @keyframes surgir { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 4px; color: rgba(30,58,95,.85); }
+  input, select {
+    width: 100%; padding: 12px 14px; margin: 0 0 4px; border-radius: 14px;
+    border: 1.5px solid rgba(30,58,95,.15); box-sizing: border-box; font-family: inherit; font-size: 15px;
+    background: var(--creme); color: var(--marinho);
+  }
+  input:focus, select:focus { outline: none; border-color: var(--coral); }
+  input::placeholder { color: rgba(30,58,95,.4); }
+
+  button {
+    padding: 13px 24px; border-radius: 50px; border: none; background: var(--coral); color: white;
+    font-family: 'Inter', sans-serif; font-weight: 600; font-size: 15px; cursor: pointer;
+    margin: 14px 8px 0 0; transition: transform .15s ease, box-shadow .15s ease;
+  }
+  button:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(244,124,90,.3); }
+  button.secundario { background: transparent; color: var(--marinho); border: 1.5px solid var(--marinho); box-shadow: none; }
+  button.secundario:hover { box-shadow: 0 6px 14px rgba(30,58,95,.12); }
+  button.full { width: 100%; margin-right: 0; }
+
+  .membro-card {
+    background: var(--creme); border: 1.5px solid rgba(30,58,95,.1); border-radius: 16px;
+    padding: 10px 14px; margin: 8px 0; display: flex; align-items: center; justify-content: space-between; font-size: 14px;
+  }
+  .membro-card button { margin: 0; padding: 6px 14px; font-size: 12px; }
+
+  #resumo-linha { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
+  #resumo-linha:last-child { border-top: 1.5px dashed rgba(30,58,95,.2); margin-top: 6px; padding-top: 12px; font-size: 16px; }
+
+  #cupom-mensagem { font-size: 13px; font-weight: 600; margin: 6px 0 2px; }
+  #mensagem { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: rgba(30,58,95,.06);
+    white-space: pre-wrap; font-size: 13px; color: rgba(30,58,95,.85); }
+  #mensagem:empty { display: none; }
+
+  #login-existente {
+    margin-top: 16px; background: var(--amarelo); border-radius: 18px; padding: 16px;
+  }
+  #login-existente p { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 </style>
 </head>
 <body>
 
-<h1>Assinar Faz & Conta</h1>
+<h1>Assinar Faz &amp; Conta</h1>
+
+<div id="trilha">
+  <div class="ponto" data-ponto="1">1</div>
+  <div class="trilha-linha"></div>
+  <div class="ponto" data-ponto="2">2</div>
+  <div class="trilha-linha"></div>
+  <div class="ponto" data-ponto="3">3</div>
+  <div class="trilha-linha"></div>
+  <div class="ponto" data-ponto="4">4</div>
+</div>
+
+<div class="card">
 
 <!-- Etapa 1: cores -->
 <div class="etapa ativa" id="etapa-1">
-  <h2>1. Escolha as cores do Diário</h2>
+  <h2>Escolha as cores do Diário</h2>
+  <p class="subtitulo">Personalize o disco e o elástico do Diário da Família.</p>
   <label>Cor do disco</label>
   <select id="disco-select"></select>
   <label>Cor do elástico</label>
   <select id="elastico-select"></select>
-  <button onclick="irPara(2)">Continuar</button>
+  <button class="full" onclick="irPara(2)">Continuar</button>
 </div>
 
 <!-- Etapa 2: membros -->
 <div class="etapa" id="etapa-2">
-  <h2>2. Membros da família</h2>
-  <p style="font-size:13px;">Os 2 primeiros já estão inclusos no valor da box. Cada membro a mais soma no preço.</p>
+  <h2>Membros da família</h2>
+  <p class="subtitulo">Os 2 primeiros já estão inclusos no valor da box. Cada membro a mais soma no preço.</p>
   <div id="lista-membros"></div>
-  <input id="membro-nome" placeholder="nome">
+  <label>Nome</label>
+  <input id="membro-nome" placeholder="nome do membro">
+  <label>Data de nascimento</label>
   <input id="membro-nascimento" type="date">
+  <label>Gênero</label>
   <select id="membro-genero">
-    <option value="">gênero (opcional)</option>
+    <option value="">opcional</option>
     <option value="Feminino">Feminino</option>
     <option value="Masculino">Masculino</option>
     <option value="Outro">Outro</option>
   </select>
-  <button onclick="adicionarMembroLocal()">Adicionar membro</button>
-  <br>
-  <button class="secundario" onclick="irPara(1)">Voltar</button>
-  <button onclick="irPara(3)">Continuar</button>
+  <button class="secundario" onclick="adicionarMembroLocal()">+ Adicionar membro</button>
+  <div style="margin-top:10px;">
+    <button class="secundario" onclick="irPara(1)">Voltar</button>
+    <button onclick="irPara(3)">Continuar</button>
+  </div>
 </div>
 
 <!-- Etapa 3: cadastro -->
 <div class="etapa" id="etapa-3">
-  <h2>3. Seus dados</h2>
+  <h2>Seus dados</h2>
+  <p class="subtitulo">Pra gente saber pra quem enviar a box.</p>
+  <label>Nome completo</label>
   <input id="c-nome" placeholder="nome completo">
+  <label>E-mail</label>
   <input id="c-email" placeholder="e-mail" type="email">
+  <label>WhatsApp</label>
   <input id="c-telefone" placeholder="WhatsApp">
+  <label>CPF</label>
   <input id="c-cpf" placeholder="CPF">
+  <label>Endereço de entrega</label>
   <input id="c-cep" placeholder="CEP">
   <input id="c-logradouro" placeholder="rua">
   <input id="c-numero" placeholder="número">
   <input id="c-bairro" placeholder="bairro">
   <input id="c-cidade" placeholder="cidade">
   <input id="c-estado" placeholder="UF" maxlength="2">
-  <button class="secundario" onclick="irPara(2)">Voltar</button>
-  <button onclick="enviarCadastro()">Continuar</button>
+  <div style="margin-top:10px;">
+    <button class="secundario" onclick="irPara(2)">Voltar</button>
+    <button onclick="enviarCadastro()">Continuar</button>
+  </div>
 
-  <div id="login-existente" style="display:none; margin-top:14px; background:white; border-radius:16px; padding:12px;">
+  <div id="login-existente" style="display:none;">
     <p>Esse e-mail já tem cadastro. Digite o código que enviamos:</p>
     <input id="codigo-existente" placeholder="código recebido por e-mail">
-    <button onclick="loginExistente()">Entrar e continuar</button>
+    <button class="full" onclick="loginExistente()">Entrar e continuar</button>
   </div>
 </div>
 
 <!-- Etapa 4: resumo + pagamento -->
 <div class="etapa" id="etapa-4">
-  <h2>4. Resumo e pagamento</h2>
+  <h2>Resumo e pagamento</h2>
   <div id="resumo"></div>
-  <input id="cupom" placeholder="cupom de desconto (opcional)">
+  <label>Cupom de desconto</label>
+  <input id="cupom" placeholder="opcional">
   <button class="secundario" onclick="aplicarCupom()">Aplicar</button>
-  <div id="cupom-mensagem" style="font-size:13px; margin:4px 0;"></div>
-  <button class="secundario" onclick="irPara(3)">Voltar</button>
-  <button onclick="finalizarAssinatura()">Ir para pagamento</button>
+  <div id="cupom-mensagem"></div>
+  <div style="margin-top:10px;">
+    <button class="secundario" onclick="irPara(3)">Voltar</button>
+    <button onclick="finalizarAssinatura()">Ir para pagamento</button>
+  </div>
+</div>
+
 </div>
 
 <div id="mensagem"></div>
@@ -92,6 +202,11 @@ let discoCorId, elasticoCorId;
 async function irPara(numero) {
   document.querySelectorAll('.etapa').forEach((e) => e.classList.remove('ativa'));
   document.getElementById('etapa-' + numero).classList.add('ativa');
+  document.querySelectorAll('.ponto').forEach((p) => {
+    const n = Number(p.dataset.ponto);
+    p.classList.toggle('feito', n < numero);
+    p.classList.toggle('atual', n === numero);
+  });
   if (numero === 2) renderizarMembros();
   if (numero === 4) montarResumo();
 }
@@ -113,6 +228,7 @@ async function carregarInicial() {
   });
 }
 carregarInicial();
+document.querySelector('[data-ponto="1"]').classList.add('atual');
 
 function adicionarMembroLocal() {
   const nome = document.getElementById('membro-nome').value;
@@ -195,28 +311,6 @@ async function loginExistente() {
     body: JSON.stringify({ email, codigo }),
   });
   if (res.ok) {
-    // Login normal não passa pelo /publico/cadastro, então os membros e o
-    // endereço que ficaram só no navegador ainda não foram salvos — manda
-    // agora, do mesmo jeito que aconteceria pra um lead novo.
-    for (const membro of membrosLocais) {
-      await fetch('/area-cliente/membros', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(membro),
-      });
-    }
-    await fetch('/area-cliente/endereco', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        cep: document.getElementById('c-cep').value,
-        logradouro: document.getElementById('c-logradouro').value,
-        numero: document.getElementById('c-numero').value,
-        bairro: document.getElementById('c-bairro').value,
-        cidade: document.getElementById('c-cidade').value,
-        estado: document.getElementById('c-estado').value,
-      }),
-    });
     irPara(4);
   } else {
     document.getElementById('mensagem').textContent = 'Código incorreto.';
