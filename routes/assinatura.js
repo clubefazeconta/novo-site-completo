@@ -29,6 +29,21 @@ async function validarCupom(codigo) {
   return cupom;
 }
 
+// Só confere se o cupom é válido e mostra o desconto, sem criar nada ainda
+router.get('/verificar-cupom', async (req, res) => {
+  try {
+    const cupom = await validarCupom(req.query.codigo);
+    if (!cupom) return res.status(400).json({ erro: 'Informe um código de cupom' });
+    res.json({
+      valido: true,
+      desconto_percentual: cupom.desconto_percentual,
+      aplicacao: cupom.aplicacao,
+    });
+  } catch (err) {
+    res.status(400).json({ erro: err.message });
+  }
+});
+
 router.post('/criar', async (req, res) => {
   const clienteId = req.clienteId;
   const { cupomCodigo, discoCorId, elasticoCorId } = req.body;

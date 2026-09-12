@@ -77,15 +77,10 @@
   <h2>4. Resumo e pagamento</h2>
   <div id="resumo"></div>
   <input id="cupom" placeholder="cupom de desconto (opcional)">
+  <button class="secundario" onclick="aplicarCupom()">Aplicar</button>
+  <div id="cupom-mensagem" style="font-size:13px; margin:4px 0;"></div>
   <button class="secundario" onclick="irPara(3)">Voltar</button>
   <button onclick="finalizarAssinatura()">Ir para pagamento</button>
-</div>
-
-<!-- Etapa 5: confirmação -->
-<div class="etapa" id="etapa-5">
-  <h2>5. Quase lá!</h2>
-  <p>Clica no botão abaixo pra completar o pagamento com segurança.</p>
-  <a id="link-pagamento" href="#" target="_blank"><button>Ir pro pagamento</button></a>
 </div>
 
 <div id="mensagem"></div>
@@ -206,19 +201,64 @@ async function loginExistente() {
   }
 }
 
-function montarResumo() {
+let cupomAplicado = null;
+
+function calcularValorBase() {
   const totalMembros = membrosLocais.length;
   const extras = Math.max(0, totalMembros - window.configPreco.membrosIncluidos);
-  const valor = window.configPreco.valorBaseAssinatura + extras * window.configPreco.valorPorMembroExtra;
+  return {
+    extras,
+    valor: window.configPreco.valorBaseAssinatura + extras * window.configPreco.valorPorMembroExtra,
+  };
+}
+
+async function aplicarCupom() {
+  const codigo = document.getElementById('cupom').value;
+  const mensagemEl = document.getElementById('cupom-mensagem');
+  if (!codigo) {
+    cupomAplicado = null;
+    mensagemEl.textContent = '';
+    montarResumo();
+    return;
+  }
+  const res = await fetch(`/assinatura/verificar-cupom?codigo=${encodeURIComponent(codigo)}`);
+  const dados = await res.json();
+  if (!res.ok) {
+    cupomAplicado = null;
+    mensagemEl.style.color = '#c0392b';
+    mensagemEl.textContent = `❌ ${dados.erro}`;
+  } else {
+    cupomAplicado = dados;
+    mensagemEl.style.color = '#1a7a3a';
+    const quando = dados.aplicacao === 'TODOS_OS_MESES' ? 'todo mês' : 'só na primeira cobrança';
+    mensagemEl.textContent = `✅ Cupom aplicado: ${dados.desconto_percentual}% de desconto (${quando})`;
+  }
+  montarResumo();
+}
+
+function montarResumo() {
+  const { extras, valor } = calcularValorBase();
+  let linhaCupom = '';
+  let valorFinal = valor;
+
+  if (cupomAplicado) {
+    const desconto = valor * (cupomAplicado.desconto_percentual / 100);
+    valorFinal = valor - desconto;
+    const rotulo = cupomAplicado.aplicacao === 'TODOS_OS_MESES' ? 'Cupom (todo mês)' : 'Cupom (1ª cobrança)';
+    linhaCupom = `<div id="resumo-linha"><span>${rotulo}</span><span>- R$ ${desconto.toFixed(2)}</span></div>`;
+  }
+
   document.getElementById('resumo').innerHTML = `
     <div id="resumo-linha"><span>Valor base</span><span>R$ ${window.configPreco.valorBaseAssinatura.toFixed(2)}</span></div>
     <div id="resumo-linha"><span>${extras} membro(s) extra</span><span>R$ ${(extras * window.configPreco.valorPorMembroExtra).toFixed(2)}</span></div>
-    <div id="resumo-linha"><strong>Total mensal</strong><strong>R$ ${valor.toFixed(2)}</strong></div>
+    ${linhaCupom}
+    <div id="resumo-linha"><strong>Total ${cupomAplicado?.aplicacao === 'PRIMEIRO_PAGAMENTO' ? 'do primeiro mês' : 'mensal'}</strong><strong>R$ ${valorFinal.toFixed(2)}</strong></div>
   `;
 }
 
 async function finalizarAssinatura() {
   const cupomCodigo = document.getElementById('cupom').value || undefined;
+  document.getElementById('mensagem').textContent = 'Preparando pagamento...';
   const res = await fetch('/assinatura/criar', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -232,9 +272,8 @@ async function finalizarAssinatura() {
   }
 
   if (dados.linkPagamento) {
-    document.getElementById('link-pagamento').href = dados.linkPagamento;
+    window.location.href = dados.linkPagamento;
   }
-  irPara(5);
 }
 </script>
 </body>
