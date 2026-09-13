@@ -92,9 +92,13 @@
   .badge.extra { background: rgba(244,124,90,.18); color: #b3502f; }
 
   .membro-card { background: var(--creme); border: 1.5px solid rgba(30,58,95,.1); border-radius: 16px; padding: 12px 16px; margin: 10px 0; }
-  .membro-card-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+  .membro-card-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .membro-card-nome { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
-  .membro-card button { margin: 0; padding: 5px 12px; font-size: 11.5px; }
+  .membro-card-acoes { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .btn-x { margin: 0; padding: 0; width: 26px; height: 26px; border-radius: 50%; background: white;
+    border: 1.5px solid rgba(30,58,95,.2); color: rgba(30,58,95,.6); font-size: 15px; line-height: 1;
+    display: flex; align-items: center; justify-content: center; }
+  .btn-x:hover { background: #fdeceb; border-color: #c0392b; color: #c0392b; box-shadow: none; transform: none; }
 
   #login-existente { margin-top: 18px; background: var(--amarelo); border-radius: 18px; padding: 18px; }
   #login-existente p { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
@@ -381,6 +385,18 @@ function avatarMembro(genero) {
   return `<svg width="24" height="24" viewBox="0 0 24 24" style="flex:0 0 auto;"><circle cx="12" cy="12" r="12" fill="${cor}"></circle><circle cx="12" cy="9.5" r="3.6" fill="white"></circle><path d="M4.5 20c1-3.6 4-5.4 7.5-5.4s6.5 1.8 7.5 5.4" fill="white"></path></svg>`;
 }
 
+function calcularIdadeEData(dataNascimento) {
+  if (!dataNascimento) return '';
+  const [ano, mes, dia] = dataNascimento.split('-');
+  const nascimento = new Date(Number(ano), Number(mes) - 1, Number(dia));
+  const hoje = new Date();
+  let idade = hoje.getFullYear() - nascimento.getFullYear();
+  const aindaNaoFezAniversario = (hoje.getMonth() < nascimento.getMonth()) ||
+    (hoje.getMonth() === nascimento.getMonth() && hoje.getDate() < nascimento.getDate());
+  if (aindaNaoFezAniversario) idade--;
+  return ` (${dia}/${mes}/${ano} — ${idade} ano${idade === 1 ? '' : 's'})`;
+}
+
 function badgeMembro(index) {
   const incluidos = window.configPreco?.membrosIncluidos ?? 2;
   const valorExtra = window.configPreco?.valorPorMembroExtra ?? 0;
@@ -404,14 +420,12 @@ function adicionarMembroLocal() {
 
 function renderizarMembros() {
   document.getElementById('lista-membros').innerHTML = membrosLocais
-    .map((m, i) => `<div class="membro-card">
-        <div class="membro-card-topo">
-          <span class="membro-card-nome">${avatarMembro(m.genero)} ${m.nome}</span>
+    .map((m, i) => `<div class="membro-card membro-card-linha">
+        <span class="membro-card-nome">${avatarMembro(m.genero)} ${m.nome}${calcularIdadeEData(m.data_nascimento)}</span>
+        <span class="membro-card-acoes">
           ${badgeMembro(i)}
-        </div>
-        <div style="display:flex; justify-content:flex-end;">
-          <button class="secundario" onclick="removerMembroLocal(${i})">remover</button>
-        </div>
+          <button class="btn-x" onclick="removerMembroLocal(${i})" title="remover">×</button>
+        </span>
       </div>`)
     .join('');
 }
@@ -483,7 +497,7 @@ function montarResumoCompleto() {
   const elastico = nomeCor('elastico', elasticoCorId);
 
   const membrosHtml = membrosLocais.length
-    ? membrosLocais.map((m) => `<div class="resumo-membro-linha">${avatarMembro(m.genero)} ${m.nome}${m.genero ? ' — ' + m.genero : ''}</div>`).join('')
+    ? membrosLocais.map((m) => `<div class="resumo-membro-linha">${avatarMembro(m.genero)} ${m.nome}${calcularIdadeEData(m.data_nascimento)}</div>`).join('')
     : '<p class="subtitulo" style="margin:0;">Nenhum membro extra adicionado</p>';
 
   const nome = document.getElementById('c-nome').value;
