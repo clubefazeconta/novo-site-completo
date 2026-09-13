@@ -119,4 +119,93 @@ async function chamarMelhorEnvio(caminho, opcoes = {}) {
   return dados;
 }
 
-module.exports = { gerarUrlAutorizacao, trocarCodigoPorToken, chamarMelhorEnvio };
+// Cota o frete pra um pacote — retorna todas as transportadoras
+// disponíveis, já sem as que deram erro (CEP fora de área etc.)
+async function cotarFrete({ cepOrigem, cepDestino, altura, largura, comprimento, peso }) {
+  const dados = await chamarMelhorEnvio('/me/shipment/calculate', {
+    method: 'POST',
+    body: JSON.stringify({
+      from: { postal_code: cepOrigem },
+      to: { postal_code: cepDestino },
+      volumes: [{ height: altura, width: largura, length: comprimento, weight: peso }],
+      options: { receipt: false, own_hand: false },
+    }),
+  });
+  return dados.filter((cotacao) => !cotacao.error);
+}
+
+// Coloca a etiqueta escolhida no carrinho — devolve o id que vai ser usado
+// nos próximos passos (pagar, gerar, imprimir)
+async function adicionarAoCarrinho({ servico, remetente, destinatario, altura, largura, comprimento, peso, valorDeclarado }) {
+  const item = await chamarMelhorEnvio('/me/cart', {
+    method: 'POST',
+    body: JSON.stringify({
+      service: servico,
+      from: {
+        name: remetente.nome,
+        email: remetente.email,
+        phone: remetente.telefone,
+        document: remetente.documento,
+        address: remetente.endereco,
+        number: remetente.numero,
+        district: remetente.bairro,
+        city: remetente.cidade,
+        postal_code: remetente.cep,
+        state_abbr: remetente.uf,
+      },
+      to: {
+        name: destinatario.nome,
+        email: destinatario.email,
+        phone: destinatario.telefone,
+        document: destinatario.documento,
+        address: destinatario.endereco,
+        number: destinatario.numero,
+        district: destinatario.bairro,
+        city: destinatario.cidade,
+        postal_code: destinatario.cep,
+        state_abbr: destinatario.uf,
+      },
+      products: [{ name: 'Box Faz & Conta — assinatura mensal', quantity: '1', unitary_value: String(valorDeclarado) }],
+      volumes: [{ height: altura, width: largura, length: comprimento, weight: peso }],
+      options: { insurance_value: valorDeclarado, receipt: false, own_hand: false, reverse: false, platform: 'Faz & Conta' },
+    }),
+  });
+  return item.id;
+}
+
+async function comprarEtiquetas(orderIds) {
+  return chamarMelhorEnvio('/me/shipment/checkout', {
+    method: 'POST',
+    body: JSON.stringify({ orders: orderIds }),
+  });
+}
+
+async function gerarEtiquetas(orderIds) {
+  return chamarMelhorEnvio('/me/shipment/generate', {
+    method: 'POST',
+    body: JSON.stringify({ orders: orderIds }),
+  });
+}
+
+async function imprimirEtiquetas(orderIds) {
+  return chamarMelhorEnvio('/me/shipment/print', {
+    method: 'POST',
+    body: JSON.stringify({ mode: 'public', orders: orderIds }),
+  });
+}
+
+async function buscarEtiqueta(orderId) {
+  return chamarMelhorEnvio(`/me/orders/${orderId}`);
+}
+
+module.exports = {
+  gerarUrlAutorizacao,
+  trocarCodigoPorToken,
+  chamarMelhorEnvio,
+  cotarFrete,
+  adicionarAoCarrinho,
+  comprarEtiquetas,
+  gerarEtiquetas,
+  imprimirEtiquetas,
+  buscarEtiqueta,
+};

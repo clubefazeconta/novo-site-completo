@@ -26,7 +26,122 @@ router.post('/login', (req, res) => {
 // Tudo abaixo daqui exige estar logado como admin
 router.use(exigirAdmin);
 
-const { gerarUrlAutorizacao, trocarCodigoPorToken } = require('../services/melhorEnvio');
+const { gerarUrlAutorizacao, trocarCodigoPorToken, cotarFrete, adicionarAoCarrinho, comprarEtiquetas, gerarEtiquetas, imprimirEtiquetas, buscarEtiqueta } = require('../services/melhorEnvio');
+const { enviarCodigoRastreio } = require('../services/email');
+
+// Lista as boxes já em produção que ainda não foram postadas
+router.get('/boxes/aguardando', async (req, res) => {
+  try {
+    const resultado = await pool.query(`
+      SELECT b.id, c.nome, c.email, e.cep
+      FROM boxes_recebidas b
+      JOIN clientes c ON c.id = b.cliente_id
+      LEFT JOIN enderecos e ON e.cliente_id = c.id AND e.padrao = true
+      WHERE b.status_envio = 'aguardando'
+      ORDER BY b.id
+    `);
+    res.json(resultado.rows);
+  } catch (err) {
+    console.error('Erro ao listar boxes aguardando:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+// Cota o frete pra uma box específica (peso/dimensões vêm do formulário,
+// já que o peso muda por quantidade de membro/mês)
+router.post('/boxes/:boxId/cotar', async (req, res) => {
+  const { altura, largura, comprimento, peso } = req.body;
+  try {
+    const box = await pool.query(`
+      SELECT e.cep FROM boxes_recebidas b
+      JOIN enderecos e ON e.cliente_id = b.cliente_id AND e.padrao = true
+      WHERE b.id = $1
+    `, [req.params.boxId]);
+    if (!box.rows[0]?.cep) return res.status(400).json({ erro: 'Cliente sem endereço cadastrado' });
+
+    const config = await pool.query("SELECT chave, valor FROM configuracoes WHERE chave = 'cep_origem'");
+    const cepOrigem = config.rows[0]?.valor;
+    if (!cepOrigem) return res.status(400).json({ erro: 'Configure o CEP de origem antes de cotar' });
+
+    const cotacoes = await cotarFrete({
+      cepOrigem, cepDestino: box.rows[0].cep, altura, largura, comprimento, peso,
+    });
+    res.json(cotacoes);
+  } catch (err) {
+    console.error('Erro ao cotar frete:', err);
+    res.status(500).json({ erro: 'Erro interno ao cotar frete' });
+  }
+});
+
+// Compra a etiqueta escolhida, gera, imprime, salva e avisa o cliente
+router.post('/boxes/:boxId/gerar-etiqueta', async (req, res) => {
+  const { servico, altura, largura, comprimento, peso } = req.body;
+  try {
+    const dadosResult = await pool.query(`
+      SELECT c.id AS cliente_id, c.nome, c.email, c.cpf, c.telefone,
+             e.cep, e.logradouro, e.numero, e.bairro, e.cidade, e.estado
+      FROM boxes_recebidas b
+      JOIN clientes c ON c.id = b.cliente_id
+      JOIN enderecos e ON e.cliente_id = c.id AND e.padrao = true
+      WHERE b.id = $1
+    `, [req.params.boxId]);
+    const dados = dadosResult.rows[0];
+    if (!dados) return res.status(404).json({ erro: 'Box ou endereço não encontrado' });
+
+    const configResult = await pool.query(`
+      SELECT chave, valor FROM configuracoes
+      WHERE chave LIKE 'remetente_%' OR chave = 'cep_origem' OR chave = 'valor_base_assinatura'
+    `);
+    const cfg = Object.fromEntries(configResult.rows.map((r) => [r.chave, r.valor]));
+    if (!cfg.remetente_nome || !cfg.cep_origem) {
+      return res.status(400).json({ erro: 'Preencha os dados do remetente nas configurações antes de gerar etiqueta' });
+    }
+
+    const orderId = await adicionarAoCarrinho({
+      servico,
+      remetente: {
+        nome: cfg.remetente_nome, email: cfg.remetente_email, telefone: cfg.remetente_telefone,
+        documento: cfg.remetente_documento, endereco: cfg.remetente_endereco, numero: cfg.remetente_numero,
+        bairro: cfg.remetente_bairro, cidade: cfg.remetente_cidade, uf: cfg.remetente_uf, cep: cfg.cep_origem,
+      },
+      destinatario: {
+        nome: dados.nome, email: dados.email, telefone: dados.telefone, documento: dados.cpf,
+        endereco: dados.logradouro, numero: dados.numero, bairro: dados.bairro,
+        cidade: dados.cidade, uf: dados.estado, cep: dados.cep,
+      },
+      altura, largura, comprimento, peso,
+      valorDeclarado: Number(cfg.valor_base_assinatura || 50),
+    });
+
+    await comprarEtiquetas([orderId]);
+    await gerarEtiquetas([orderId]);
+    const impressao = await imprimirEtiquetas([orderId]);
+    const etiqueta = await buscarEtiqueta(orderId);
+
+    await pool.query(
+      `UPDATE boxes_recebidas SET status_envio = 'enviado', melhor_envios_etiqueta_id = $1,
+         codigo_rastreio = $2, enviado_em = NOW() WHERE id = $3`,
+      [orderId, etiqueta.tracking || null, req.params.boxId]
+    );
+
+    if (etiqueta.tracking) {
+      try {
+        await enviarCodigoRastreio(dados.email, dados.nome, etiqueta.tracking);
+      } catch (erroEmail) {
+        console.error('Etiqueta gerada, mas falhou ao avisar o cliente por e-mail:', erroEmail);
+      }
+    }
+
+    res.json({
+      mensagem: 'Etiqueta gerada com sucesso',
+      codigoRastreio: etiqueta.tracking || null,
+      linkImpressao: impressao.url || impressao[0]?.url || null,
+    });
+  } catch (err) {
+    console.error('Erro ao gerar etiqueta:', err);
+    res.status(500).json({ erro: 'Erro interno ao gerar etiqueta', detalhe: err.message });
+  }
+});
 
 // Lista quem já pagou esse mês e ainda não teve uma box registrada —
 // é quem precisa entrar em produção agora

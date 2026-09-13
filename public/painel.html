@@ -44,6 +44,11 @@
 
   <div id="ficha-cliente" style="display:none; background:white; border-radius:16px; padding:16px; margin-top:16px;"></div>
 
+  <h2>Envios pendentes</h2>
+  <p style="font-size:13px;">Boxes em produção, ainda não postadas. Confere/ajusta o peso (varia por mês) e cota o frete.</p>
+  <button onclick="carregarEnvios()">Atualizar lista</button>
+  <div id="lista-envios"></div>
+
   <h2>Produção do mês</h2>
   <p style="font-size:13px;">Quem já pagou esse mês e ainda não teve a box registrada.</p>
   <button onclick="carregarProducao()">Atualizar lista</button>
@@ -124,6 +129,7 @@ async function login() {
     document.getElementById('painel').style.display = 'block';
     carregarAssinaturas();
     carregarProducao();
+    carregarEnvios();
   } else {
     document.getElementById('erro-login').textContent = 'Senha incorreta.';
   }
@@ -136,6 +142,80 @@ function formatarData(dataISO) {
   // data um dia pra trás na exibição.
   const [ano, mes, dia] = dataISO.slice(0, 10).split('-');
   return `${dia}/${mes}/${ano}`;
+}
+
+async function carregarEnvios() {
+  const res = await fetch('/admin/boxes/aguardando');
+  const dados = await res.json();
+  const container = document.getElementById('lista-envios');
+  if (dados.length === 0) {
+    container.innerHTML = '<p style="color:#999; font-size:13px;">Nada aguardando envio</p>';
+    return;
+  }
+  container.innerHTML = dados.map((b) => `
+    <div id="envio-${b.id}" style="background:white; border-radius:16px; padding:14px; margin:10px 0; border:1px solid #ddd;">
+      <strong>${b.nome}</strong> — ${b.email}${!b.cep ? ' <span style="color:#c0392b;">(sem endereço!)</span>' : ''}
+      <div style="margin-top:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <label>Peso (kg): <input id="peso-${b.id}" type="number" step="0.01" value="0.5" style="width:70px;"></label>
+        <label>Alt (cm): <input id="altura-${b.id}" type="number" value="9" style="width:60px;"></label>
+        <label>Larg (cm): <input id="largura-${b.id}" type="number" value="20" style="width:60px;"></label>
+        <label>Comp (cm): <input id="comprimento-${b.id}" type="number" value="32" style="width:60px;"></label>
+        <button onclick="cotarFrete(${b.id})">Cotar frete</button>
+      </div>
+      <div id="cotacoes-${b.id}"></div>
+    </div>
+  `).join('');
+}
+
+async function cotarFrete(boxId) {
+  const corpo = {
+    peso: Number(document.getElementById(`peso-${boxId}`).value),
+    altura: Number(document.getElementById(`altura-${boxId}`).value),
+    largura: Number(document.getElementById(`largura-${boxId}`).value),
+    comprimento: Number(document.getElementById(`comprimento-${boxId}`).value),
+  };
+  const div = document.getElementById(`cotacoes-${boxId}`);
+  div.innerHTML = 'Cotando...';
+  const res = await fetch(`/admin/boxes/${boxId}/cotar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpo),
+  });
+  const dados = await res.json();
+  if (!res.ok) {
+    div.innerHTML = `<p style="color:#c0392b;">${dados.erro}</p>`;
+    return;
+  }
+  div.innerHTML = dados.map((c) => `
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-top:1px dashed #ddd;">
+      <span>${c.company.name} — ${c.name} (${c.delivery_time} dias) — R$ ${Number(c.price).toFixed(2)}</span>
+      <button onclick='gerarEtiqueta(${boxId}, ${c.id})'>Selecionar</button>
+    </div>
+  `).join('');
+}
+
+async function gerarEtiqueta(boxId, servicoId) {
+  if (!confirm('Confirma a compra dessa etiqueta? Isso usa saldo da carteira do Melhor Envio.')) return;
+  const corpo = {
+    servico: servicoId,
+    peso: Number(document.getElementById(`peso-${boxId}`).value),
+    altura: Number(document.getElementById(`altura-${boxId}`).value),
+    largura: Number(document.getElementById(`largura-${boxId}`).value),
+    comprimento: Number(document.getElementById(`comprimento-${boxId}`).value),
+  };
+  const res = await fetch(`/admin/boxes/${boxId}/gerar-etiqueta`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpo),
+  });
+  const dados = await res.json();
+  if (!res.ok) {
+    alert(dados.erro + (dados.detalhe ? '\n' + dados.detalhe : ''));
+    return;
+  }
+  alert(`Etiqueta gerada! Rastreio: ${dados.codigoRastreio || '(sem código ainda)'}`);
+  if (dados.linkImpressao) window.open(dados.linkImpressao, '_blank');
+  document.getElementById(`envio-${boxId}`).remove();
 }
 
 async function carregarProducao() {
