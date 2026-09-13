@@ -48,6 +48,11 @@
   <p style="font-size:13px;">Apaga todos os clientes, assinaturas, pagamentos, membros e endereços — pra recomeçar do zero. Cores, cupons e configurações de preço NÃO são apagados. Isso é definitivo, sem volta.</p>
   <button style="background:#c0392b;" onclick="resetarTudo()">Apagar tudo e recomeçar</button>
 
+  <h2>Integração — Melhor Envio</h2>
+  <p style="font-size:13px;">Precisa autorizar uma vez pra gerar etiquetas depois. Renova sozinho a cada 30 dias — só precisa clicar de novo se aparecer erro de autorização.</p>
+  <button onclick="window.location.href='/admin/melhor-envio/autorizar'">Autorizar Melhor Envio</button>
+  <span id="melhor-envio-status" style="margin-left:10px; font-size:13px;"></span>
+
   <h2>Configurações de preço</h2>
   <button onclick="carregarConfiguracoes()">Carregar</button>
   <div id="config-lista"></div>
@@ -86,6 +91,19 @@
 </div>
 
 <script>
+(function () {
+  const params = new URLSearchParams(window.location.search);
+  const resultado = params.get('melhorEnvio');
+  const statusEl = document.getElementById('melhor-envio-status');
+  if (resultado === 'ok') {
+    statusEl.style.color = '#1a7a3a';
+    statusEl.textContent = '✅ Autorizado com sucesso';
+  } else if (resultado === 'erro') {
+    statusEl.style.color = '#c0392b';
+    statusEl.textContent = '❌ Deu erro na autorização, tenta de novo';
+  }
+})();
+
 async function login() {
   const senha = document.getElementById('senha').value;
   const res = await fetch('/admin/login', {

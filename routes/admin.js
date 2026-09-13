@@ -26,6 +26,28 @@ router.post('/login', (req, res) => {
 // Tudo abaixo daqui exige estar logado como admin
 router.use(exigirAdmin);
 
+const { gerarUrlAutorizacao, trocarCodigoPorToken } = require('../services/melhorEnvio');
+
+// Passo 1: manda o admin autorizar o app lá no Melhor Envio
+router.get('/melhor-envio/autorizar', (req, res) => {
+  res.redirect(gerarUrlAutorizacao());
+});
+
+// Passo 2: Melhor Envio manda o navegador de volta pra cá com o code
+router.get('/melhor-envio/callback', async (req, res) => {
+  const { code, error } = req.query;
+  if (error || !code) {
+    return res.redirect(`/painel.html?melhorEnvio=erro`);
+  }
+  try {
+    await trocarCodigoPorToken(code);
+    res.redirect('/painel.html?melhorEnvio=ok');
+  } catch (err) {
+    console.error('Erro ao trocar code por token do Melhor Envio:', err);
+    res.redirect('/painel.html?melhorEnvio=erro');
+  }
+});
+
 // Lista de assinaturas com o status do último pagamento de cada uma
 router.get('/assinaturas', async (req, res) => {
   try {
