@@ -28,6 +28,59 @@ router.use(exigirAdmin);
 
 const { gerarUrlAutorizacao, trocarCodigoPorToken } = require('../services/melhorEnvio');
 
+// Lista quem já pagou esse mês e ainda não teve uma box registrada —
+// é quem precisa entrar em produção agora
+router.get('/producao', async (req, res) => {
+  try {
+    const resultado = await pool.query(`
+      SELECT a.id AS assinatura_id, c.id AS cliente_id, c.nome, c.email,
+             (SELECT MAX(p.pago_em) FROM pagamentos p WHERE p.assinatura_id = a.id AND p.status = 'CONFIRMED'
+                AND date_trunc('month', p.pago_em) = date_trunc('month', CURRENT_DATE)) AS pago_em
+      FROM assinaturas a
+      JOIN clientes c ON c.id = a.cliente_id
+      WHERE a.status = 'ACTIVE'
+        AND EXISTS (
+          SELECT 1 FROM pagamentos p WHERE p.assinatura_id = a.id AND p.status = 'CONFIRMED'
+            AND date_trunc('month', p.pago_em) = date_trunc('month', CURRENT_DATE)
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM boxes_recebidas b WHERE b.cliente_id = c.id
+            AND date_trunc('month', b.mes_referencia) = date_trunc('month', CURRENT_DATE)
+        )
+      ORDER BY c.nome
+    `);
+    res.json(resultado.rows);
+  } catch (err) {
+    console.error('Erro ao listar produção do mês:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+// Marca um cliente como "entrou em produção" esse mês (cria a box)
+router.post('/producao/:clienteId', async (req, res) => {
+  try {
+    const pagamento = await pool.query(`
+      SELECT p.pago_em FROM pagamentos p
+      JOIN assinaturas a ON a.id = p.assinatura_id
+      WHERE a.cliente_id = $1 AND p.status = 'CONFIRMED'
+        AND date_trunc('month', p.pago_em) = date_trunc('month', CURRENT_DATE)
+      ORDER BY p.pago_em DESC LIMIT 1
+    `, [req.params.clienteId]);
+
+    await pool.query(
+      `INSERT INTO boxes_recebidas (cliente_id, mes_referencia, status_envio, data_pagamento)
+       VALUES ($1, date_trunc('month', CURRENT_DATE), 'aguardando', $2)`,
+      [req.params.clienteId, pagamento.rows[0]?.pago_em || null]
+    );
+    res.json({ mensagem: 'Adicionado à produção' });
+  } catch (err) {
+    console.error('Erro ao adicionar à produção:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+
+
 // Passo 1: manda o admin autorizar o app lá no Melhor Envio
 router.get('/melhor-envio/autorizar', (req, res) => {
   res.redirect(gerarUrlAutorizacao());

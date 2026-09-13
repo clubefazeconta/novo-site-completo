@@ -44,6 +44,14 @@
 
   <div id="ficha-cliente" style="display:none; background:white; border-radius:16px; padding:16px; margin-top:16px;"></div>
 
+  <h2>Produção do mês</h2>
+  <p style="font-size:13px;">Quem já pagou esse mês e ainda não teve a box registrada.</p>
+  <button onclick="carregarProducao()">Atualizar lista</button>
+  <table>
+    <thead><tr><th>Cliente</th><th>E-mail</th><th>Pago em</th><th></th></tr></thead>
+    <tbody id="tabela-producao"></tbody>
+  </table>
+
   <h2 style="color:#c0392b;">⚠️ Zona de teste</h2>
   <p style="font-size:13px;">Apaga todos os clientes, assinaturas, pagamentos, membros e endereços — pra recomeçar do zero. Cores, cupons e configurações de preço NÃO são apagados. Isso é definitivo, sem volta.</p>
   <button style="background:#c0392b;" onclick="resetarTudo()">Apagar tudo e recomeçar</button>
@@ -115,6 +123,7 @@ async function login() {
     document.getElementById('login-box').style.display = 'none';
     document.getElementById('painel').style.display = 'block';
     carregarAssinaturas();
+    carregarProducao();
   } else {
     document.getElementById('erro-login').textContent = 'Senha incorreta.';
   }
@@ -127,6 +136,39 @@ function formatarData(dataISO) {
   // data um dia pra trás na exibição.
   const [ano, mes, dia] = dataISO.slice(0, 10).split('-');
   return `${dia}/${mes}/${ano}`;
+}
+
+async function carregarProducao() {
+  const res = await fetch('/admin/producao');
+  const dados = await res.json();
+  const corpo = document.getElementById('tabela-producao');
+  corpo.innerHTML = '';
+  if (dados.length === 0) {
+    corpo.innerHTML = '<tr><td colspan="4" style="color:#999;">Ninguém pendente esse mês</td></tr>';
+    return;
+  }
+  dados.forEach((c) => {
+    const linha = document.createElement('tr');
+    linha.innerHTML = `
+      <td>${c.nome}</td>
+      <td>${c.email}</td>
+      <td>${formatarData(c.pago_em)}</td>
+      <td><button onclick="adicionarProducao(${c.cliente_id}, this)">Entrar em produção</button></td>
+    `;
+    corpo.appendChild(linha);
+  });
+}
+
+async function adicionarProducao(clienteId, botao) {
+  botao.disabled = true;
+  const res = await fetch(`/admin/producao/${clienteId}`, { method: 'POST' });
+  const dados = await res.json();
+  if (res.ok) {
+    botao.closest('tr').remove();
+  } else {
+    alert(dados.erro || 'Erro ao adicionar');
+    botao.disabled = false;
+  }
 }
 
 async function carregarAssinaturas() {
