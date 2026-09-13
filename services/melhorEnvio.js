@@ -119,19 +119,20 @@ async function chamarMelhorEnvio(caminho, opcoes = {}) {
   return dados;
 }
 
-// Cota o frete pra um pacote — retorna todas as transportadoras
-// disponíveis, já sem as que deram erro (CEP fora de área etc.)
-async function cotarFrete({ cepOrigem, cepDestino, altura, largura, comprimento, peso }) {
+// Cota o frete pra um pacote — devolve TODAS as cotações, inclusive as
+// que deram erro (cada uma com seu campo "error" preenchido), pra dar
+// pra ver exatamente o que aconteceu em vez de simplesmente sumir
+async function cotarFrete({ cepOrigem, cepDestino, altura, largura, comprimento, peso, valorDeclarado }) {
   const dados = await chamarMelhorEnvio('/me/shipment/calculate', {
     method: 'POST',
     body: JSON.stringify({
       from: { postal_code: cepOrigem },
       to: { postal_code: cepDestino },
-      volumes: [{ height: altura, width: largura, length: comprimento, weight: peso }],
+      volumes: [{ height: altura, width: largura, length: comprimento, weight: peso, insurance_value: valorDeclarado || 50 }],
       options: { receipt: false, own_hand: false },
     }),
   });
-  return dados.filter((cotacao) => !cotacao.error);
+  return dados;
 }
 
 // Coloca a etiqueta escolhida no carrinho — devolve o id que vai ser usado
@@ -198,6 +199,14 @@ async function buscarEtiqueta(orderId) {
   return chamarMelhorEnvio(`/me/orders/${orderId}`);
 }
 
+// Busca os dados de cadastro e o(s) endereço(s) já registrados na conta
+// do Melhor Envio — evita ter que digitar tudo de novo no nosso painel
+async function buscarDadosDaConta() {
+  const usuario = await chamarMelhorEnvio('/me');
+  const enderecos = await chamarMelhorEnvio('/me/addresses');
+  return { usuario, enderecos };
+}
+
 module.exports = {
   gerarUrlAutorizacao,
   trocarCodigoPorToken,
@@ -208,4 +217,5 @@ module.exports = {
   gerarEtiquetas,
   imprimirEtiquetas,
   buscarEtiqueta,
+  buscarDadosDaConta,
 };

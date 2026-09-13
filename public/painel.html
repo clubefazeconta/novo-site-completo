@@ -65,6 +65,9 @@
   <p style="font-size:13px;">Precisa autorizar uma vez pra gerar etiquetas depois. Renova sozinho a cada 30 dias — só precisa clicar de novo se aparecer erro de autorização.</p>
   <button onclick="window.location.href='/admin/melhor-envio/autorizar'">Autorizar Melhor Envio</button>
   <span id="melhor-envio-status" style="margin-left:10px; font-size:13px;"></span>
+  <br><br>
+  <button onclick="puxarRemetente()">Puxar dados do remetente da minha conta</button>
+  <div id="remetente-resultado" style="font-size:12px; margin-top:8px;"></div>
 
   <h2>Configurações de preço</h2>
   <button onclick="carregarConfiguracoes()">Carregar</button>
@@ -183,15 +186,24 @@ async function cotarFrete(boxId) {
   });
   const dados = await res.json();
   if (!res.ok) {
-    div.innerHTML = `<p style="color:#c0392b;">${dados.erro}</p>`;
+    div.innerHTML = `<p style="color:#c0392b;">${dados.erro}${dados.detalhe ? ' — ' + dados.detalhe : ''}</p>`;
     return;
   }
-  div.innerHTML = dados.map((c) => `
+  if (!Array.isArray(dados) || dados.length === 0) {
+    div.innerHTML = '<p style="color:#c0392b;">A API não devolveu nenhuma cotação (olha os Logs do Railway pra ver a resposta crua).</p>';
+    return;
+  }
+  div.innerHTML = dados.map((c) => {
+    if (c.error) {
+      return `<div style="padding:6px 0; border-top:1px dashed #ddd; color:#c0392b; font-size:13px;">${c.company?.name || c.name || 'Transportadora'}: ${c.error}</div>`;
+    }
+    return `
     <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-top:1px dashed #ddd;">
       <span>${c.company.name} — ${c.name} (${c.delivery_time} dias) — R$ ${Number(c.price).toFixed(2)}</span>
       <button onclick='gerarEtiqueta(${boxId}, ${c.id})'>Selecionar</button>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 async function gerarEtiqueta(boxId, servicoId) {
@@ -216,6 +228,19 @@ async function gerarEtiqueta(boxId, servicoId) {
   alert(`Etiqueta gerada! Rastreio: ${dados.codigoRastreio || '(sem código ainda)'}`);
   if (dados.linkImpressao) window.open(dados.linkImpressao, '_blank');
   document.getElementById(`envio-${boxId}`).remove();
+}
+
+async function puxarRemetente() {
+  const div = document.getElementById('remetente-resultado');
+  div.textContent = 'Buscando...';
+  const res = await fetch('/admin/melhor-envio/usar-remetente', { method: 'POST' });
+  const dados = await res.json();
+  if (!res.ok) {
+    div.innerHTML = `<span style="color:#c0392b;">${dados.erro}${dados.detalhe ? ' — ' + dados.detalhe : ''}</span>`;
+    return;
+  }
+  div.innerHTML = `<span style="color:#1a7a3a;">✅ ${dados.mensagem}</span><pre style="white-space:pre-wrap; font-size:11px; background:#f5f5f5; padding:8px; margin-top:6px;">${JSON.stringify(dados.valores, null, 2)}</pre>`;
+  carregarConfiguracoes();
 }
 
 async function carregarProducao() {

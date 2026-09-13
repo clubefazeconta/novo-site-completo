@@ -26,8 +26,60 @@ router.post('/login', (req, res) => {
 // Tudo abaixo daqui exige estar logado como admin
 router.use(exigirAdmin);
 
-const { gerarUrlAutorizacao, trocarCodigoPorToken, cotarFrete, adicionarAoCarrinho, comprarEtiquetas, gerarEtiquetas, imprimirEtiquetas, buscarEtiqueta } = require('../services/melhorEnvio');
+const { gerarUrlAutorizacao, trocarCodigoPorToken, cotarFrete, adicionarAoCarrinho, comprarEtiquetas, gerarEtiquetas, imprimirEtiquetas, buscarEtiqueta, buscarDadosDaConta } = require('../services/melhorEnvio');
 const { enviarCodigoRastreio } = require('../services/email');
+
+// Busca os dados crus da conta (usuário + endereços) pra mostrar no painel
+router.get('/melhor-envio/dados-conta', async (req, res) => {
+  try {
+    const dados = await buscarDadosDaConta();
+    res.json(dados);
+  } catch (err) {
+    console.error('Erro ao buscar dados da conta Melhor Envio:', err);
+    res.status(500).json({ erro: 'Erro interno', detalhe: err.message });
+  }
+});
+
+// Pega o primeiro endereço da conta e usa como dados do remetente
+// (tenta os nomes de campo mais comuns da API — se vier diferente,
+// dá pra ver no JSON cru retornado por /dados-conta e ajustar)
+router.post('/melhor-envio/usar-remetente', async (req, res) => {
+  try {
+    const { usuario, enderecos } = await buscarDadosDaConta();
+    const endereco = enderecos[0];
+    if (!endereco) return res.status(400).json({ erro: 'Nenhum endereço cadastrado na conta do Melhor Envio' });
+
+    const nome = [usuario.firstname, usuario.lastname].filter(Boolean).join(' ') || usuario.name || usuario.company_name;
+    const documento = usuario.document || usuario.cpf || usuario.company_document;
+    const telefone = usuario.phone || usuario.telephone || usuario.cellphone;
+    const cep = (endereco.postal_code || endereco.zipcode || '').replace(/\D/g, '');
+
+    const valores = {
+      remetente_nome: nome || '',
+      remetente_documento: documento || '',
+      remetente_telefone: telefone || '',
+      remetente_email: usuario.email || '',
+      remetente_endereco: endereco.address || endereco.street || '',
+      remetente_numero: String(endereco.number || ''),
+      remetente_bairro: endereco.district || endereco.neighborhood || '',
+      remetente_cidade: endereco.city || '',
+      remetente_uf: endereco.state_abbr || endereco.state || '',
+      cep_origem: cep,
+    };
+
+    for (const [chave, valor] of Object.entries(valores)) {
+      await pool.query(
+        'INSERT INTO configuracoes (chave, valor) VALUES ($1, $2) ON CONFLICT (chave) DO UPDATE SET valor = $2',
+        [chave, valor]
+      );
+    }
+
+    res.json({ mensagem: 'Dados do remetente atualizados a partir da conta Melhor Envio', valores, brutoUsuario: usuario, brutoEndereco: endereco });
+  } catch (err) {
+    console.error('Erro ao usar dados da conta como remetente:', err);
+    res.status(500).json({ erro: 'Erro interno', detalhe: err.message });
+  }
+});
 
 // Lista as boxes já em produção que ainda não foram postadas
 router.get('/boxes/aguardando', async (req, res) => {
@@ -64,8 +116,9 @@ router.post('/boxes/:boxId/cotar', async (req, res) => {
     if (!cepOrigem) return res.status(400).json({ erro: 'Configure o CEP de origem antes de cotar' });
 
     const cotacoes = await cotarFrete({
-      cepOrigem, cepDestino: box.rows[0].cep, altura, largura, comprimento, peso,
+      cepOrigem, cepDestino: box.rows[0].cep, altura, largura, comprimento, peso, valorDeclarado: 50,
     });
+    console.log('Cotação Melhor Envio:', JSON.stringify(cotacoes));
     res.json(cotacoes);
   } catch (err) {
     console.error('Erro ao cotar frete:', err);
