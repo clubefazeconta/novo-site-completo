@@ -3,12 +3,378 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Faz & Conta</title>
+<title>Faz & Conta — Um clube por assinatura para famílias</title>
+<meta name="description" content="A Faz & Conta acrescenta uma nova camada na criação dos momentos significativos, com uma box por assinatura que chega pronta pra vocês viverem juntos, todo mês.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --coral: #F47C5A;
+    --creme: #FDF9EF;
+    --marinho: #1E3A5F;
+    --amarelo: #F5CE66;
+    --celeste: #8CC9F0;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: 'Inter', sans-serif; background: var(--creme); color: var(--marinho); }
+  h1, h2, h3, h4 { font-family: 'Fredoka', sans-serif; font-weight: 600; margin: 0; }
+  p { line-height: 1.6; margin: 0; }
+  a { text-decoration: none; }
+  .container { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  section { padding: 70px 0; }
+  .kicker { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--coral); }
+
+  /* header */
+  header { position: sticky; top: 0; z-index: 50; background: rgba(253,249,239,.92); backdrop-filter: blur(6px); border-bottom: 1px solid rgba(30,58,95,.07); }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; max-width: 1080px; margin: 0 auto; }
+  .logo { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 20px; }
+  .logo .amp { color: var(--coral); }
+  .logo .ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amarelo); }
+  nav.desktop-nav { display: none; align-items: center; gap: 26px; }
+  nav.desktop-nav a { color: var(--marinho); font-size: 14.5px; font-weight: 500; }
+  .btn-nav-assinar { background: var(--coral); color: white !important; font-weight: 700; padding: 10px 20px; border-radius: 50px; }
+  @media (min-width: 860px) { nav.desktop-nav { display: flex; } .btn-hamburguer { display: none; } }
+  .btn-hamburguer { display: flex; flex-direction: column; gap: 5px; background: none; border: none; cursor: pointer; padding: 8px; }
+  .btn-hamburguer span { width: 22px; height: 2px; background: var(--marinho); border-radius: 2px; }
+  #menu-mobile { display: none; flex-direction: column; gap: 4px; padding: 10px 20px 20px; border-top: 1px solid rgba(30,58,95,.07); }
+  #menu-mobile.aberto { display: flex; }
+  #menu-mobile a { padding: 10px 4px; font-weight: 600; color: var(--marinho); }
+
+  /* hero */
+  .hero { padding-top: 60px; }
+  .hero-grid { display: grid; grid-template-columns: 1fr; gap: 40px; align-items: center; }
+  @media (min-width: 860px) { .hero-grid { grid-template-columns: 1.1fr 1fr; } }
+  .pill { display: inline-flex; background: var(--amarelo); color: var(--marinho); font-size: 13px; font-weight: 700; padding: 8px 16px; border-radius: 20px; }
+  .hero h1 { font-size: clamp(1.8rem, 4.5vw, 2.7rem); line-height: 1.15; margin: 20px 0 0; }
+  .hero p.lead { font-size: 17px; color: rgba(30,58,95,.8); margin: 18px 0 0; max-width: 46ch; }
+  .botoes { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .btn { display: inline-block; padding: 15px 28px; border-radius: 50px; font-weight: 700; font-size: 15px; cursor: pointer; border: none; }
+  .btn-primario { background: var(--coral); color: white; box-shadow: 0 8px 20px rgba(244,124,90,.3); }
+  .btn-secundario { background: transparent; border: 2px solid var(--marinho); color: var(--marinho); }
+  .hero-img { border-radius: 24px; box-shadow: 0 16px 40px rgba(30,58,95,.15); width: 100%; display: block; }
+  .prova-social { display: flex; align-items: center; gap: 12px; margin-top: 26px; font-size: 14px; color: rgba(30,58,95,.75); }
+  .avatares { display: flex; }
+  .avatar-bolha { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--creme); margin-left: -10px; display: flex; align-items: center; justify-content: center; font-family: 'Fredoka'; font-weight: 600; font-size: 13px; color: white; }
+  .avatar-bolha:first-child { margin-left: 0; }
+
+  /* seções genéricas */
+  .titulo-secao { text-align: center; max-width: 640px; margin: 0 auto 40px; }
+  .titulo-secao h2 { font-size: clamp(1.6rem, 3.6vw, 2.1rem); margin-top: 12px; }
+  .titulo-secao p { color: rgba(30,58,95,.7); margin-top: 12px; font-size: 15px; }
+
+  .cards-2 { display: grid; grid-template-columns: 1fr; gap: 20px; }
+  @media (min-width: 700px) { .cards-2 { grid-template-columns: 1fr 1fr; } }
+  .card-metodo { background: white; border-radius: 22px; padding: 28px; box-shadow: 0 8px 22px rgba(30,58,95,.06); border-top: 5px solid var(--coral); }
+  .card-metodo:nth-child(2) { border-top-color: var(--amarelo); }
+  .card-metodo h3 { font-size: 19px; }
+  .card-metodo p { margin-top: 10px; color: rgba(30,58,95,.78); font-size: 15px; }
+
+  /* passos */
+  .passos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 22px; margin-top: 44px; }
+  .passo { text-align: center; }
+  .passo-numero { width: 52px; height: 52px; border-radius: 50%; background: var(--coral); color: white; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; font-family: 'Fredoka'; font-weight: 700; font-size: 20px; }
+  .passo h4 { font-size: 15px; margin-bottom: 6px; }
+  .passo p { font-size: 13px; color: rgba(30,58,95,.7); }
+
+  /* tabs "o que vem na box" */
+  .tabs-botoes { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 30px; }
+  .tab-btn { padding: 11px 20px; border-radius: 50px; border: 2px solid rgba(30,58,95,.16); background: white; color: var(--marinho); font-weight: 600; font-size: 14px; cursor: pointer; }
+  .tab-btn.ativo { background: var(--coral); border-color: var(--coral); color: white; }
+  .tab-painel { display: none; margin-top: 34px; text-align: center; max-width: 560px; margin-left: auto; margin-right: auto; }
+  .tab-painel.ativo { display: block; }
+  .tab-painel img { width: 220px; max-width: 100%; border-radius: 20px; box-shadow: 0 14px 30px rgba(30,58,95,.15); margin-bottom: 20px; }
+  .tab-painel p { color: rgba(30,58,95,.78); font-size: 15.5px; }
+
+  /* benefícios */
+  .lista-beneficios { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr; gap: 16px; max-width: 640px; margin: 40px auto 0; }
+  @media (min-width: 700px) { .lista-beneficios { grid-template-columns: 1fr 1fr; } }
+  .lista-beneficios li { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; background: white; padding: 16px 18px; border-radius: 16px; box-shadow: 0 4px 14px rgba(30,58,95,.05); }
+  .lista-beneficios span.ponto { width: 9px; height: 9px; border-radius: 50%; background: var(--coral); flex: 0 0 auto; margin-top: 7px; }
+
+  /* planos */
+  #planos { background: white; }
+  .card-plano { background: var(--creme); border-radius: 26px; padding: 36px; max-width: 480px; margin: 0 auto; box-shadow: 0 16px 40px rgba(30,58,95,.1); }
+  .card-plano .preco { display: flex; align-items: baseline; gap: 8px; margin-top: 22px; }
+  .card-plano .preco span.valor { font-family: 'Fredoka'; font-weight: 700; font-size: clamp(2.2rem, 6vw, 2.8rem); }
+  .card-plano .preco span.periodo { color: rgba(30,58,95,.7); font-size: 16px; }
+  .card-plano ul { list-style: none; padding: 0; margin: 26px 0 0; display: flex; flex-direction: column; gap: 13px; }
+  .card-plano li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; }
+  .card-plano .aviso { font-size: 13px; color: rgba(30,58,95,.65); margin-top: 20px; text-align: center; }
+
+  /* selos de confiança (reaproveitado do carrinho) */
+  .selos-grade { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 50px; }
+  @media (min-width: 700px) { .selos-grade { grid-template-columns: repeat(4, 1fr); } }
+  .selo { background: white; border: 1.5px solid rgba(30,58,95,.08); border-radius: 18px; padding: 18px 12px; text-align: center; }
+  .selo-icone { width: 44px; height: 44px; border-radius: 50%; background: var(--celeste); display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; }
+  .selo-titulo { font-family: 'Fredoka'; font-weight: 600; font-size: 13.5px; }
+  .selo-sub { font-size: 11.5px; color: rgba(30,58,95,.6); margin-top: 3px; }
+
+  /* faq */
+  .faq-item { background: white; border-radius: 16px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(30,58,95,.05); overflow: hidden; }
+  .faq-pergunta { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; cursor: pointer; font-weight: 600; font-size: 15px; }
+  .faq-seta { transition: transform .2s ease; color: var(--coral); }
+  .faq-item.aberto .faq-seta { transform: rotate(180deg); }
+  .faq-resposta { max-height: 0; overflow: hidden; transition: max-height .3s ease; padding: 0 22px; font-size: 14.5px; color: rgba(30,58,95,.78); }
+  .faq-item.aberto .faq-resposta { max-height: 300px; padding: 0 22px 18px; }
+
+  /* footer */
+  footer { background: var(--marinho); color: white; padding: 50px 0 30px; margin-top: 20px; }
+  footer .logo { color: white; }
+  footer .logo .amp { color: var(--amarelo); }
+  .footer-grid { display: flex; flex-wrap: wrap; gap: 40px; justify-content: space-between; }
+  .footer-col a, .footer-col p { display: block; color: rgba(255,255,255,.78); font-size: 14px; margin-top: 10px; }
+  .footer-col h4 { color: white; font-size: 14px; margin-bottom: 4px; }
+  .footer-baixo { text-align: center; font-size: 12.5px; color: rgba(255,255,255,.5); margin-top: 40px; }
+</style>
 </head>
 <body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">FAZ <span class="amp">&amp;</span> C<span class="ponto"></span>NTA</div>
+    <nav class="desktop-nav">
+      <a href="#metodo">Como funciona</a>
+      <a href="#box">O que vem</a>
+      <a href="#planos">Planos</a>
+      <a href="#faq">FAQ</a>
+      <a href="/carrinho.html" class="btn-nav-assinar">Assinar</a>
+    </nav>
+    <button class="btn-hamburguer" onclick="document.getElementById('menu-mobile').classList.toggle('aberto')" aria-label="Abrir menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div id="menu-mobile">
+    <a href="#metodo">Como funciona</a>
+    <a href="#box">O que vem</a>
+    <a href="#planos">Planos</a>
+    <a href="#faq">FAQ</a>
+    <a href="/carrinho.html" class="btn-nav-assinar" style="text-align:center;">Assinar</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="pill">Para famílias com crianças de 2 a 10 anos</span>
+      <h1>O jeito mais significativo de construir memórias com nossas crianças.</h1>
+      <p class="lead">Transforme o tempo juntos hoje nas lembranças que seu filho vai guardar para sempre.</p>
+      <div class="botoes">
+        <a href="#box" class="btn btn-secundario">Conhecer a box</a>
+        <a href="/carrinho.html" class="btn btn-primario">Assinar</a>
+      </div>
+      <div class="prova-social">
+        <div class="avatares">
+          <div class="avatar-bolha" style="background:var(--coral);">M</div>
+          <div class="avatar-bolha" style="background:var(--amarelo); color:var(--marinho);">A</div>
+          <div class="avatar-bolha" style="background:var(--celeste); color:var(--marinho);">L</div>
+          <div class="avatar-bolha" style="background:var(--marinho);">C</div>
+        </div>
+        <span>+100 famílias já vivem essa experiência</span>
+      </div>
+    </div>
+    <img class="hero-img" src="/images/diario-familia.png" alt="Diário da Família — Faz & Conta">
+  </div>
+</section>
+
+<section id="consciencia">
+  <div class="container" style="max-width:720px; text-align:center;">
+    <span class="kicker">Onde vocês já estão</span>
+    <h2 style="margin-top:14px; font-size:clamp(1.5rem,3.4vw,2rem);">Vocês vivem o agora criando momentos significativos, juntos. Mas o futuro pode deixar boa parte disso esquecido.</h2>
+    <p style="margin-top:20px; color:rgba(30,58,95,.75);">E se a brincadeira criasse permanência pra esse agora? A Faz &amp; Conta acrescenta uma nova camada na criação dos momentos significativos, com uma box por assinatura que chega pronta pra vocês viverem juntos, todo mês.</p>
+  </div>
+</section>
+
+<section id="metodo">
+  <div class="container">
+    <div class="titulo-secao">
+      <span class="kicker">Método</span>
+      <h2>Método Lena</h2>
+      <p>Nosso método garante o registro de histórias de forma simples e divertida, e a criação de um presente para um futuro próximo de quem a gente ama.</p>
+    </div>
+    <div class="cards-2">
+      <div class="card-metodo">
+        <h3>Momento Faz</h3>
+        <p>Novas atividades com tudo pronto pra família brincar, contar e relembrar histórias de forma lúdica e flexível, no ritmo da criança.</p>
+      </div>
+      <div class="card-metodo">
+        <h3>+ Momento Conta</h3>
+        <p>Completem juntos, ou o adulto sozinho, mês a mês o Diário da Família com novas folhas no caderno de discos.</p>
+      </div>
+    </div>
+    <p style="text-align:center; max-width:60ch; margin:28px auto 0; color:rgba(30,58,95,.7); font-size:14.5px;">Não são duas etapas separadas no tempo: o registro nasce dentro da brincadeira, e a família escolhe quando fechar a página.</p>
+
+    <div class="passos">
+      <div class="passo"><div class="passo-numero">1</div><h4>Assine e Personalize</h4><p>Assine seu plano e personalize o Diário da Família (cor dos discos e elástico).</p></div>
+      <div class="passo"><div class="passo-numero">2</div><h4>Receba</h4><p>Receba todo mês uma nova box com a atividade e as novas folhas do Diário.</p></div>
+      <div class="passo"><div class="passo-numero">3</div><h4>Vivam</h4><p>A família brinca e resgata lembranças. A criança guia a experiência.</p></div>
+      <div class="passo"><div class="passo-numero">4</div><h4>Registre</h4><p>Registrem no Diário, durante ou depois da brincadeira, do jeito que preferirem.</p></div>
+      <div class="passo"><div class="passo-numero">5</div><h4>Criem essa tradição</h4><p>Participem das experiências e ganhem brindes. Indiquem e ganhem benefícios.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="box">
+  <div class="container">
+    <div class="titulo-secao">
+      <span class="kicker">O que vem</span>
+      <h2>O que vem na box</h2>
+    </div>
+    <div class="tabs-botoes">
+      <button class="tab-btn ativo" onclick="mostrarTab(0)">A Box</button>
+      <button class="tab-btn" onclick="mostrarTab(1)">Atividade Surpresa</button>
+      <button class="tab-btn" onclick="mostrarTab(2)">Diário da Família</button>
+      <button class="tab-btn" onclick="mostrarTab(3)">Capítulo da Vida</button>
+    </div>
+    <div class="tab-painel ativo" data-tab="0">
+      <img src="/images/diario-familia.png" alt="A Box Faz & Conta">
+      <p>Nossa caixinha chega para vocês com tudo incluso para todos os membros da experiência, pronta pra abrir junto.</p>
+    </div>
+    <div class="tab-painel" data-tab="1">
+      <img src="/images/diario-familia.png" alt="Atividade Surpresa">
+      <p>Todo mês, uma atividade nova pensada pra família viver e brincar junto — sem repetir, sempre com uma surpresa diferente.</p>
+    </div>
+    <div class="tab-painel" data-tab="2">
+      <img src="/images/diario-familia.png" alt="Diário da Família">
+      <p>O coração da experiência: um diário de discos onde a família registra as memórias vividas em cada atividade.</p>
+    </div>
+    <div class="tab-painel" data-tab="3">
+      <img src="/images/diario-familia.png" alt="Capítulo da Vida">
+      <p>O Diário chega no primeiro mês e não vem pronto: cada Capítulo da Vida se encaixa nele mês a mês.</p>
+    </div>
+  </div>
+</section>
+
+<section id="beneficios">
+  <div class="container">
+    <div class="titulo-secao">
+      <span class="kicker">Benefícios</span>
+      <h2>O que a experiência acrescenta</h2>
+    </div>
+    <ul class="lista-beneficios">
+      <li><span class="ponto"></span>Recorde histórias que você nem lembrava que tinha para contar.</li>
+      <li><span class="ponto"></span>Crie mais espaço para proximidade, confiança e troca.</li>
+      <li><span class="ponto"></span>Saia do óbvio com uma proposta diferente para viver em família.</li>
+      <li><span class="ponto"></span>Crie recordação que perdura além das fotos e vídeos.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="planos">
+  <div class="container">
+    <div class="titulo-secao">
+      <span class="kicker">Planos</span>
+      <h2>Uma assinatura, tudo incluso.</h2>
+    </div>
+    <div class="card-plano">
+      <span class="pill">Assinatura Mensal</span>
+      <div class="preco">
+        <span class="valor" id="preco-valor">R$ —</span>
+        <span class="periodo">/mês</span>
+      </div>
+      <ul>
+        <li><span class="ponto" style="width:9px;height:9px;border-radius:50%;background:var(--coral);margin-top:7px;flex:0 0 auto;"></span>Frete grátis para todo o Brasil</li>
+        <li><span class="ponto" style="width:9px;height:9px;border-radius:50%;background:var(--coral);margin-top:7px;flex:0 0 auto;"></span>Feito para 1 criança + 1 adulto</li>
+        <li><span class="ponto" style="width:9px;height:9px;border-radius:50%;background:var(--coral);margin-top:7px;flex:0 0 auto;"></span>Membro adicional: <span id="preco-extra">+ R$ —</span> cada um</li>
+        <li><span class="ponto" style="width:9px;height:9px;border-radius:50%;background:var(--coral);margin-top:7px;flex:0 0 auto;"></span>Programa de benefícios incluso</li>
+      </ul>
+      <a href="/carrinho.html" class="btn btn-primario" style="display:block; text-align:center; margin-top:28px;">Quero assinar</a>
+      <a href="#box" class="btn btn-secundario" style="display:block; text-align:center; margin-top:12px;">O que vem na minha box</a>
+      <p class="aviso">Cancelamento sem burocracia — cancele quando quiser, é só falar com o suporte.</p>
+    </div>
+
+    <div class="selos-grade">
+      <div class="selo">
+        <div class="selo-icone"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2"><rect x="1" y="6" width="14" height="10" rx="1"></rect><path d="M15 9h4l3 3v4h-7z"></path><circle cx="6" cy="18" r="1.6"></circle><circle cx="17.5" cy="18" r="1.6"></circle></svg></div>
+        <div class="selo-titulo">Frete grátis</div>
+        <div class="selo-sub">Pra todo o Brasil</div>
+      </div>
+      <div class="selo">
+        <div class="selo-icone"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M9 9l6 6M15 9l-6 6"></path></svg></div>
+        <div class="selo-titulo">Cancele quando quiser</div>
+        <div class="selo-sub">Sem burocracia</div>
+      </div>
+      <div class="selo">
+        <div class="selo-icone"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2"><circle cx="12" cy="8" r="3.4"></circle><path d="M5 20c1.2-4.2 4.6-6.2 7-6.2S17.8 15.8 19 20"></path></svg></div>
+        <div class="selo-titulo">2 a 10 anos</div>
+        <div class="selo-sub">Feito pra essa fase</div>
+      </div>
+      <div class="selo">
+        <div class="selo-icone"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2"><rect x="3" y="9" width="18" height="11" rx="1"></rect><path d="M3 13h18M12 9v11"></path></svg></div>
+        <div class="selo-titulo">Indique e ganhe</div>
+        <div class="selo-sub">Brindes exclusivos</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="container" style="max-width:720px;">
+    <div class="titulo-secao">
+      <span class="kicker">Perguntas frequentes</span>
+      <h2>FAQ</h2>
+    </div>
+    <div id="lista-faq"></div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <div class="logo">FAZ <span class="amp">&amp;</span> C<span class="ponto" style="background:var(--amarelo);"></span>NTA</div>
+        <p style="margin-top:16px; max-width:32ch;">A infância passa. Mas as memórias ficam.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Fale com a gente</h4>
+        <a href="https://wa.me/5511947239640">WhatsApp +55 11 94723-9640</a>
+        <a href="mailto:contato@clubefazeconta.com.br">contato@clubefazeconta.com.br</a>
+        <a href="mailto:parceiros@clubefazeconta.com.br">parceiros@clubefazeconta.com.br</a>
+      </div>
+      <div class="footer-col">
+        <h4>Institucional</h4>
+        <a href="#faq">Perguntas frequentes</a>
+        <a href="#">Termos de uso</a>
+        <a href="#">Política de privacidade</a>
+      </div>
+    </div>
+    <p class="footer-baixo">© 2026 Faz &amp; Conta. Todos os direitos reservados.</p>
+  </div>
+</footer>
+
 <script>
-  var destino = window.innerWidth < 768 ? '/landing-mobile.html' : '/landing-desktop.html';
-  window.location.replace(destino);
+// preço dinâmico, puxado do painel
+fetch('/publico/configuracoes').then(r => r.json()).then(dados => {
+  document.getElementById('preco-valor').textContent = 'R$ ' + dados.valorBaseAssinatura.toFixed(2).replace('.', ',');
+  document.getElementById('preco-extra').textContent = '+ R$ ' + dados.valorPorMembroExtra.toFixed(2).replace('.', ',');
+}).catch(() => {});
+
+// tabs "o que vem na box"
+function mostrarTab(indice) {
+  document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('ativo', i === indice));
+  document.querySelectorAll('.tab-painel').forEach((p) => p.classList.toggle('ativo', Number(p.dataset.tab) === indice));
+}
+
+// faq accordion
+const faq = [
+  ['Para qual idade é indicado?', 'Para crianças de 2 a 10 anos.'],
+  ['Preciso comprar algum material por fora?', 'Não, a box já traz tudo daquela experiência.'],
+  ['Como funciona o cancelamento?', 'Sem burocracia. Cancele a qualquer momento, basta entrar em contato com o suporte.'],
+  ['Posso adicionar mais membros da família?', 'Sim — cada membro adicional soma no valor da assinatura.'],
+  ['Preciso fazer o registro das memórias enquanto brinco?', 'Não. Quem dita o ritmo é a criança; dá pra preencher juntos ou o adulto registrar depois, com calma.'],
+  ['Adicionei um membro. O que ele recebe a mais?', 'Um novo membro criança recebe o kit de atividade pra participar da experiência. Um novo membro adulto recebe o kit de atividade, e também novas folhas de memórias pra registrar as histórias dele.'],
+  ['Quem pode ser membro adicional?', 'Qualquer pessoa da família: irmãos, papai, mamãe, avó, avô, titia. Quem quiser criar memórias em família.'],
+  ['Em quantos dias chega a primeira caixinha?', 'Após o pagamento, sua caixinha entra em produção e é postada em até 3 dias.'],
+];
+document.getElementById('lista-faq').innerHTML = faq.map((item, i) => `
+  <div class="faq-item" id="faq-${i}">
+    <div class="faq-pergunta" onclick="document.getElementById('faq-${i}').classList.toggle('aberto')">
+      <span>${item[0]}</span>
+      <span class="faq-seta">▾</span>
+    </div>
+    <div class="faq-resposta"><p>${item[1]}</p></div>
+  </div>
+`).join('');
 </script>
 </body>
 </html>
