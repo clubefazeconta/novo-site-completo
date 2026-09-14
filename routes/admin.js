@@ -238,11 +238,13 @@ router.post('/boxes/:boxId/gerar-etiqueta', async (req, res) => {
 
     if (codigoRastreio) {
       try {
-        await enviarCodigoRastreio(dados.email, dados.nome, codigoRastreio, transportadora);
-        await pool.query(
-          `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'enviado', $2)`,
-          [dados.cliente_id, req.params.boxId]
-        );
+        const enviado = await enviarCodigoRastreio(dados.email, dados.nome, codigoRastreio, transportadora);
+        if (enviado) {
+          await pool.query(
+            `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'enviado', $2)`,
+            [dados.cliente_id, req.params.boxId]
+          );
+        }
       } catch (erroEmail) {
         console.error('Etiqueta gerada, mas falhou ao avisar o cliente por e-mail:', erroEmail);
       }
@@ -307,11 +309,13 @@ router.post('/producao/:clienteId', async (req, res) => {
     try {
       const cliente = await pool.query('SELECT nome, email FROM clientes WHERE id = $1', [req.params.clienteId]);
       if (cliente.rows[0]) {
-        await enviarEntrouProducao(cliente.rows[0].email, cliente.rows[0].nome);
-        await pool.query(
-          `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'entrou_producao', $2)`,
-          [req.params.clienteId, box.rows[0].id]
-        );
+        const enviado = await enviarEntrouProducao(cliente.rows[0].email, cliente.rows[0].nome);
+        if (enviado) {
+          await pool.query(
+            `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'entrou_producao', $2)`,
+            [req.params.clienteId, box.rows[0].id]
+          );
+        }
       }
     } catch (erroEmail) {
       console.error('Box entrou em produção, mas falhou ao avisar por e-mail:', erroEmail);
@@ -342,11 +346,13 @@ router.post('/boxes/:boxId/marcar-enviado', async (req, res) => {
         SELECT c.id, c.nome, c.email FROM boxes_recebidas b JOIN clientes c ON c.id = b.cliente_id WHERE b.id = $1
       `, [req.params.boxId]);
       if (cliente.rows[0]) {
-        await enviarCodigoRastreio(cliente.rows[0].email, cliente.rows[0].nome, codigoRastreio, transportadora);
-        await pool.query(
-          `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'enviado', $2)`,
-          [cliente.rows[0].id, req.params.boxId]
-        );
+        const enviado = await enviarCodigoRastreio(cliente.rows[0].email, cliente.rows[0].nome, codigoRastreio, transportadora);
+        if (enviado) {
+          await pool.query(
+            `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'enviado', $2)`,
+            [cliente.rows[0].id, req.params.boxId]
+          );
+        }
       }
     }
 
@@ -637,6 +643,30 @@ router.get('/clientes/:id/ficha', async (req, res) => {
   }
 });
 
+router.get('/templates-email', async (req, res) => {
+  try {
+    const resultado = await pool.query('SELECT tipo, assunto, corpo, ativo FROM templates_email ORDER BY tipo');
+    res.json(resultado.rows);
+  } catch (err) {
+    console.error('Erro ao listar templates de e-mail:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+router.put('/templates-email/:tipo', async (req, res) => {
+  const { assunto, corpo, ativo } = req.body;
+  try {
+    await pool.query(
+      'UPDATE templates_email SET assunto = $1, corpo = $2, ativo = $3 WHERE tipo = $4',
+      [assunto, corpo, ativo, req.params.tipo]
+    );
+    res.json({ mensagem: 'Modelo atualizado' });
+  } catch (err) {
+    console.error('Erro ao atualizar template de e-mail:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
 // Registra um pagamento que aconteceu fora do Asaas (PIX direto, dinheiro,
 // transferência etc.) — a partir daqui o resto do fluxo (Produção do mês →
 // entrar em produção → marcar enviado manualmente) já funciona igual,
@@ -657,11 +687,13 @@ router.post('/assinaturas/:id/pagamento-manual', async (req, res) => {
         JOIN assinaturas a ON a.cliente_id = c.id WHERE a.id = $1
       `, [req.params.id]);
       if (cliente.rows[0]) {
-        await enviarPagamentoConfirmado(cliente.rows[0].email, cliente.rows[0].nome, valor);
-        await pool.query(
-          `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'pagamento_confirmado', $2)`,
-          [cliente.rows[0].id, req.params.id]
-        );
+        const enviado = await enviarPagamentoConfirmado(cliente.rows[0].email, cliente.rows[0].nome, valor);
+        if (enviado) {
+          await pool.query(
+            `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'pagamento_confirmado', $2)`,
+            [cliente.rows[0].id, req.params.id]
+          );
+        }
       }
     } catch (erroEmail) {
       console.error('Pagamento manual salvo, mas falhou ao avisar por e-mail:', erroEmail);

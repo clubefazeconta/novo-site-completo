@@ -9,7 +9,7 @@
 <style>
   :root {
     --coral: #F47C5A; --creme: #FDF9EF; --marinho: #1E3A5F; --amarelo: #F5CE66; --celeste: #8CC9F0;
-    --amarelo-claro: #FAF6EC;
+    --amarelo-claro: #FDF6EB;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: 'Inter', sans-serif; background: var(--creme); color: var(--marinho); }
@@ -169,6 +169,19 @@
   .membro-linha { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed rgba(30,58,95,.1); font-size: 13.5px; }
   .membro-linha:last-child { border-bottom: none; }
   .btn-mais { width: 26px; height: 26px; border-radius: 50%; padding: 0; font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+
+  /* templates de e-mail */
+  .email-card { background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-left: 4px solid rgba(30,58,95,.2); border-radius: 18px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 4px 14px rgba(30,58,95,.04); }
+  .email-card.email-ativo { border-left-color: #1a7a3a; }
+  .email-card-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .toggle-switch { position: relative; display: inline-block; width: 40px; height: 22px; }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider { position: absolute; cursor: pointer; inset: 0; background: rgba(30,58,95,.2); border-radius: 22px; transition: .2s; }
+  .toggle-slider::before { content: ''; position: absolute; height: 16px; width: 16px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: .2s; }
+  .toggle-switch input:checked + .toggle-slider { background: #1a7a3a; }
+  .toggle-switch input:checked + .toggle-slider::before { transform: translateX(18px); }
+  .email-placeholders { font-size: 11.5px; color: rgba(30,58,95,.5); margin-top: 8px; }
+  .email-placeholders code { background: rgba(30,58,95,.06); padding: 1px 5px; border-radius: 5px; }
 </style>
 </head>
 <body>
@@ -195,6 +208,7 @@
       <div class="nav-item" data-pagina="precificacao" onclick="irPara('precificacao')">Precificação</div>
       <div class="nav-item" data-pagina="cores" onclick="irPara('cores')">Cores do Diário</div>
       <div class="nav-item" data-pagina="cupons" onclick="irPara('cupons')">Cupons</div>
+      <div class="nav-item" data-pagina="emails" onclick="irPara('emails')">E-mails</div>
       <div class="nav-item" data-pagina="melhor-envio" onclick="irPara('melhor-envio')">Melhor Envio</div>
 
       <div class="nav-grupo-titulo">Avançado</div>
@@ -315,6 +329,12 @@
           <thead><tr><th>Código</th><th>% desconto</th><th>Configuração</th><th>Usos</th><th></th><th></th></tr></thead>
           <tbody id="cupons-lista"></tbody>
         </table>
+      </div>
+
+      <!-- E-MAILS -->
+      <div class="pagina" id="pagina-emails">
+        <div class="topo-pagina"><div><h1>E-mails</h1><p class="subtitulo">Os avisos automáticos que o cliente recebe. Liga/desliga cada um e edita o texto.</p></div></div>
+        <div id="templates-lista"></div>
       </div>
 
       <!-- MELHOR ENVIO -->
@@ -506,6 +526,7 @@ function irPara(pagina) {
   document.getElementById('pagina-' + pagina).classList.add('ativa');
   document.querySelectorAll('.nav-item').forEach((n) => n.classList.toggle('ativo', n.dataset.pagina === pagina));
   if (pagina === 'clientes') carregarFunil();
+  if (pagina === 'emails') carregarTemplatesEmail();
 }
 
 (function () {
@@ -1384,6 +1405,57 @@ async function apagarModalCupom() {
   if (!res.ok) { alert(dados.erro); return; }
   fecharModalCupom();
   carregarCupons();
+}
+
+const INFO_TEMPLATE = {
+  pagamento_confirmado: { titulo: 'Pagamento confirmado', icone: '💰', placeholders: ['nome', 'valor'] },
+  entrou_producao: { titulo: 'Entrou em produção', icone: '📦', placeholders: ['nome'] },
+  enviado: { titulo: 'Enviado', icone: '🚚', placeholders: ['nome', 'codigoRastreio', 'linkRastreio'] },
+  entregue: { titulo: 'Entregue', icone: '🎉', placeholders: ['nome'] },
+};
+
+async function carregarTemplatesEmail() {
+  const res = await fetch('/admin/templates-email');
+  const dados = await res.json();
+  document.getElementById('templates-lista').innerHTML = dados.map((t) => {
+    const info = INFO_TEMPLATE[t.tipo] || { titulo: t.tipo, icone: '✉️', placeholders: [] };
+    return `
+    <div class="email-card ${t.ativo ? 'email-ativo' : ''}">
+      <div class="email-card-topo">
+        <h4 style="margin:0;">${info.icone} ${info.titulo}</h4>
+        <label class="toggle-switch">
+          <input type="checkbox" ${t.ativo ? 'checked' : ''} onchange="alternarTemplateAtivo('${t.tipo}', this.checked, this)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <label style="font-size:11px; font-weight:700; color:rgba(30,58,95,.5); text-transform:uppercase;">Assunto</label>
+      <input id="tpl-assunto-${t.tipo}" value="${t.assunto}" style="width:100%;">
+      <label style="font-size:11px; font-weight:700; color:rgba(30,58,95,.5); text-transform:uppercase; display:block; margin-top:10px;">Corpo (HTML)</label>
+      <textarea id="tpl-corpo-${t.tipo}" rows="5" style="width:100%; font-family:monospace; font-size:12px;">${t.corpo}</textarea>
+      <div class="email-placeholders">Placeholders disponíveis: ${info.placeholders.map((p) => `<code>{{${p}}}</code>`).join(' ')}</div>
+      <button style="margin-top:10px;" onclick="salvarTemplateEmail('${t.tipo}')">Salvar</button>
+    </div>
+  `;
+  }).join('');
+}
+
+async function alternarTemplateAtivo(tipo, ativo, checkbox) {
+  const assunto = document.getElementById(`tpl-assunto-${tipo}`).value;
+  const corpo = document.getElementById(`tpl-corpo-${tipo}`).value;
+  await fetch(`/admin/templates-email/${tipo}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ assunto, corpo, ativo }),
+  });
+  checkbox.closest('.email-card').classList.toggle('email-ativo', ativo);
+}
+
+async function salvarTemplateEmail(tipo) {
+  const assunto = document.getElementById(`tpl-assunto-${tipo}`).value;
+  const corpo = document.getElementById(`tpl-corpo-${tipo}`).value;
+  const ativo = document.querySelector(`#tpl-assunto-${tipo}`).closest('.email-card').classList.contains('email-ativo');
+  await fetch(`/admin/templates-email/${tipo}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ assunto, corpo, ativo }),
+  });
+  alert('Modelo salvo!');
 }
 
 async function resetarTudo() {

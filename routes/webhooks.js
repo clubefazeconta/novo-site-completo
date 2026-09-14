@@ -63,11 +63,13 @@ async function avisarPagamentoConfirmado(assinaturaId, valor) {
     `, [assinaturaId]);
     const c = cliente.rows[0];
     if (!c) return;
-    await enviarPagamentoConfirmado(c.email, c.nome, valor);
-    await pool.query(
-      `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'pagamento_confirmado', $2)`,
-      [c.id, assinaturaId]
-    );
+    const enviado = await enviarPagamentoConfirmado(c.email, c.nome, valor);
+    if (enviado) {
+      await pool.query(
+        `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'pagamento_confirmado', $2)`,
+        [c.id, assinaturaId]
+      );
+    }
   } catch (err) {
     console.error('Falha ao avisar pagamento confirmado por e-mail:', err);
   }
@@ -232,6 +234,13 @@ function assinaturaValida(req) {
   }
 }
 
+// O Melhor Envio parece testar a URL com um GET antes de aceitar o
+// cadastro do webhook — sem isso, dá 404 na hora de salvar. Os eventos de
+// verdade chegam por POST, ali embaixo.
+router.get('/melhor-envio', (req, res) => {
+  res.status(200).send('ok');
+});
+
 router.post('/melhor-envio', async (req, res) => {
   if (!assinaturaValida(req)) {
     return res.status(401).json({ erro: 'assinatura inválida' });
@@ -262,11 +271,13 @@ router.post('/melhor-envio', async (req, res) => {
         const cliente = await pool.query('SELECT nome, email FROM clientes WHERE id = $1', [box.rows[0].cliente_id]);
         if (cliente.rows[0]) {
           try {
-            await enviarEntregue(cliente.rows[0].email, cliente.rows[0].nome);
-            await pool.query(
-              `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'entregue', $2)`,
-              [box.rows[0].cliente_id, box.rows[0].id]
-            );
+            const enviado = await enviarEntregue(cliente.rows[0].email, cliente.rows[0].nome);
+            if (enviado) {
+              await pool.query(
+                `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'entregue', $2)`,
+                [box.rows[0].cliente_id, box.rows[0].id]
+              );
+            }
           } catch (erroEmail) {
             console.error('Box marcada como entregue, mas falhou ao avisar por e-mail:', erroEmail);
           }
