@@ -134,6 +134,29 @@
   .ficha-linha { font-size: 14.5px; margin: 4px 0; }
   .btn-whatsapp { display: inline-flex; align-items: center; gap: 5px; background: #25D366; color: white; padding: 4px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 700; text-decoration: none; margin-left: 8px; }
   .ficha-membro { background: var(--creme); border-radius: 10px; padding: 8px 12px; margin: 6px 0; font-size: 13px; }
+
+  /* vocabulário visual novo: ícones em quadrado, tags, cabeçalho de card */
+  .icone-quadrado { width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex: 0 0 auto; }
+  .ic-verde { background: rgba(26,122,58,.12); }
+  .ic-azul { background: rgba(140,201,240,.4); }
+  .ic-laranja { background: rgba(244,124,90,.16); }
+  .ic-amarelo { background: rgba(245,206,102,.4); }
+  .ic-roxo { background: rgba(30,58,95,.08); }
+  .card-cabecalho { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .card-cabecalho h4 { font-size: 14.5px; margin: 0; text-transform: none; letter-spacing: 0; color: var(--marinho); }
+  .card-com-acao { display: flex; justify-content: space-between; align-items: flex-start; }
+  .btn-discreto { padding: 6px 13px; font-size: 12px; }
+  .tag-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 11px; border-radius: 20px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+  .tag-verde { background: rgba(26,122,58,.12); color: #1a7a3a; }
+  .tag-vermelho { background: rgba(192,57,43,.12); color: #c0392b; }
+  .tag-amarelo { background: rgba(184,134,11,.14); color: #8a660a; }
+  .tag-cinza { background: rgba(30,58,95,.08); color: rgba(30,58,95,.6); }
+  .grade-2-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grade-2-col { grid-template-columns: 1fr; } }
+  .historico-item { display: flex; gap: 12px; align-items: center; background: white; border-radius: 16px; padding: 12px 16px; margin-bottom: 10px; box-shadow: 0 4px 14px rgba(30,58,95,.05); }
+  .avatar-cliente { width: 44px; height: 44px; border-radius: 14px; background: var(--coral); color: white; display: flex; align-items: center; justify-content: center; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 18px; flex: 0 0 auto; }
+  .tabs-detalhe button { border-radius: 20px; }
+  .tabs-detalhe button.aba-ativa { background: var(--coral); color: white; border-color: var(--coral); }
 </style>
 </head>
 <body>
@@ -276,7 +299,10 @@
           <input id="cupom-validade" placeholder="validade" type="date">
           <button onclick="cadastrarCupom()">Cadastrar</button>
         </div>
-        <div class="cupons-grade" id="cupons-lista"></div>
+        <table id="tabela-cupons">
+          <thead><tr><th>Código</th><th>% desconto</th><th>Configuração</th><th>Usos</th><th></th><th></th></tr></thead>
+          <tbody id="cupons-lista"></tbody>
+        </table>
       </div>
 
       <!-- MELHOR ENVIO -->
@@ -343,29 +369,25 @@
 
       <!-- DETALHE COMPLETO DO CLIENTE -->
       <div class="pagina" id="pagina-cliente-detalhe">
-        <div class="topo-pagina">
-          <div>
-            <button class="secundario" onclick="irPara('assinaturas')" style="margin-bottom:10px;">← Voltar</button>
-            <h1 id="detalhe-nome">—</h1>
+        <button class="secundario" onclick="irPara('assinaturas')" style="margin-bottom:14px;">← Voltar</button>
+        <div class="topo-pagina" style="align-items:center;">
+          <div style="display:flex; align-items:center; gap:14px;">
+            <div class="avatar-cliente" id="detalhe-avatar">—</div>
+            <div>
+              <h1 id="detalhe-nome">—</h1>
+              <span class="tag-pill" id="detalhe-status-tag"></span>
+            </div>
           </div>
         </div>
-        <div style="display:flex; gap:8px; margin-bottom:18px;">
+        <div class="tabs-detalhe" style="display:flex; gap:8px; margin-bottom:18px;">
           <button class="secundario" data-aba="cadastro" onclick="mudarAbaDetalhe('cadastro')">Dados de cadastro</button>
           <button class="secundario" data-aba="financeiro" onclick="mudarAbaDetalhe('financeiro')">Financeiro</button>
           <button class="secundario" data-aba="historico" onclick="mudarAbaDetalhe('historico')">Histórico</button>
         </div>
-        <div id="detalhe-conteudo" class="card"></div>
+        <div id="detalhe-conteudo"></div>
       </div>
 
     </div>
-  </div>
-</div>
-
-<!-- MODAL FICHA DO CLIENTE -->
-<div class="modal-fundo" id="modal-ficha" onclick="if(event.target===this) fecharFicha()">
-  <div class="modal-caixa">
-    <button class="modal-fechar" onclick="fecharFicha()">✕</button>
-    <div id="ficha-conteudo"></div>
   </div>
 </div>
 
@@ -508,7 +530,7 @@ async function carregarEnvios() {
     <div id="envio-${b.id}" class="box-card card-envio">
       <div class="box-card-topo">
         <div>
-          <div class="box-card-nome" onclick="verFicha(${b.cliente_id})">${b.nome}</div>
+          <div class="box-card-nome" onclick="abrirDetalhesCliente(${b.cliente_id})">${b.nome}</div>
           <div style="font-size:12px; color:rgba(30,58,95,.6);">${b.email}${!b.cep ? ' · <span style="color:#c0392b;">sem endereço!</span>' : ''}</div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
@@ -632,7 +654,7 @@ async function carregarProducao() {
     <div class="box-card">
       <div class="box-card-topo">
         <div>
-          <div class="box-card-nome" onclick="verFicha(${c.cliente_id})">${c.nome}</div>
+          <div class="box-card-nome" onclick="abrirDetalhesCliente(${c.cliente_id})">${c.nome}</div>
           <div style="font-size:12px; color:rgba(30,58,95,.6);">${c.email}</div>
         </div>
       </div>
@@ -671,7 +693,7 @@ async function carregarAssinaturas() {
       <td class="status-${a.status_ultimo_pagamento || ''}">${a.status_ultimo_pagamento || '-'}</td>
       <td>${formatarData(a.vencimento_ultimo_pagamento)}</td>
     `;
-    linha.onclick = () => verFicha(a.cliente_id);
+    linha.onclick = () => abrirDetalhesCliente(a.cliente_id);
     corpo.appendChild(linha);
   });
 }
@@ -679,40 +701,97 @@ async function carregarAssinaturas() {
 let clienteDetalheAtual = null;
 let abaDetalheAtual = 'cadastro';
 
+const TAG_STATUS = {
+  ACTIVE: ['Ativo', 'tag-verde'],
+  ATRASADA: ['Atrasado', 'tag-vermelho'],
+  AGUARDANDO_PAGAMENTO: ['Aguardando pagamento', 'tag-amarelo'],
+  CONFIRMED: ['Confirmado', 'tag-verde'],
+  OVERDUE: ['Atrasado', 'tag-vermelho'],
+  PENDING: ['Pendente', 'tag-amarelo'],
+};
+function tagStatus(status) {
+  const [texto, classe] = TAG_STATUS[status] || [status || 'Sem assinatura', 'tag-cinza'];
+  return `<span class="tag-pill ${classe}">${texto}</span>`;
+}
+
 async function abrirDetalhesCliente(clienteId) {
-  fecharFicha();
   const res = await fetch(`/admin/clientes/${clienteId}/detalhes`);
   const dados = await res.json();
   clienteDetalheAtual = dados;
+  modoEdicaoFicha = false;
+  document.getElementById('detalhe-avatar').textContent = dados.cliente.nome.charAt(0).toUpperCase();
   document.getElementById('detalhe-nome').textContent = dados.cliente.nome;
+  document.getElementById('detalhe-status-tag').outerHTML = `<span id="detalhe-status-tag">${tagStatus(dados.assinatura?.status)}</span>`;
   irPara('cliente-detalhe');
   mudarAbaDetalhe('cadastro');
 }
 
 function mudarAbaDetalhe(aba) {
   abaDetalheAtual = aba;
-  document.querySelectorAll('#pagina-cliente-detalhe button[data-aba]').forEach((b) => {
-    b.style.background = b.dataset.aba === aba ? 'var(--coral)' : 'white';
-    b.style.color = b.dataset.aba === aba ? 'white' : 'var(--marinho)';
-  });
+  modoEdicaoFicha = false;
+  document.querySelectorAll('.tabs-detalhe button[data-aba]').forEach((b) => b.classList.toggle('aba-ativa', b.dataset.aba === aba));
+  renderizarAbaDetalhe();
+}
+
+function renderizarAbaDetalhe() {
   const d = clienteDetalheAtual;
   const div = document.getElementById('detalhe-conteudo');
+  const aba = abaDetalheAtual;
 
   if (aba === 'cadastro') {
     const wa = linkWhatsapp(d.cliente.telefone);
     const end = d.endereco;
+    const a = d.assinatura;
     const enderecoHtml = end ? `${end.logradouro}, ${end.numero || 's/n'} — ${end.bairro || ''}, ${end.cidade || ''}/${end.estado || ''} — CEP ${end.cep || '-'}` : 'Nenhum endereço cadastrado';
     const membrosHtml = d.membrosFamilia.length
       ? d.membrosFamilia.map((m) => `<div class="ficha-membro">${m.nome}${m.genero ? ' · ' + m.genero : ''}${m.data_nascimento ? ' · ' + formatarData(m.data_nascimento) : ''}</div>`).join('')
-      : '<p class="subtitulo">Nenhum membro cadastrado</p>';
-    div.innerHTML = `
-      <div class="ficha-linha">${d.cliente.email}</div>
-      <div class="ficha-linha">${d.cliente.telefone || 'sem telefone'}${wa ? `<a class="btn-whatsapp" href="${wa}" target="_blank">💬 WhatsApp</a>` : ''}</div>
-      <div class="ficha-linha">CPF ${d.cliente.cpf || '-'}</div>
-      <div class="ficha-secao"><h4>Endereço</h4><div class="ficha-linha">${enderecoHtml}</div></div>
-      <div class="ficha-secao"><h4>Membros da família</h4>${membrosHtml}</div>
-      <div class="ficha-secao"><h4>Comentários</h4><p style="font-size:13.5px; white-space:pre-wrap;">${d.cliente.comentarios || '<span class="subtitulo" style="margin:0;">Nenhum comentário</span>'}</p></div>
-    `;
+      : '<p class="subtitulo" style="margin:0;">Nenhum membro cadastrado</p>';
+
+    if (!modoEdicaoFicha) {
+      div.innerHTML = `
+        <div class="grade-2-col">
+          <div class="card">
+            <div class="card-com-acao">
+              <div class="card-cabecalho"><div class="icone-quadrado ic-azul">📧</div><h4>Contato</h4></div>
+              <button class="secundario btn-discreto" onclick="modoEdicaoFicha=true; renderizarAbaDetalhe();">Editar</button>
+            </div>
+            <div class="ficha-linha">${d.cliente.email}</div>
+            <div class="ficha-linha">${d.cliente.telefone || 'sem telefone'}${wa ? `<a class="btn-whatsapp" href="${wa}" target="_blank">💬 WhatsApp</a>` : ''}</div>
+            <div class="ficha-linha">CPF ${d.cliente.cpf || '-'}</div>
+          </div>
+          <div class="card">
+            <div class="card-cabecalho"><div class="icone-quadrado ic-roxo">📍</div><h4>Endereço</h4></div>
+            <div class="ficha-linha">${enderecoHtml}</div>
+          </div>
+          <div class="card">
+            <div class="card-cabecalho"><div class="icone-quadrado ic-amarelo">🎀</div><h4>Assinatura</h4></div>
+            <div class="ficha-linha">Disco: ${a?.disco_nome || '-'} · Elástico: ${a?.elastico_nome || '-'}</div>
+            <div class="ficha-linha">Box inicial (antes de entrar no sistema): #${a?.box_inicial ?? 0}</div>
+          </div>
+          <div class="card">
+            <div class="card-cabecalho"><div class="icone-quadrado ic-laranja">👪</div><h4>Membros da família</h4></div>
+            ${membrosHtml}
+          </div>
+          <div class="card" style="grid-column:1/-1;">
+            <div class="card-cabecalho"><div class="icone-quadrado ic-verde">📝</div><h4>Comentários</h4></div>
+            <p style="font-size:13.5px; white-space:pre-wrap; margin:0;">${d.cliente.comentarios || '<span class="subtitulo" style="margin:0;">Nenhum comentário ainda</span>'}</p>
+          </div>
+        </div>
+      `;
+    } else {
+      div.innerHTML = `
+        <div class="card">
+          <h3 style="margin-bottom:14px;">Editando cadastro</h3>
+          <div class="campo-form"><label>Nome</label><input id="edit-nome" value="${d.cliente.nome}" style="width:100%;"></div>
+          <div class="campo-form"><label>Telefone</label><input id="edit-telefone" value="${d.cliente.telefone || ''}" style="width:100%;"></div>
+          <div class="campo-form"><label>CPF</label><input id="edit-cpf" value="${d.cliente.cpf || ''}" style="width:100%;"></div>
+          ${a ? `<div class="campo-form"><label>Box inicial (antes de entrar no sistema)</label><input id="edit-box-inicial" type="number" value="${a.box_inicial ?? 0}" style="width:100%;"></div>` : ''}
+          <div class="campo-form"><label>Comentários</label><textarea id="edit-comentarios" rows="4" style="width:100%;">${d.cliente.comentarios || ''}</textarea></div>
+          <button onclick="salvarEdicaoCadastro()">Salvar</button>
+          <button class="secundario" onclick="modoEdicaoFicha=false; renderizarAbaDetalhe();">Cancelar</button>
+        </div>
+      `;
+    }
   }
 
   if (aba === 'financeiro') {
@@ -720,7 +799,7 @@ function mudarAbaDetalhe(aba) {
     const linhasPagamento = d.pagamentos.length ? d.pagamentos.map((p) => `
       <tr>
         <td>${p.asaas_payment_id}</td>
-        <td class="status-${p.status}">${p.status}</td>
+        <td>${tagStatus(p.status)}</td>
         <td>R$ ${Number(p.valor || 0).toFixed(2)}</td>
         <td>${formatarData(p.vencimento)}</td>
         <td>${formatarData(p.pago_em)}</td>
@@ -728,13 +807,13 @@ function mudarAbaDetalhe(aba) {
     `).join('') : '<tr><td colspan="5" style="color:#999;">Nenhum pagamento ainda</td></tr>';
 
     div.innerHTML = `
-      <div class="ficha-secao">
-        <h4>Assinatura</h4>
-        <div class="ficha-linha">Status: <span class="status-${a?.status}">${a?.status || '-'}</span></div>
-        <div class="ficha-linha">Início: ${formatarData(a?.data_inicio)} · Próxima cobrança: ${formatarData(a?.proxima_cobranca)}</div>
+      <div class="card">
+        <div class="card-cabecalho"><div class="icone-quadrado ic-amarelo">🎀</div><h4>Assinatura</h4></div>
+        <div class="ficha-linha">${tagStatus(a?.status)}</div>
+        <div class="ficha-linha" style="margin-top:8px;">Início: ${formatarData(a?.data_inicio)} · Próxima cobrança: ${formatarData(a?.proxima_cobranca)}</div>
       </div>
-      <div class="ficha-secao">
-        <h4>Pagamentos</h4>
+      <div class="card">
+        <div class="card-cabecalho"><div class="icone-quadrado ic-verde">💰</div><h4>Pagamentos</h4></div>
         <table>
           <thead><tr><th>ID Asaas</th><th>Status</th><th>Valor</th><th>Vencimento</th><th>Confirmado em</th></tr></thead>
           <tbody>${linhasPagamento}</tbody>
@@ -744,121 +823,42 @@ function mudarAbaDetalhe(aba) {
   }
 
   if (aba === 'historico') {
-    const linhasBoxes = d.boxes.length ? d.boxes.map((b) => `
-      <tr>
-        <td>${formatarData(b.mes_referencia)}</td>
-        <td>${b.status_envio}</td>
-        <td>${b.transportadora || '-'}</td>
-        <td>${b.codigo_rastreio || '-'}</td>
-        <td>${formatarData(b.enviado_em)}</td>
-      </tr>
-    `).join('') : '<tr><td colspan="5" style="color:#999;">Nenhuma box ainda</td></tr>';
-
-    const iconePorTipo = { pagamento_confirmado: '💰', entrou_producao: '📦', enviado: '🚚' };
-    const legendaPorTipo = { pagamento_confirmado: 'Pagamento confirmado', entrou_producao: 'Entrou em produção', enviado: 'Enviado' };
-    const avisosHtml = d.avisos.length ? d.avisos.map((av) => `
-      <div class="ficha-linha">${iconePorTipo[av.tipo] || '✉️'} ${legendaPorTipo[av.tipo] || av.tipo} — ${formatarData(av.enviado_em)}</div>
-    `).join('') : '<p class="subtitulo">Nenhum aviso enviado ainda</p>';
-
-    div.innerHTML = `
-      <div class="ficha-secao">
-        <h4>Boxes enviadas</h4>
-        <table>
-          <thead><tr><th>Mês</th><th>Status</th><th>Transportadora</th><th>Rastreio</th><th>Enviado em</th></tr></thead>
-          <tbody>${linhasBoxes}</tbody>
-        </table>
-      </div>
-      <div class="ficha-secao">
-        <h4>Avisos enviados por e-mail</h4>
-        ${avisosHtml}
-      </div>
-    `;
-  }
-}
-
-async function verFicha(clienteId) {
-  const res = await fetch(`/admin/clientes/${clienteId}/ficha`);
-  const dados = await res.json();
-  clienteFichaAtual = { clienteId, dados };
-  modoEdicaoFicha = false;
-  renderizarFicha();
-  document.getElementById('modal-ficha').classList.add('aberto');
-}
-
-function fecharFicha() {
-  document.getElementById('modal-ficha').classList.remove('aberto');
-  clienteFichaAtual = null;
-}
-
-function renderizarFicha() {
-  const { dados } = clienteFichaAtual;
-  const div = document.getElementById('ficha-conteudo');
-  const wa = linkWhatsapp(dados.cliente.telefone);
-
-  const membrosHtml = dados.membrosFamilia.length
-    ? dados.membrosFamilia.map((m) => `<div class="ficha-membro">${m.nome}${m.genero ? ' · ' + m.genero : ''}${m.data_nascimento ? ' · ' + formatarData(m.data_nascimento) : ''}</div>`).join('')
-    : '<p class="subtitulo">Nenhum membro cadastrado</p>';
-
-  const end = dados.endereco;
-  const enderecoHtml = end
-    ? `${end.logradouro}, ${end.numero || 's/n'} — ${end.bairro || ''}, ${end.cidade || ''}/${end.estado || ''} — CEP ${end.cep || '-'}`
-    : 'Nenhum endereço cadastrado';
-
-  const a = dados.assinatura;
-  const personalizacaoHtml = a ? `Disco: ${a.disco_nome || '-'} · Elástico: ${a.elastico_nome || '-'}` : 'Sem assinatura ainda';
-
-  if (!modoEdicaoFicha) {
-    div.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; padding-right:30px;">
-        <h2>${dados.cliente.nome}</h2>
-        <div style="display:flex; gap:6px;">
-          <button class="secundario" onclick="abrirDetalhesCliente(${clienteFichaAtual.clienteId})">Ver página completa</button>
-          <button class="secundario" onclick="modoEdicaoFicha = true; renderizarFicha();">Editar</button>
+    const corPorStatus = { aguardando: 'ic-azul', comprado: 'ic-amarelo', enviado: 'ic-verde' };
+    const boxesHtml = d.boxes.length ? d.boxes.map((b) => `
+      <div class="historico-item">
+        <div class="icone-quadrado ${corPorStatus[b.status_envio] || 'ic-roxo'}">📦</div>
+        <div style="flex:1;">
+          <strong>${formatarData(b.mes_referencia)}</strong> — ${b.transportadora || 'sem transportadora'}
+          ${b.codigo_rastreio ? ` · rastreio ${b.codigo_rastreio}` : ''}
         </div>
+        <span class="tag-pill tag-cinza">${b.status_envio}</span>
       </div>
-      <div class="ficha-linha">${dados.cliente.email}</div>
-      <div class="ficha-linha">${dados.cliente.telefone || 'sem telefone'}${wa ? `<a class="btn-whatsapp" href="${wa}" target="_blank">💬 WhatsApp</a>` : ''}</div>
-      <div class="ficha-linha">CPF ${dados.cliente.cpf || '-'}</div>
+    `).join('') : '<p class="subtitulo">Nenhuma box ainda</p>';
 
-      <div class="ficha-secao">
-        <h4>Endereço</h4>
-        <div class="ficha-linha">${enderecoHtml}</div>
-      </div>
-
-      <div class="ficha-secao">
-        <h4>Assinatura</h4>
-        <div class="ficha-linha">${personalizacaoHtml}</div>
-        <div class="ficha-linha">Box inicial (antes de entrar no sistema): #${a?.box_inicial ?? 0}</div>
-      </div>
-
-      <div class="ficha-secao">
-        <h4>Membros da família</h4>
-        ${membrosHtml}
-      </div>
-
-      <div class="ficha-secao">
-        <h4>Comentários</h4>
-        <p style="font-size:13.5px; white-space:pre-wrap;">${dados.cliente.comentarios || '<span class="subtitulo" style="margin:0;">Nenhum comentário ainda</span>'}</p>
+    const iconePorTipo = { pagamento_confirmado: ['💰', 'ic-verde'], entrou_producao: ['📦', 'ic-azul'], enviado: ['🚚', 'ic-laranja'] };
+    const legendaPorTipo = { pagamento_confirmado: 'Pagamento confirmado', entrou_producao: 'Entrou em produção', enviado: 'Enviado' };
+    const avisosHtml = d.avisos.length ? d.avisos.map((av) => {
+      const [icone, cor] = iconePorTipo[av.tipo] || ['✉️', 'ic-roxo'];
+      return `
+      <div class="historico-item">
+        <div class="icone-quadrado ${cor}">${icone}</div>
+        <div style="flex:1;">${legendaPorTipo[av.tipo] || av.tipo}</div>
+        <span class="subtitulo" style="margin:0;">${formatarData(av.enviado_em)}</span>
       </div>
     `;
-  } else {
+    }).join('') : '<p class="subtitulo">Nenhum aviso enviado ainda</p>';
+
     div.innerHTML = `
-      <div style="padding-right:30px;">
-        <h2 style="margin-bottom:14px;">Editando ${dados.cliente.nome}</h2>
-        <div class="campo-form"><label>Nome</label><input id="edit-nome" value="${dados.cliente.nome}" style="width:100%;"></div>
-        <div class="campo-form"><label>Telefone</label><input id="edit-telefone" value="${dados.cliente.telefone || ''}" style="width:100%;"></div>
-        <div class="campo-form"><label>CPF</label><input id="edit-cpf" value="${dados.cliente.cpf || ''}" style="width:100%;"></div>
-        ${a ? `<div class="campo-form"><label>Box inicial (antes de entrar no sistema)</label><input id="edit-box-inicial" type="number" value="${a.box_inicial ?? 0}" style="width:100%;"></div>` : ''}
-        <div class="campo-form"><label>Comentários</label><textarea id="edit-comentarios" rows="4" style="width:100%;">${dados.cliente.comentarios || ''}</textarea></div>
-        <button onclick="salvarEdicaoFicha()">Salvar</button>
-        <button class="secundario" onclick="modoEdicaoFicha = false; renderizarFicha();">Cancelar</button>
-      </div>
+      <h3 style="margin-bottom:12px; font-size:15px;">Boxes enviadas</h3>
+      ${boxesHtml}
+      <h3 style="margin:22px 0 12px; font-size:15px;">Avisos enviados por e-mail</h3>
+      ${avisosHtml}
     `;
   }
 }
 
-async function salvarEdicaoFicha() {
-  const { clienteId, dados } = clienteFichaAtual;
+async function salvarEdicaoCadastro() {
+  const { clienteId, dados } = { clienteId: clienteDetalheAtual.cliente.id, dados: clienteDetalheAtual };
   const nome = document.getElementById('edit-nome').value;
   const telefone = document.getElementById('edit-telefone').value;
   const cpf = document.getElementById('edit-cpf').value;
@@ -880,7 +880,7 @@ async function salvarEdicaoFicha() {
   }
 
   modoEdicaoFicha = false;
-  await verFicha(clienteId);
+  await abrirDetalhesCliente(clienteId);
   carregarAssinaturas();
   carregarEnvios();
 }
@@ -899,7 +899,7 @@ async function carregarFunil() {
     <div class="funil-coluna" data-estagio="${chave}">
       <h4>${titulo} <span class="kanban-contagem">${dados[chave].length}</span></h4>
       ${dados[chave].map((c) => `
-        <div class="funil-card" onclick="verFicha(${c.id})">
+        <div class="funil-card" onclick="abrirDetalhesCliente(${c.id})">
           <strong>${c.nome}</strong>${c.email}
         </div>
       `).join('') || '<p class="subtitulo" style="margin:0;">Vazio</p>'}
@@ -1071,14 +1071,29 @@ async function cadastrarCupom() {
 async function carregarCupons() {
   const res = await fetch('/admin/cupons');
   cuponsCache = await res.json();
-  const div = document.getElementById('cupons-lista');
-  div.innerHTML = `<div class="cupons-grade">${cuponsCache.map((c) => `
-    <div class="cupom-card ${!c.ativo ? 'cor-card-indisponivel' : ''}">
-      <div class="cupom-codigo-tag">${c.codigo}</div>
-      <div class="cupom-meta">${c.desconto_percentual}% · ${c.aplicacao === 'TODOS_OS_MESES' ? 'todo mês' : '1º pagamento'} · usos ${c.usos_atuais}${c.usos_maximos ? '/' + c.usos_maximos : ''}${!c.ativo ? ' · inativo' : ''}</div>
-      <button class="secundario" onclick="abrirModalCupom(${c.id})">Editar</button>
-    </div>
-  `).join('') || '<p class="subtitulo">Nenhum cupom cadastrado</p>'}</div>`;
+  const corpo = document.getElementById('cupons-lista');
+  if (cuponsCache.length === 0) {
+    corpo.innerHTML = '<tr><td colspan="6" style="color:#999;">Nenhum cupom cadastrado</td></tr>';
+    return;
+  }
+  corpo.innerHTML = cuponsCache.map((c) => `
+    <tr style="${!c.ativo ? 'opacity:.5;' : ''}">
+      <td><strong>${c.codigo}</strong></td>
+      <td>${c.desconto_percentual}%</td>
+      <td>${c.aplicacao === 'TODOS_OS_MESES' ? 'Todo mês' : '1º pagamento'}${!c.ativo ? ' · inativo' : ''}</td>
+      <td>${c.usos_atuais}${c.usos_maximos ? '/' + c.usos_maximos : ''}</td>
+      <td><button class="icone secundario" onclick="abrirModalCupom(${c.id})" title="Editar">✏️</button></td>
+      <td><button class="icone secundario" onclick="excluirCupomDireto(${c.id})" title="Excluir">✕</button></td>
+    </tr>
+  `).join('');
+}
+
+async function excluirCupomDireto(id) {
+  if (!confirm('Apagar esse cupom?')) return;
+  const res = await fetch(`/admin/cupons/${id}`, { method: 'DELETE' });
+  const dados = await res.json();
+  if (!res.ok) { alert(dados.erro); return; }
+  carregarCupons();
 }
 
 function abrirModalCupom(id) {
