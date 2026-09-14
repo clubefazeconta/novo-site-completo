@@ -27,7 +27,7 @@ router.post('/login', (req, res) => {
 router.use(exigirAdmin);
 
 const { gerarUrlAutorizacao, trocarCodigoPorToken, cotarFrete, adicionarAoCarrinho, comprarEtiquetas, gerarEtiquetas, imprimirEtiquetas, buscarEtiqueta, buscarDadosDaConta } = require('../services/melhorEnvio');
-const { enviarCodigoRastreio } = require('../services/email');
+const { enviarCodigoRastreio, enviarEntrouProducao } = require('../services/email');
 
 // Busca os dados crus da conta (usuário + endereços) pra mostrar no painel
 router.get('/melhor-envio/dados-conta', async (req, res) => {
@@ -173,7 +173,7 @@ router.post('/boxes/:boxId/cotar', async (req, res) => {
 
 // Compra a etiqueta escolhida, gera, imprime, salva e avisa o cliente
 router.post('/boxes/:boxId/gerar-etiqueta', async (req, res) => {
-  const { servico, altura, largura, comprimento, peso } = req.body;
+  const { servico, altura, largura, comprimento, peso, transportadora } = req.body;
   try {
     const dadosResult = await pool.query(`
       SELECT c.id AS cliente_id, c.nome, c.email, c.cpf, c.telefone,
@@ -224,8 +224,8 @@ router.post('/boxes/:boxId/gerar-etiqueta', async (req, res) => {
     const codigoRastreio = gerados?.[0]?.tracking || null;
 
     await pool.query(
-      `UPDATE boxes_recebidas SET status_envio = 'enviado', codigo_rastreio = $1, enviado_em = NOW() WHERE id = $2`,
-      [codigoRastreio, req.params.boxId]
+      `UPDATE boxes_recebidas SET status_envio = 'enviado', codigo_rastreio = $1, transportadora = $2, enviado_em = NOW() WHERE id = $3`,
+      [codigoRastreio, transportadora || null, req.params.boxId]
     );
 
     let linkImpressao = null;
@@ -238,7 +238,11 @@ router.post('/boxes/:boxId/gerar-etiqueta', async (req, res) => {
 
     if (codigoRastreio) {
       try {
-        await enviarCodigoRastreio(dados.email, dados.nome, codigoRastreio);
+        await enviarCodigoRastreio(dados.email, dados.nome, codigoRastreio, transportadora);
+        await pool.query(
+          `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'enviado', $2)`,
+          [dados.cliente_id, req.params.boxId]
+        );
       } catch (erroEmail) {
         console.error('Etiqueta gerada, mas falhou ao avisar o cliente por e-mail:', erroEmail);
       }
@@ -294,11 +298,25 @@ router.post('/producao/:clienteId', async (req, res) => {
       ORDER BY p.pago_em DESC LIMIT 1
     `, [req.params.clienteId]);
 
-    await pool.query(
+    const box = await pool.query(
       `INSERT INTO boxes_recebidas (cliente_id, mes_referencia, status_envio, data_pagamento)
-       VALUES ($1, date_trunc('month', CURRENT_DATE), 'aguardando', $2)`,
+       VALUES ($1, date_trunc('month', CURRENT_DATE), 'aguardando', $2) RETURNING id`,
       [req.params.clienteId, pagamento.rows[0]?.pago_em || null]
     );
+
+    try {
+      const cliente = await pool.query('SELECT nome, email FROM clientes WHERE id = $1', [req.params.clienteId]);
+      if (cliente.rows[0]) {
+        await enviarEntrouProducao(cliente.rows[0].email, cliente.rows[0].nome);
+        await pool.query(
+          `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'entrou_producao', $2)`,
+          [req.params.clienteId, box.rows[0].id]
+        );
+      }
+    } catch (erroEmail) {
+      console.error('Box entrou em produção, mas falhou ao avisar por e-mail:', erroEmail);
+    }
+
     res.json({ mensagem: 'Adicionado à produção' });
   } catch (err) {
     console.error('Erro ao adicionar à produção:', err);
@@ -306,26 +324,29 @@ router.post('/producao/:clienteId', async (req, res) => {
   }
 });
 
-
-
 // Correção manual: usada quando a compra já foi feita (ex: um passo
 // depois falhou e o código de rastreio não foi salvo automaticamente)
 router.post('/boxes/:boxId/marcar-enviado', async (req, res) => {
-  const { codigoRastreio, melhorEnviosId, enviarEmail } = req.body;
+  const { codigoRastreio, melhorEnviosId, transportadora, enviarEmail } = req.body;
   try {
     await pool.query(
       `UPDATE boxes_recebidas SET status_envio = 'enviado', codigo_rastreio = $1,
-         melhor_envios_etiqueta_id = COALESCE($2, melhor_envios_etiqueta_id), enviado_em = NOW()
-       WHERE id = $3`,
-      [codigoRastreio || null, melhorEnviosId || null, req.params.boxId]
+         melhor_envios_etiqueta_id = COALESCE($2, melhor_envios_etiqueta_id),
+         transportadora = COALESCE($3, transportadora), enviado_em = NOW()
+       WHERE id = $4`,
+      [codigoRastreio || null, melhorEnviosId || null, transportadora || null, req.params.boxId]
     );
 
     if (enviarEmail && codigoRastreio) {
       const cliente = await pool.query(`
-        SELECT c.nome, c.email FROM boxes_recebidas b JOIN clientes c ON c.id = b.cliente_id WHERE b.id = $1
+        SELECT c.id, c.nome, c.email FROM boxes_recebidas b JOIN clientes c ON c.id = b.cliente_id WHERE b.id = $1
       `, [req.params.boxId]);
       if (cliente.rows[0]) {
-        await enviarCodigoRastreio(cliente.rows[0].email, cliente.rows[0].nome, codigoRastreio);
+        await enviarCodigoRastreio(cliente.rows[0].email, cliente.rows[0].nome, codigoRastreio, transportadora);
+        await pool.query(
+          `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'enviado', $2)`,
+          [cliente.rows[0].id, req.params.boxId]
+        );
       }
     }
 
@@ -616,7 +637,65 @@ router.get('/clientes/:id/ficha', async (req, res) => {
   }
 });
 
-// Editar dados do cliente (nome/telefone/cpf/comentários) direto na ficha
+// Tudo sobre um cliente: cadastro, financeiro (pagamentos) e histórico
+// (boxes enviadas + avisos por e-mail) — pra tela detalhada dele
+router.get('/clientes/:id/detalhes', async (req, res) => {
+  const clienteId = req.params.id;
+  try {
+    const cliente = await pool.query(
+      'SELECT id, nome, email, telefone, cpf, comentarios FROM clientes WHERE id = $1', [clienteId]
+    );
+    if (cliente.rows.length === 0) return res.status(404).json({ erro: 'Cliente não encontrado' });
+
+    const membros = await pool.query(
+      'SELECT id, nome, data_nascimento, genero FROM membros_familia WHERE cliente_id = $1 ORDER BY id', [clienteId]
+    );
+    const endereco = await pool.query(
+      'SELECT * FROM enderecos WHERE cliente_id = $1 AND padrao = true LIMIT 1', [clienteId]
+    );
+    const assinatura = await pool.query(`
+      SELECT a.id, a.status, a.data_inicio, a.proxima_cobranca, a.box_inicial,
+             disco.nome AS disco_nome, elastico.nome AS elastico_nome
+      FROM assinaturas a
+      LEFT JOIN cores_diario disco ON disco.id = a.disco_cor_id
+      LEFT JOIN cores_diario elastico ON elastico.id = a.elastico_cor_id
+      WHERE a.cliente_id = $1 ORDER BY a.data_inicio DESC LIMIT 1
+    `, [clienteId]);
+
+    const pagamentos = await pool.query(`
+      SELECT p.id, p.asaas_payment_id, p.status, p.valor, p.vencimento, p.pago_em
+      FROM pagamentos p
+      JOIN assinaturas a ON a.id = p.assinatura_id
+      WHERE a.cliente_id = $1 ORDER BY p.vencimento DESC
+    `, [clienteId]);
+
+    const boxes = await pool.query(`
+      SELECT id, mes_referencia, status_envio, codigo_rastreio, transportadora,
+             melhor_envios_etiqueta_id, data_pagamento, enviado_em
+      FROM boxes_recebidas WHERE cliente_id = $1 ORDER BY mes_referencia DESC
+    `, [clienteId]);
+
+    const avisos = await pool.query(
+      'SELECT tipo, referencia_id, enviado_em FROM avisos_email WHERE cliente_id = $1 ORDER BY enviado_em DESC',
+      [clienteId]
+    );
+
+    res.json({
+      cliente: cliente.rows[0],
+      membrosFamilia: membros.rows,
+      endereco: endereco.rows[0] || null,
+      assinatura: assinatura.rows[0] || null,
+      pagamentos: pagamentos.rows,
+      boxes: boxes.rows,
+      avisos: avisos.rows,
+    });
+  } catch (err) {
+    console.error('Erro ao buscar detalhes do cliente:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+
 router.put('/clientes/:id', async (req, res) => {
   const { nome, telefone, cpf, comentarios } = req.body;
   try {

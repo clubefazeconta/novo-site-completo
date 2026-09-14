@@ -32,6 +32,7 @@
   button:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(244,124,90,.3); }
   button.secundario { background: white; color: var(--marinho); border: 1.5px solid rgba(30,58,95,.2); }
   button.perigo { background: #c0392b; }
+  button.perigo-texto { color: #c0392b; border-color: rgba(192,57,43,.4); }
   button.icone { padding: 8px 12px; }
 
   #app { display: none; }
@@ -109,16 +110,19 @@
   .campo-form input { width: 100%; }
   .linha-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 
-  /* cores e cupons — cards */
-  .cores-grade, .cupons-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
-  .cor-card, .cupom-card { background: var(--creme); border-radius: 16px; padding: 14px; }
-  .cor-card-topo { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-  .cor-bolinha { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(30,58,95,.15); flex: 0 0 auto; }
-  .cor-card input, .cupom-card input, .cupom-card select { width: 100%; margin: 3px 0; font-size: 12.5px; padding: 8px 10px; }
-  .cor-card-acoes, .cupom-card-acoes { display: flex; gap: 6px; margin-top: 8px; }
-  .cor-card-acoes button, .cupom-card-acoes button { padding: 7px 12px; font-size: 12px; }
-  .cupom-codigo-tag { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 15px; }
-  .cupom-meta { font-size: 11.5px; color: rgba(30,58,95,.6); margin: 4px 0 8px; }
+  /* cores e cupons — cards de visualização, edição em popup */
+  .secao-grupo { margin-bottom: 26px; }
+  .secao-grupo h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: rgba(30,58,95,.55); margin-bottom: 12px; }
+  .cores-grade, .cupons-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .cor-card, .cupom-card { background: white; border-radius: 16px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(30,58,95,.05); display: flex; align-items: center; gap: 12px; }
+  .cor-swatch { width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(30,58,95,.12); flex: 0 0 auto; }
+  .cor-card-info { flex: 1 1 auto; min-width: 0; }
+  .cor-card-nome { font-weight: 700; font-size: 14px; }
+  .cor-card-hex { font-size: 11.5px; color: rgba(30,58,95,.5); font-family: monospace; }
+  .cor-card-indisponivel { opacity: .45; }
+  .cupom-card { flex-direction: column; align-items: flex-start; }
+  .cupom-codigo-tag { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 16px; }
+  .cupom-meta { font-size: 11.5px; color: rgba(30,58,95,.6); margin: 4px 0 10px; }
 
   /* modal */
   .modal-fundo { display: none; position: fixed; inset: 0; background: rgba(30,58,95,.5); z-index: 100; align-items: flex-start; justify-content: center; padding: 40px 20px; overflow-y: auto; }
@@ -254,7 +258,7 @@
           <input id="cor-hex" placeholder="#hex (opcional)">
           <button onclick="cadastrarCor()">Cadastrar</button>
         </div>
-        <div class="cores-grade" id="cores-lista"></div>
+        <div id="cores-lista"></div>
       </div>
 
       <!-- CUPONS -->
@@ -337,6 +341,22 @@
         <button class="perigo" onclick="resetarTudo()">Apagar tudo e recomeçar</button>
       </div>
 
+      <!-- DETALHE COMPLETO DO CLIENTE -->
+      <div class="pagina" id="pagina-cliente-detalhe">
+        <div class="topo-pagina">
+          <div>
+            <button class="secundario" onclick="irPara('assinaturas')" style="margin-bottom:10px;">← Voltar</button>
+            <h1 id="detalhe-nome">—</h1>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:18px;">
+          <button class="secundario" data-aba="cadastro" onclick="mudarAbaDetalhe('cadastro')">Dados de cadastro</button>
+          <button class="secundario" data-aba="financeiro" onclick="mudarAbaDetalhe('financeiro')">Financeiro</button>
+          <button class="secundario" data-aba="historico" onclick="mudarAbaDetalhe('historico')">Histórico</button>
+        </div>
+        <div id="detalhe-conteudo" class="card"></div>
+      </div>
+
     </div>
   </div>
 </div>
@@ -346,6 +366,54 @@
   <div class="modal-caixa">
     <button class="modal-fechar" onclick="fecharFicha()">✕</button>
     <div id="ficha-conteudo"></div>
+  </div>
+</div>
+
+<!-- MODAL EDITAR COR -->
+<div class="modal-fundo" id="modal-cor" onclick="if(event.target===this) fecharModalCor()">
+  <div class="modal-caixa" style="max-width:380px;">
+    <button class="modal-fechar" onclick="fecharModalCor()">✕</button>
+    <h2 style="margin-bottom:16px;">Editar cor</h2>
+    <div class="campo-form"><label>Nome</label><input id="modal-cor-nome" style="width:100%;"></div>
+    <div class="campo-form">
+      <label>Hex</label>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <div class="cor-swatch" id="modal-cor-preview" style="width:34px; height:34px;"></div>
+        <input id="modal-cor-hex" style="flex:1;" oninput="document.getElementById('modal-cor-preview').style.background=this.value || '#ccc'">
+      </div>
+    </div>
+    <label style="font-size:13px; display:flex; align-items:center; gap:6px; margin:10px 0 18px;">
+      <input type="checkbox" id="modal-cor-disponivel" style="width:auto;"> disponível pra assinar
+    </label>
+    <div style="display:flex; gap:8px;">
+      <button onclick="salvarModalCor()">Salvar</button>
+      <button class="secundario perigo-texto" onclick="apagarModalCor()">Apagar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EDITAR CUPOM -->
+<div class="modal-fundo" id="modal-cupom" onclick="if(event.target===this) fecharModalCupom()">
+  <div class="modal-caixa" style="max-width:380px;">
+    <button class="modal-fechar" onclick="fecharModalCupom()">✕</button>
+    <h2 style="margin-bottom:4px;" id="modal-cupom-titulo">Editar cupom</h2>
+    <p class="subtitulo" id="modal-cupom-usos"></p>
+    <div class="campo-form"><label>Desconto (%)</label><input id="modal-cupom-desconto" type="number" style="width:100%;"></div>
+    <div class="campo-form">
+      <label>Aplicação</label>
+      <select id="modal-cupom-aplicacao" style="width:100%;">
+        <option value="PRIMEIRO_PAGAMENTO">Só primeiro pagamento</option>
+        <option value="TODOS_OS_MESES">Todos os meses</option>
+      </select>
+    </div>
+    <div class="campo-form"><label>Validade</label><input id="modal-cupom-validade" type="date" style="width:100%;"></div>
+    <label style="font-size:13px; display:flex; align-items:center; gap:6px; margin:10px 0 18px;">
+      <input type="checkbox" id="modal-cupom-ativo" style="width:auto;"> ativo
+    </label>
+    <div style="display:flex; gap:8px;">
+      <button onclick="salvarModalCupom()">Salvar</button>
+      <button class="secundario perigo-texto" onclick="apagarModalCupom()">Apagar</button>
+    </div>
   </div>
 </div>
 
@@ -468,11 +536,12 @@ async function carregarEnvios() {
 async function marcarEnviadoManual(boxId) {
   const codigoRastreio = prompt('Código de rastreio (ou protocolo/id, se ainda não tiver código):');
   if (codigoRastreio === null) return;
+  const transportadora = prompt('Qual transportadora? (ex: Jadlog, Correios, Loggi, JeT, Buslog) — importante pro link de rastreio funcionar certo:');
   const enviarEmail = confirm('Já quer avisar o cliente por e-mail agora com esse código?');
   const res = await fetch(`/admin/boxes/${boxId}/marcar-enviado`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ codigoRastreio, enviarEmail }),
+    body: JSON.stringify({ codigoRastreio, transportadora, enviarEmail }),
   });
   const dados = await res.json();
   if (!res.ok) { alert(dados.erro || 'Erro ao corrigir'); return; }
@@ -509,15 +578,16 @@ async function cotarFrete(boxId) {
     return `
     <div class="cotacao-linha">
       <span>${c.company.name} — ${c.name} (${c.delivery_time} dias) — R$ ${Number(c.price).toFixed(2)}</span>
-      <button onclick='gerarEtiqueta(${boxId}, ${c.id})'>Selecionar</button>
+      <button onclick='gerarEtiqueta(${boxId}, ${c.id}, ${JSON.stringify(c.company.name)})'>Selecionar</button>
     </div>`;
   }).join('');
 }
 
-async function gerarEtiqueta(boxId, servicoId) {
+async function gerarEtiqueta(boxId, servicoId, transportadora) {
   if (!confirm('Confirma a compra dessa etiqueta? Isso usa saldo da carteira do Melhor Envio.')) return;
   const corpo = {
     servico: servicoId,
+    transportadora,
     peso: Number(document.getElementById(`peso-${boxId}`).value),
     altura: Number(document.getElementById(`altura-${boxId}`).value),
     largura: Number(document.getElementById(`largura-${boxId}`).value),
@@ -606,6 +676,106 @@ async function carregarAssinaturas() {
   });
 }
 
+let clienteDetalheAtual = null;
+let abaDetalheAtual = 'cadastro';
+
+async function abrirDetalhesCliente(clienteId) {
+  fecharFicha();
+  const res = await fetch(`/admin/clientes/${clienteId}/detalhes`);
+  const dados = await res.json();
+  clienteDetalheAtual = dados;
+  document.getElementById('detalhe-nome').textContent = dados.cliente.nome;
+  irPara('cliente-detalhe');
+  mudarAbaDetalhe('cadastro');
+}
+
+function mudarAbaDetalhe(aba) {
+  abaDetalheAtual = aba;
+  document.querySelectorAll('#pagina-cliente-detalhe button[data-aba]').forEach((b) => {
+    b.style.background = b.dataset.aba === aba ? 'var(--coral)' : 'white';
+    b.style.color = b.dataset.aba === aba ? 'white' : 'var(--marinho)';
+  });
+  const d = clienteDetalheAtual;
+  const div = document.getElementById('detalhe-conteudo');
+
+  if (aba === 'cadastro') {
+    const wa = linkWhatsapp(d.cliente.telefone);
+    const end = d.endereco;
+    const enderecoHtml = end ? `${end.logradouro}, ${end.numero || 's/n'} — ${end.bairro || ''}, ${end.cidade || ''}/${end.estado || ''} — CEP ${end.cep || '-'}` : 'Nenhum endereço cadastrado';
+    const membrosHtml = d.membrosFamilia.length
+      ? d.membrosFamilia.map((m) => `<div class="ficha-membro">${m.nome}${m.genero ? ' · ' + m.genero : ''}${m.data_nascimento ? ' · ' + formatarData(m.data_nascimento) : ''}</div>`).join('')
+      : '<p class="subtitulo">Nenhum membro cadastrado</p>';
+    div.innerHTML = `
+      <div class="ficha-linha">${d.cliente.email}</div>
+      <div class="ficha-linha">${d.cliente.telefone || 'sem telefone'}${wa ? `<a class="btn-whatsapp" href="${wa}" target="_blank">💬 WhatsApp</a>` : ''}</div>
+      <div class="ficha-linha">CPF ${d.cliente.cpf || '-'}</div>
+      <div class="ficha-secao"><h4>Endereço</h4><div class="ficha-linha">${enderecoHtml}</div></div>
+      <div class="ficha-secao"><h4>Membros da família</h4>${membrosHtml}</div>
+      <div class="ficha-secao"><h4>Comentários</h4><p style="font-size:13.5px; white-space:pre-wrap;">${d.cliente.comentarios || '<span class="subtitulo" style="margin:0;">Nenhum comentário</span>'}</p></div>
+    `;
+  }
+
+  if (aba === 'financeiro') {
+    const a = d.assinatura;
+    const linhasPagamento = d.pagamentos.length ? d.pagamentos.map((p) => `
+      <tr>
+        <td>${p.asaas_payment_id}</td>
+        <td class="status-${p.status}">${p.status}</td>
+        <td>R$ ${Number(p.valor || 0).toFixed(2)}</td>
+        <td>${formatarData(p.vencimento)}</td>
+        <td>${formatarData(p.pago_em)}</td>
+      </tr>
+    `).join('') : '<tr><td colspan="5" style="color:#999;">Nenhum pagamento ainda</td></tr>';
+
+    div.innerHTML = `
+      <div class="ficha-secao">
+        <h4>Assinatura</h4>
+        <div class="ficha-linha">Status: <span class="status-${a?.status}">${a?.status || '-'}</span></div>
+        <div class="ficha-linha">Início: ${formatarData(a?.data_inicio)} · Próxima cobrança: ${formatarData(a?.proxima_cobranca)}</div>
+      </div>
+      <div class="ficha-secao">
+        <h4>Pagamentos</h4>
+        <table>
+          <thead><tr><th>ID Asaas</th><th>Status</th><th>Valor</th><th>Vencimento</th><th>Confirmado em</th></tr></thead>
+          <tbody>${linhasPagamento}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  if (aba === 'historico') {
+    const linhasBoxes = d.boxes.length ? d.boxes.map((b) => `
+      <tr>
+        <td>${formatarData(b.mes_referencia)}</td>
+        <td>${b.status_envio}</td>
+        <td>${b.transportadora || '-'}</td>
+        <td>${b.codigo_rastreio || '-'}</td>
+        <td>${formatarData(b.enviado_em)}</td>
+      </tr>
+    `).join('') : '<tr><td colspan="5" style="color:#999;">Nenhuma box ainda</td></tr>';
+
+    const iconePorTipo = { pagamento_confirmado: '💰', entrou_producao: '📦', enviado: '🚚' };
+    const legendaPorTipo = { pagamento_confirmado: 'Pagamento confirmado', entrou_producao: 'Entrou em produção', enviado: 'Enviado' };
+    const avisosHtml = d.avisos.length ? d.avisos.map((av) => `
+      <div class="ficha-linha">${iconePorTipo[av.tipo] || '✉️'} ${legendaPorTipo[av.tipo] || av.tipo} — ${formatarData(av.enviado_em)}</div>
+    `).join('') : '<p class="subtitulo">Nenhum aviso enviado ainda</p>';
+
+    div.innerHTML = `
+      <div class="ficha-secao">
+        <h4>Boxes enviadas</h4>
+        <table>
+          <thead><tr><th>Mês</th><th>Status</th><th>Transportadora</th><th>Rastreio</th><th>Enviado em</th></tr></thead>
+          <tbody>${linhasBoxes}</tbody>
+        </table>
+      </div>
+      <div class="ficha-secao">
+        <h4>Avisos enviados por e-mail</h4>
+        ${avisosHtml}
+      </div>
+    `;
+  }
+}
+
 async function verFicha(clienteId) {
   const res = await fetch(`/admin/clientes/${clienteId}/ficha`);
   const dados = await res.json();
@@ -641,7 +811,10 @@ function renderizarFicha() {
     div.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:flex-start; padding-right:30px;">
         <h2>${dados.cliente.nome}</h2>
-        <button class="secundario" onclick="modoEdicaoFicha = true; renderizarFicha();">Editar</button>
+        <div style="display:flex; gap:6px;">
+          <button class="secundario" onclick="abrirDetalhesCliente(${clienteFichaAtual.clienteId})">Ver página completa</button>
+          <button class="secundario" onclick="modoEdicaoFicha = true; renderizarFicha();">Editar</button>
+        </div>
       </div>
       <div class="ficha-linha">${dados.cliente.email}</div>
       <div class="ficha-linha">${dados.cliente.telefone || 'sem telefone'}${wa ? `<a class="btn-whatsapp" href="${wa}" target="_blank">💬 WhatsApp</a>` : ''}</div>
@@ -794,6 +967,9 @@ async function salvarConfigEnvio() {
   setTimeout(() => status.textContent = '', 2500);
 }
 
+let coresCache = [];
+let cupomEmEdicaoId = null;
+
 async function cadastrarCor() {
   const tipo = document.getElementById('cor-tipo').value;
   const nome = document.getElementById('cor-nome').value;
@@ -806,51 +982,76 @@ async function cadastrarCor() {
   carregarCores();
 }
 
-async function carregarCores() {
-  const res = await fetch('/admin/cores');
-  const dados = await res.json();
-  const div = document.getElementById('cores-lista');
-  div.innerHTML = dados.map((c) => `
-    <div class="cor-card" id="cor-${c.id}">
-      <div class="cor-card-topo">
-        <div class="cor-bolinha" style="background:${c.cor_hex || '#ccc'};"></div>
-        <span style="font-size:11px; text-transform:uppercase; color:rgba(30,58,95,.5); font-weight:700;">${c.tipo}</span>
+function cartaoCor(c) {
+  return `
+    <div class="cor-card ${!c.disponivel ? 'cor-card-indisponivel' : ''}">
+      <div class="cor-swatch" style="background:${c.cor_hex || '#ccc'};"></div>
+      <div class="cor-card-info">
+        <div class="cor-card-nome">${c.nome}</div>
+        <div class="cor-card-hex">${c.cor_hex || 'sem hex'}${!c.disponivel ? ' · indisponível' : ''}</div>
       </div>
-      <input id="cor-nome-${c.id}" value="${c.nome}">
-      <input id="cor-hex-${c.id}" value="${c.cor_hex || ''}" placeholder="#hex">
-      <label style="font-size:12px; display:flex; align-items:center; gap:6px; margin-top:6px;">
-        <input type="checkbox" style="width:auto;" ${c.disponivel ? 'checked' : ''} onchange="mudarDisponibilidade(${c.id}, this.checked)"> disponível
-      </label>
-      <div class="cor-card-acoes">
-        <button onclick="salvarCor(${c.id})">Salvar</button>
-        <button class="secundario" onclick="apagarCor(${c.id})">Apagar</button>
-      </div>
+      <button class="secundario" onclick="abrirModalCor(${c.id})">Editar</button>
     </div>
-  `).join('');
+  `;
 }
 
-async function salvarCor(id) {
-  const nome = document.getElementById(`cor-nome-${id}`).value;
-  const cor_hex = document.getElementById(`cor-hex-${id}`).value;
+async function carregarCores() {
+  const res = await fetch('/admin/cores');
+  coresCache = await res.json();
+  const discos = coresCache.filter((c) => c.tipo === 'disco');
+  const elasticos = coresCache.filter((c) => c.tipo === 'elastico');
+  document.getElementById('cores-lista').innerHTML = `
+    <div class="secao-grupo">
+      <h3>Disco</h3>
+      <div class="cores-grade">${discos.map(cartaoCor).join('') || '<p class="subtitulo">Nenhuma cor cadastrada</p>'}</div>
+    </div>
+    <div class="secao-grupo">
+      <h3>Elástico</h3>
+      <div class="cores-grade">${elasticos.map(cartaoCor).join('') || '<p class="subtitulo">Nenhuma cor cadastrada</p>'}</div>
+    </div>
+  `;
+}
+
+function abrirModalCor(id) {
+  const c = coresCache.find((x) => x.id === id);
+  document.getElementById('modal-cor').dataset.id = id;
+  document.getElementById('modal-cor-nome').value = c.nome;
+  document.getElementById('modal-cor-hex').value = c.cor_hex || '';
+  document.getElementById('modal-cor-preview').style.background = c.cor_hex || '#ccc';
+  document.getElementById('modal-cor-disponivel').checked = c.disponivel;
+  document.getElementById('modal-cor').classList.add('aberto');
+}
+
+function fecharModalCor() {
+  document.getElementById('modal-cor').classList.remove('aberto');
+}
+
+async function salvarModalCor() {
+  const id = document.getElementById('modal-cor').dataset.id;
+  const nome = document.getElementById('modal-cor-nome').value;
+  const cor_hex = document.getElementById('modal-cor-hex').value;
+  const disponivel = document.getElementById('modal-cor-disponivel').checked;
   await fetch(`/admin/cores/${id}`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome, cor_hex }),
   });
+  await fetch(`/admin/cores/${id}/disponibilidade`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ disponivel }),
+  });
+  fecharModalCor();
   carregarCores();
 }
 
-async function apagarCor(id) {
+async function apagarModalCor() {
+  const id = document.getElementById('modal-cor').dataset.id;
   if (!confirm('Apagar essa cor?')) return;
   const res = await fetch(`/admin/cores/${id}`, { method: 'DELETE' });
   const dados = await res.json();
   if (!res.ok) { alert(dados.erro); return; }
+  fecharModalCor();
   carregarCores();
 }
 
-async function mudarDisponibilidade(id, disponivel) {
-  await fetch(`/admin/cores/${id}/disponibilidade`, {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ disponivel }),
-  });
-}
+let cuponsCache = [];
 
 async function cadastrarCupom() {
   const codigo = document.getElementById('cupom-codigo').value;
@@ -869,55 +1070,58 @@ async function cadastrarCupom() {
 
 async function carregarCupons() {
   const res = await fetch('/admin/cupons');
-  const dados = await res.json();
+  cuponsCache = await res.json();
   const div = document.getElementById('cupons-lista');
-  div.innerHTML = dados.map((c) => `
-    <div class="cupom-card" id="cupom-${c.id}">
+  div.innerHTML = `<div class="cupons-grade">${cuponsCache.map((c) => `
+    <div class="cupom-card ${!c.ativo ? 'cor-card-indisponivel' : ''}">
       <div class="cupom-codigo-tag">${c.codigo}</div>
-      <div class="cupom-meta">usos: ${c.usos_atuais}${c.usos_maximos ? '/' + c.usos_maximos : ' (ilimitado)'}</div>
-      <label style="font-size:11px;">Desconto (%)</label>
-      <input id="cupom-desconto-${c.id}" type="number" value="${c.desconto_percentual}">
-      <label style="font-size:11px;">Aplicação</label>
-      <select id="cupom-aplicacao-${c.id}">
-        <option value="PRIMEIRO_PAGAMENTO" ${c.aplicacao === 'PRIMEIRO_PAGAMENTO' ? 'selected' : ''}>Só primeiro pagamento</option>
-        <option value="TODOS_OS_MESES" ${c.aplicacao === 'TODOS_OS_MESES' ? 'selected' : ''}>Todos os meses</option>
-      </select>
-      <label style="font-size:11px;">Validade</label>
-      <input id="cupom-validade-${c.id}" type="date" value="${c.validade_ate ? c.validade_ate.slice(0,10) : ''}">
-      <label style="font-size:12px; display:flex; align-items:center; gap:6px; margin-top:6px;">
-        <input type="checkbox" style="width:auto;" ${c.ativo ? 'checked' : ''} onchange="mudarCupomAtivo(${c.id}, this.checked)"> ativo
-      </label>
-      <div class="cupom-card-acoes">
-        <button onclick="salvarCupom(${c.id})">Salvar</button>
-        <button class="secundario" onclick="apagarCupom(${c.id})">Apagar</button>
-      </div>
+      <div class="cupom-meta">${c.desconto_percentual}% · ${c.aplicacao === 'TODOS_OS_MESES' ? 'todo mês' : '1º pagamento'} · usos ${c.usos_atuais}${c.usos_maximos ? '/' + c.usos_maximos : ''}${!c.ativo ? ' · inativo' : ''}</div>
+      <button class="secundario" onclick="abrirModalCupom(${c.id})">Editar</button>
     </div>
-  `).join('');
+  `).join('') || '<p class="subtitulo">Nenhum cupom cadastrado</p>'}</div>`;
 }
 
-async function salvarCupom(id) {
-  const desconto_percentual = document.getElementById(`cupom-desconto-${id}`).value;
-  const aplicacao = document.getElementById(`cupom-aplicacao-${id}`).value;
-  const validade_ate = document.getElementById(`cupom-validade-${id}`).value || null;
+function abrirModalCupom(id) {
+  const c = cuponsCache.find((x) => x.id === id);
+  document.getElementById('modal-cupom').dataset.id = id;
+  document.getElementById('modal-cupom-titulo').textContent = c.codigo;
+  document.getElementById('modal-cupom-usos').textContent = `usos: ${c.usos_atuais}${c.usos_maximos ? '/' + c.usos_maximos : ' (ilimitado)'}`;
+  document.getElementById('modal-cupom-desconto').value = c.desconto_percentual;
+  document.getElementById('modal-cupom-aplicacao').value = c.aplicacao;
+  document.getElementById('modal-cupom-validade').value = c.validade_ate ? c.validade_ate.slice(0, 10) : '';
+  document.getElementById('modal-cupom-ativo').checked = c.ativo;
+  document.getElementById('modal-cupom').classList.add('aberto');
+}
+
+function fecharModalCupom() {
+  document.getElementById('modal-cupom').classList.remove('aberto');
+}
+
+async function salvarModalCupom() {
+  const id = document.getElementById('modal-cupom').dataset.id;
+  const desconto_percentual = document.getElementById('modal-cupom-desconto').value;
+  const aplicacao = document.getElementById('modal-cupom-aplicacao').value;
+  const validade_ate = document.getElementById('modal-cupom-validade').value || null;
+  const ativo = document.getElementById('modal-cupom-ativo').checked;
   await fetch(`/admin/cupons/${id}`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ desconto_percentual, aplicacao, validade_ate }),
   });
+  await fetch(`/admin/cupons/${id}/ativo`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ativo }),
+  });
+  fecharModalCupom();
   carregarCupons();
 }
 
-async function apagarCupom(id) {
+async function apagarModalCupom() {
+  const id = document.getElementById('modal-cupom').dataset.id;
   if (!confirm('Apagar esse cupom?')) return;
   const res = await fetch(`/admin/cupons/${id}`, { method: 'DELETE' });
   const dados = await res.json();
   if (!res.ok) { alert(dados.erro); return; }
+  fecharModalCupom();
   carregarCupons();
-}
-
-async function mudarCupomAtivo(id, ativo) {
-  await fetch(`/admin/cupons/${id}/ativo`, {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ativo }),
-  });
 }
 
 async function resetarTudo() {

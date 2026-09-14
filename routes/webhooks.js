@@ -1,6 +1,7 @@
 const express = require('express');
 const pool = require('../db');
 const { buscarAssinaturaMaisRecenteDoCliente } = require('../services/asaas');
+const { enviarPagamentoConfirmado } = require('../services/email');
 
 const router = express.Router();
 
@@ -46,7 +47,29 @@ async function resolverCheckoutAvulsoPago(pendente, checkoutId) {
     [pendente.assinatura_id, `checkout_${checkoutId}`, pendente.valor]
   );
 
+  await avisarPagamentoConfirmado(pendente.assinatura_id, pendente.valor);
   await pool.query('DELETE FROM checkouts_pendentes WHERE id = $1', [pendente.id]);
+}
+
+// Manda o e-mail de "pagamento confirmado" e guarda o registro do aviso
+// (pra aparecer depois na tela do assinante) — nunca deixa um erro de
+// e-mail derrubar o processamento do webhook em si.
+async function avisarPagamentoConfirmado(assinaturaId, valor) {
+  try {
+    const cliente = await pool.query(`
+      SELECT c.id, c.nome, c.email FROM clientes c
+      JOIN assinaturas a ON a.cliente_id = c.id WHERE a.id = $1
+    `, [assinaturaId]);
+    const c = cliente.rows[0];
+    if (!c) return;
+    await enviarPagamentoConfirmado(c.email, c.nome, valor);
+    await pool.query(
+      `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'pagamento_confirmado', $2)`,
+      [c.id, assinaturaId]
+    );
+  } catch (err) {
+    console.error('Falha ao avisar pagamento confirmado por e-mail:', err);
+  }
 }
 
 // Insere ou atualiza uma cobrança individual, ligada à assinatura pelo
@@ -76,6 +99,10 @@ async function registrarPagamento(payment, status) {
       status === 'CONFIRMED' ? new Date() : null,
     ]
   );
+
+  if (status === 'CONFIRMED') {
+    await avisarPagamentoConfirmado(assinaturaId, payment.value);
+  }
 }
 
 router.post('/asaas', async (req, res) => {
