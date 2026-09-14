@@ -27,7 +27,7 @@ router.post('/login', (req, res) => {
 router.use(exigirAdmin);
 
 const { gerarUrlAutorizacao, trocarCodigoPorToken, cotarFrete, adicionarAoCarrinho, comprarEtiquetas, gerarEtiquetas, imprimirEtiquetas, buscarEtiqueta, buscarDadosDaConta } = require('../services/melhorEnvio');
-const { enviarCodigoRastreio, enviarEntrouProducao } = require('../services/email');
+const { enviarCodigoRastreio, enviarEntrouProducao, enviarPagamentoConfirmado } = require('../services/email');
 
 // Busca os dados crus da conta (usuário + endereços) pra mostrar no painel
 router.get('/melhor-envio/dados-conta', async (req, res) => {
@@ -637,7 +637,44 @@ router.get('/clientes/:id/ficha', async (req, res) => {
   }
 });
 
-// Tudo sobre um cliente: cadastro, financeiro (pagamentos) e histórico
+// Registra um pagamento que aconteceu fora do Asaas (PIX direto, dinheiro,
+// transferência etc.) — a partir daqui o resto do fluxo (Produção do mês →
+// entrar em produção → marcar enviado manualmente) já funciona igual,
+// sem precisar do Asaas nem do Melhor Envio em nenhuma etapa.
+router.post('/assinaturas/:id/pagamento-manual', async (req, res) => {
+  const { valor, vencimento } = req.body;
+  if (!valor) return res.status(400).json({ erro: 'valor é obrigatório' });
+  try {
+    const pagamento = await pool.query(
+      `INSERT INTO pagamentos (assinatura_id, asaas_payment_id, status, valor, vencimento, pago_em)
+       VALUES ($1, $2, 'CONFIRMED', $3, $4, NOW()) RETURNING id`,
+      [req.params.id, `MANUAL-${Date.now()}`, valor, vencimento || new Date().toISOString().slice(0, 10)]
+    );
+
+    try {
+      const cliente = await pool.query(`
+        SELECT c.id, c.nome, c.email FROM clientes c
+        JOIN assinaturas a ON a.cliente_id = c.id WHERE a.id = $1
+      `, [req.params.id]);
+      if (cliente.rows[0]) {
+        await enviarPagamentoConfirmado(cliente.rows[0].email, cliente.rows[0].nome, valor);
+        await pool.query(
+          `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'pagamento_confirmado', $2)`,
+          [cliente.rows[0].id, req.params.id]
+        );
+      }
+    } catch (erroEmail) {
+      console.error('Pagamento manual salvo, mas falhou ao avisar por e-mail:', erroEmail);
+    }
+
+    res.json({ mensagem: 'Pagamento manual registrado', pagamentoId: pagamento.rows[0].id });
+  } catch (err) {
+    console.error('Erro ao registrar pagamento manual:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+
 // (boxes enviadas + avisos por e-mail) — pra tela detalhada dele
 router.get('/clientes/:id/detalhes', async (req, res) => {
   const clienteId = req.params.id;
