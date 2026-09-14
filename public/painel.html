@@ -488,6 +488,22 @@ function calcularIdade(dataNascimento) {
   return idade;
 }
 
+async function reenviarCobranca(pagamentoId) {
+  const res = await fetch(`/admin/pagamentos/${pagamentoId}/link`);
+  const dados = await res.json();
+  if (!res.ok) { alert(dados.erro || 'Erro ao buscar o link'); return; }
+
+  const telefone = clienteDetalheAtual.cliente.telefone;
+  const wa = linkWhatsapp(telefone);
+  if (wa && confirm('Abrir o WhatsApp já com o link de pagamento pronto pra mandar?')) {
+    const mensagem = encodeURIComponent(`Oi! Segue o link pra você finalizar o pagamento da sua box: ${dados.linkPagamento}`);
+    window.open(`${wa}?text=${mensagem}`, '_blank');
+  } else {
+    navigator.clipboard.writeText(dados.linkPagamento);
+    alert('Link copiado: ' + dados.linkPagamento);
+  }
+}
+
 async function registrarPagamentoManual(assinaturaId) {
   const valor = prompt('Valor pago (R$):');
   if (!valor) return;
@@ -1011,8 +1027,9 @@ function renderizarAbaDetalhe() {
         <td>R$ ${Number(p.valor || 0).toFixed(2)}</td>
         <td>${formatarData(p.vencimento)}</td>
         <td>${formatarData(p.pago_em)}</td>
+        <td>${(p.status === 'PENDING' || p.status === 'OVERDUE') && !p.asaas_payment_id.startsWith('MANUAL-') ? `<button class="secundario btn-discreto" onclick="reenviarCobranca(${p.id})">Reenviar cobrança</button>` : ''}</td>
       </tr>
-    `).join('') : '<tr><td colspan="5" style="color:#999;">Nenhum pagamento ainda</td></tr>';
+    `).join('') : '<tr><td colspan="6" style="color:#999;">Nenhum pagamento ainda</td></tr>';
 
     div.innerHTML = `
       <div class="card">
@@ -1026,7 +1043,7 @@ function renderizarAbaDetalhe() {
           ${a ? `<button class="secundario btn-discreto" onclick="registrarPagamentoManual(${a.id})">+ Pagamento manual</button>` : ''}
         </div>
         <table>
-          <thead><tr><th>ID Asaas</th><th>Status</th><th>Valor</th><th>Vencimento</th><th>Confirmado em</th></tr></thead>
+          <thead><tr><th>ID Asaas</th><th>Status</th><th>Valor</th><th>Vencimento</th><th>Confirmado em</th><th></th></tr></thead>
           <tbody>${linhasPagamento}</tbody>
         </table>
       </div>

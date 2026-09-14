@@ -193,6 +193,17 @@ router.post('/asaas', async (req, res) => {
         await registrarPagamento(evento.payment, 'PENDING');
         break;
 
+      // Vencimento ou valor de uma cobrança pendente foi alterado (ex: a
+      // gente atualiza o vencimento pra hoje no "Reenviar cobrança")
+      case 'PAYMENT_UPDATED':
+        if (evento.payment?.id) {
+          await pool.query(
+            `UPDATE pagamentos SET vencimento = $1, valor = $2 WHERE asaas_payment_id = $3`,
+            [evento.payment.dueDate || null, evento.payment.value || null, evento.payment.id]
+          );
+        }
+        break;
+
       // Cobrança pendente foi removida (ex: assinatura cancelada e a
       // cobrança do próximo mês, ainda não paga, some junto)
       case 'PAYMENT_DELETED':

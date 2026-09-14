@@ -88,6 +88,16 @@ async function atualizarValorPagamento(paymentId, novoValor) {
   });
 }
 
+// Atualiza o vencimento de uma cobrança já existente (usado no "reenviar
+// cobrança": traz o vencimento pra hoje, já que a fatura pode estar com
+// uma data antiga de quando foi gerada)
+async function atualizarVencimentoCobranca(paymentId, novoVencimento) {
+  return chamarAsaas(`/payments/${paymentId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ dueDate: novoVencimento }),
+  });
+}
+
 // Checkout de cobrança ÚNICA (não recorrente) — usado pro cupom "só
 // primeira cobrança": em vez de mexer no valor da assinatura depois de
 // paga, a gente cobra o primeiro mês como uma cobrança avulsa separada,
@@ -150,6 +160,13 @@ async function buscarAssinaturaMaisRecenteDoCliente(customerId) {
   return lista[0] || null;
 }
 
+// Busca o link de pagamento (fatura) de uma cobrança já existente — dá
+// pra reenviar pro cliente pagar sem precisar gerar nada novo
+async function buscarLinkFatura(asaasPaymentId) {
+  const dados = await chamarAsaas(`/payments/${asaasPaymentId}`);
+  return dados.invoiceUrl;
+}
+
 module.exports = {
   criarClienteAsaas,
   atualizarClienteAsaas,
@@ -158,5 +175,7 @@ module.exports = {
   atualizarValorPagamento,
   criarCheckoutAssinatura,
   criarCheckoutAvulso,
+  buscarLinkFatura,
+  atualizarVencimentoCobranca,
   buscarAssinaturaMaisRecenteDoCliente,
 };

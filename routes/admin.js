@@ -668,7 +668,29 @@ router.put('/templates-email/:tipo', async (req, res) => {
   }
 });
 
-// Registra um pagamento que aconteceu fora do Asaas (PIX direto, dinheiro,
+const { buscarLinkFatura, atualizarVencimentoCobranca } = require('../services/asaas');
+
+// Busca o link de pagamento de uma cobrança específica pra reenviar pro
+// cliente (WhatsApp, e-mail manual etc.) — atualiza o vencimento pra hoje
+// antes, já que a fatura original pode estar com data antiga/vencida
+router.get('/pagamentos/:id/link', async (req, res) => {
+  try {
+    const pagamento = await pool.query('SELECT asaas_payment_id FROM pagamentos WHERE id = $1', [req.params.id]);
+    const asaasId = pagamento.rows[0]?.asaas_payment_id;
+    if (!asaasId || asaasId.startsWith('MANUAL-')) {
+      return res.status(400).json({ erro: 'Esse pagamento não tem cobrança no Asaas pra reenviar' });
+    }
+    const hoje = new Date().toISOString().slice(0, 10);
+    const atualizado = await atualizarVencimentoCobranca(asaasId, hoje);
+    await pool.query('UPDATE pagamentos SET vencimento = $1 WHERE id = $2', [hoje, req.params.id]);
+    res.json({ linkPagamento: atualizado.invoiceUrl });
+  } catch (err) {
+    console.error('Erro ao buscar link de pagamento:', err);
+    res.status(500).json({ erro: 'Erro interno', detalhe: err.message });
+  }
+});
+
+
 // transferência etc.) — a partir daqui o resto do fluxo (Produção do mês →
 // entrar em produção → marcar enviado manualmente) já funciona igual,
 // sem precisar do Asaas nem do Melhor Envio em nenhuma etapa.
