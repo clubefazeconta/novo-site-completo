@@ -81,23 +81,65 @@ router.post('/melhor-envio/usar-remetente', async (req, res) => {
   }
 });
 
-// Lista as boxes já em produção que ainda não foram postadas
+// Os 3 números da Visão Geral
+router.get('/visao-geral', async (req, res) => {
+  try {
+    const [ativos, enviadas, aguardando] = await Promise.all([
+      pool.query("SELECT COUNT(*) AS n FROM assinaturas WHERE status = 'ACTIVE'"),
+      pool.query("SELECT COUNT(*) AS n FROM boxes_recebidas WHERE status_envio = 'enviado' AND date_trunc('month', mes_referencia) = date_trunc('month', CURRENT_DATE)"),
+      pool.query("SELECT COUNT(*) AS n FROM boxes_recebidas WHERE status_envio IN ('aguardando', 'comprado')"),
+    ]);
+    res.json({
+      assinantesAtivos: Number(ativos.rows[0].n),
+      boxesEnviadasMes: Number(enviadas.rows[0].n),
+      boxesEsperandoEnvio: Number(aguardando.rows[0].n),
+    });
+  } catch (err) {
+    console.error('Erro ao buscar visão geral:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+// Lista as boxes já em produção que ainda não foram postadas — com o que
+// precisa pra organizar a produção física: número da box do assinante,
+// membros (com nome) e quem faz aniversário no mês
 router.get('/boxes/aguardando', async (req, res) => {
   try {
-    const resultado = await pool.query(`
-      SELECT b.id, c.nome, c.email, e.cep
+    const boxes = await pool.query(`
+      SELECT b.id, b.mes_referencia, c.id AS cliente_id, c.nome, c.email, e.cep
       FROM boxes_recebidas b
       JOIN clientes c ON c.id = b.cliente_id
       LEFT JOIN enderecos e ON e.cliente_id = c.id AND e.padrao = true
       WHERE b.status_envio = 'aguardando'
       ORDER BY b.id
     `);
-    res.json(resultado.rows);
+
+    const resultado = [];
+    for (const box of boxes.rows) {
+      const numero = await pool.query(
+        `SELECT COUNT(*) AS n FROM boxes_recebidas WHERE cliente_id = $1 AND mes_referencia <= $2`,
+        [box.cliente_id, box.mes_referencia]
+      );
+      const membros = await pool.query(
+        `SELECT nome, data_nascimento, genero,
+           (data_nascimento IS NOT NULL AND EXTRACT(MONTH FROM data_nascimento) = EXTRACT(MONTH FROM CURRENT_DATE)) AS aniversario_mes
+         FROM membros_familia WHERE cliente_id = $1 ORDER BY id`,
+        [box.cliente_id]
+      );
+      resultado.push({
+        ...box,
+        numeroBox: Number(numero.rows[0].n),
+        membros: membros.rows,
+        totalMembros: 1 + membros.rows.length,
+      });
+    }
+    res.json(resultado);
   } catch (err) {
     console.error('Erro ao listar boxes aguardando:', err);
     res.status(500).json({ erro: 'Erro interno' });
   }
 });
+
 
 // Cota o frete pra uma box específica (peso/dimensões vêm do formulário,
 // já que o peso muda por quantidade de membro/mês)

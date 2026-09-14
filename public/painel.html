@@ -2,111 +2,255 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel Interno — Faz & Conta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  body { font-family: 'Inter', sans-serif; background: #FDF9EF; color: #1E3A5F; max-width: 900px; margin: 40px auto; padding: 0 20px; }
-  h1 { font-size: 22px; font-family: 'Fredoka', sans-serif; }
-  h2 { font-size: 17px; margin-top: 36px; }
-  input { padding: 10px; margin: 6px 6px 6px 0; border-radius: 12px; border: 1px solid #ccc; }
-  button { padding: 10px 18px; border-radius: 50px; border: none; background: #F47C5A; color: white; font-weight: bold; cursor: pointer; }
-  table { width: 100%; border-collapse: collapse; margin-top: 12px; background: white; border-radius: 16px; overflow: hidden; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #eee; font-size: 14px; }
-  th { background: #8CC9F0; color: #1E3A5F; }
-  .status-ACTIVE, .status-CONFIRMED { color: #1a7a3a; font-weight: bold; }
-  .status-ATRASADA, .status-OVERDUE { color: #c0392b; font-weight: bold; }
-  .status-AGUARDANDO_PAGAMENTO, .status-PENDING { color: #b8860b; font-weight: bold; }
-  #login-box { max-width: 320px; }
-  #painel { display: none; }
-  #resultado-cliente { margin-top: 10px; font-size: 13px; background: #eee; padding: 8px; border-radius: 10px; white-space: pre-wrap; }
+  :root {
+    --coral: #F47C5A; --creme: #FDF9EF; --marinho: #1E3A5F; --amarelo: #F5CE66; --celeste: #8CC9F0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Inter', sans-serif; background: var(--creme); color: var(--marinho); }
+  h1, h2, h3, h4 { font-family: 'Fredoka', sans-serif; font-weight: 600; margin: 0; }
+  .subtitulo { font-size: 13px; color: rgba(30,58,95,.65); margin: 4px 0 16px; }
+
+  /* login */
+  #login-box { max-width: 340px; margin: 90px auto; background: white; border-radius: 22px; padding: 32px; box-shadow: 0 8px 24px rgba(30,58,95,.08); text-align: center; }
+  #login-box .logo { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 20px; margin-bottom: 20px; }
+  #login-box .logo .amp { color: var(--coral); }
+
+  input, select {
+    padding: 11px 13px; margin: 4px 4px 4px 0; border-radius: 12px; border: 1.5px solid rgba(30,58,95,.15);
+    font-family: inherit; font-size: 14px; background: var(--creme); color: var(--marinho);
+  }
+  input:focus, select:focus { outline: none; border-color: var(--coral); background: white; }
+  button {
+    padding: 10px 20px; border-radius: 50px; border: none; background: var(--coral); color: white;
+    font-weight: 700; font-size: 13.5px; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease;
+  }
+  button:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(244,124,90,.3); }
+  button.secundario { background: white; color: var(--marinho); border: 1.5px solid rgba(30,58,95,.2); }
+  button.perigo { background: #c0392b; }
+
+  /* layout com menu lateral */
+  #app { display: none; }
+  .layout { display: flex; min-height: 100vh; }
+  .sidebar { width: 230px; flex: 0 0 auto; background: white; border-right: 1px solid rgba(30,58,95,.08); padding: 22px 14px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .sidebar .logo { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 19px; padding: 0 10px 22px; }
+  .sidebar .logo .amp { color: var(--coral); }
+  .nav-grupo-titulo { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: rgba(30,58,95,.4); padding: 14px 10px 6px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; cursor: pointer; font-size: 14px; font-weight: 600; color: rgba(30,58,95,.75); margin-bottom: 2px; }
+  .nav-item:hover { background: rgba(30,58,95,.05); }
+  .nav-item.ativo { background: var(--coral); color: white; }
+  .nav-item .bolinha { width: 6px; height: 6px; border-radius: 50%; background: #c0392b; margin-left: auto; }
+
+  .conteudo { flex: 1 1 auto; padding: 32px 36px; max-width: 1100px; }
+  .pagina { display: none; }
+  .pagina.ativa { display: block; }
+  .topo-pagina { margin-bottom: 26px; }
+
+  /* cards genéricos */
+  .card { background: white; border-radius: 20px; padding: 22px; box-shadow: 0 4px 14px rgba(30,58,95,.05); margin-bottom: 20px; }
+
+  /* visão geral */
+  .stats-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+  .stat-card { background: white; border-radius: 20px; padding: 22px; box-shadow: 0 4px 14px rgba(30,58,95,.05); border-top: 4px solid var(--coral); }
+  .stat-card:nth-child(2) { border-top-color: var(--celeste); }
+  .stat-card:nth-child(3) { border-top-color: var(--amarelo); }
+  .stat-numero { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 34px; }
+  .stat-label { font-size: 13px; color: rgba(30,58,95,.65); margin-top: 4px; }
+
+  /* tabelas */
+  table { width: 100%; border-collapse: collapse; background: white; border-radius: 18px; overflow: hidden; box-shadow: 0 4px 14px rgba(30,58,95,.05); }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid rgba(30,58,95,.06); font-size: 13.5px; }
+  th { background: var(--celeste); color: var(--marinho); font-family: 'Fredoka', sans-serif; font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  tr.clicavel { cursor: pointer; }
+  tr.clicavel:hover { background: rgba(140,201,240,.08); }
+  .status-ACTIVE, .status-CONFIRMED { color: #1a7a3a; font-weight: 700; }
+  .status-ATRASADA, .status-OVERDUE { color: #c0392b; font-weight: 700; }
+  .status-AGUARDANDO_PAGAMENTO, .status-PENDING { color: #b8860b; font-weight: 700; }
+
+  /* kanban produção & envios */
+  .kanban { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 860px) { .kanban { grid-template-columns: 1fr; } }
+  .kanban-coluna h3 { font-size: 15px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .kanban-contagem { background: rgba(30,58,95,.08); border-radius: 20px; padding: 2px 10px; font-size: 12px; }
+  .box-card { background: white; border-radius: 18px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(30,58,95,.05); border-left: 4px solid var(--celeste); }
+  .box-card.card-envio { border-left-color: var(--coral); }
+  .box-card-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .box-card-nome { font-weight: 700; font-size: 14.5px; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .badge.numero-box { background: rgba(140,201,240,.3); color: var(--marinho); }
+  .badge.aniversario { background: rgba(245,206,102,.5); color: #7a5c00; }
+  .membros-lista { font-size: 12.5px; color: rgba(30,58,95,.7); margin: 8px 0; }
+  .membros-lista span.aniversariante { color: #b8860b; font-weight: 700; }
+  .campos-caixa { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 10px 0 8px; }
+  .campos-caixa label { font-size: 11.5px; color: rgba(30,58,95,.6); }
+  .campos-caixa input { width: 55px; padding: 6px 8px; font-size: 12.5px; margin: 0; }
+  .cotacao-linha { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-top: 1px dashed rgba(30,58,95,.15); font-size: 13px; }
+  .cotacao-erro { padding: 6px 0; border-top: 1px dashed rgba(30,58,95,.15); color: #c0392b; font-size: 12px; }
+
+  #ficha-cliente { display: none; }
+  .config-linha { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13.5px; }
+  .config-linha .chave { width: 220px; color: rgba(30,58,95,.7); }
+  .lista-item { padding: 10px 0; border-bottom: 1px dashed rgba(30,58,95,.1); font-size: 13.5px; }
+  .lista-item:last-child { border-bottom: none; }
 </style>
 </head>
 <body>
 
 <div id="login-box">
-  <h1>Painel Interno — Faz & Conta</h1>
-  <input id="senha" type="password" placeholder="senha do admin">
-  <button onclick="login()">Entrar</button>
-  <div id="erro-login" style="color:#c0392b; margin-top:8px;"></div>
+  <div class="logo">PAINEL FAZ <span class="amp">&amp;</span> CONTA</div>
+  <input id="senha" type="password" placeholder="senha do admin" style="width:100%;">
+  <button onclick="login()" style="width:100%; margin-top:10px;">Entrar</button>
+  <div id="erro-login" style="color:#c0392b; margin-top:10px; font-size:13px;"></div>
 </div>
 
-<div id="painel">
-  <h1>Painel Interno — Faz & Conta</h1>
+<div id="app">
+  <div class="layout">
+    <div class="sidebar">
+      <div class="logo">FAZ <span class="amp">&amp;</span> CONTA</div>
 
-  <h2>Assinaturas</h2>
-  <p style="font-size:13px; color:#555;">Clica numa linha pra ver a ficha completa do cliente.</p>
-  <button onclick="carregarAssinaturas()">Atualizar lista</button>
-  <table id="tabela-assinaturas">
-    <thead>
-      <tr><th>Cliente</th><th>E-mail</th><th>Status assinatura</th><th>Último pagamento</th><th>Vencimento</th></tr>
-    </thead>
-    <tbody></tbody>
-  </table>
+      <div class="nav-grupo-titulo">No dia a dia</div>
+      <div class="nav-item ativo" data-pagina="visao-geral" onclick="irPara('visao-geral')">Visão geral</div>
+      <div class="nav-item" data-pagina="producao" onclick="irPara('producao')">Produção &amp; Envios</div>
+      <div class="nav-item" data-pagina="assinaturas" onclick="irPara('assinaturas')">Assinaturas</div>
+      <div class="nav-item" data-pagina="clientes" onclick="irPara('clientes')">Cadastrar cliente</div>
 
-  <div id="ficha-cliente" style="display:none; background:white; border-radius:16px; padding:16px; margin-top:16px;"></div>
+      <div class="nav-grupo-titulo">De vez em quando</div>
+      <div class="nav-item" data-pagina="precos" onclick="irPara('precos')">Preços &amp; Configurações</div>
+      <div class="nav-item" data-pagina="cores" onclick="irPara('cores')">Cores do Diário</div>
+      <div class="nav-item" data-pagina="cupons" onclick="irPara('cupons')">Cupons</div>
+      <div class="nav-item" data-pagina="melhor-envio" onclick="irPara('melhor-envio')">Melhor Envio</div>
 
-  <h2>Envios pendentes</h2>
-  <p style="font-size:13px;">Boxes em produção, ainda não postadas. Confere/ajusta o peso (varia por mês) e cota o frete.</p>
-  <button onclick="carregarEnvios()">Atualizar lista</button>
-  <div id="lista-envios"></div>
+      <div class="nav-grupo-titulo">Avançado</div>
+      <div class="nav-item" data-pagina="zona-teste" onclick="irPara('zona-teste')">Zona de teste<span class="bolinha"></span></div>
+    </div>
 
-  <h2>Produção do mês</h2>
-  <p style="font-size:13px;">Quem já pagou esse mês e ainda não teve a box registrada.</p>
-  <button onclick="carregarProducao()">Atualizar lista</button>
-  <table>
-    <thead><tr><th>Cliente</th><th>E-mail</th><th>Pago em</th><th></th></tr></thead>
-    <tbody id="tabela-producao"></tbody>
-  </table>
+    <div class="conteudo">
 
-  <h2 style="color:#c0392b;">⚠️ Zona de teste</h2>
-  <p style="font-size:13px;">Apaga todos os clientes, assinaturas, pagamentos, membros e endereços — pra recomeçar do zero. Cores, cupons e configurações de preço NÃO são apagados. Isso é definitivo, sem volta.</p>
-  <button style="background:#c0392b;" onclick="resetarTudo()">Apagar tudo e recomeçar</button>
+      <!-- VISÃO GERAL -->
+      <div class="pagina ativa" id="pagina-visao-geral">
+        <div class="topo-pagina"><h1>Visão geral</h1><p class="subtitulo">Um resumo rápido de como está tudo agora.</p></div>
+        <div class="stats-grade" id="stats-grade">
+          <div class="stat-card"><div class="stat-numero">—</div><div class="stat-label">Assinantes ativos</div></div>
+          <div class="stat-card"><div class="stat-numero">—</div><div class="stat-label">Boxes enviadas esse mês</div></div>
+          <div class="stat-card"><div class="stat-numero">—</div><div class="stat-label">Boxes esperando envio</div></div>
+        </div>
+      </div>
 
-  <h2>Integração — Melhor Envio</h2>
-  <p style="font-size:13px;">Precisa autorizar uma vez pra gerar etiquetas depois. Renova sozinho a cada 30 dias — só precisa clicar de novo se aparecer erro de autorização.</p>
-  <button onclick="window.location.href='/admin/melhor-envio/autorizar'">Autorizar Melhor Envio</button>
-  <span id="melhor-envio-status" style="margin-left:10px; font-size:13px;"></span>
-  <br><br>
-  <button onclick="puxarRemetente()">Puxar dados do remetente da minha conta</button>
-  <div id="remetente-resultado" style="font-size:12px; margin-top:8px;"></div>
+      <!-- PRODUÇÃO & ENVIOS -->
+      <div class="pagina" id="pagina-producao">
+        <div class="topo-pagina"><h1>Produção &amp; Envios</h1><p class="subtitulo">Da confirmação do pagamento até a caixinha sair pelo correio.</p></div>
+        <div class="kanban">
+          <div class="kanban-coluna">
+            <h3>Aguardando entrar em produção <span class="kanban-contagem" id="contagem-producao">0</span></h3>
+            <button onclick="carregarProducao()" class="secundario" style="margin-bottom:10px;">Atualizar</button>
+            <div id="lista-producao"></div>
+          </div>
+          <div class="kanban-coluna">
+            <h3>Em produção — falta postar <span class="kanban-contagem" id="contagem-envios">0</span></h3>
+            <button onclick="carregarEnvios()" class="secundario" style="margin-bottom:10px;">Atualizar</button>
+            <div id="lista-envios"></div>
+          </div>
+        </div>
+      </div>
 
-  <h2>Configurações de preço</h2>
-  <button onclick="carregarConfiguracoes()">Carregar</button>
-  <div id="config-lista"></div>
+      <!-- ASSINATURAS -->
+      <div class="pagina" id="pagina-assinaturas">
+        <div class="topo-pagina"><h1>Assinaturas</h1><p class="subtitulo">Clica numa linha pra ver a ficha completa do cliente.</p></div>
+        <button onclick="carregarAssinaturas()" class="secundario" style="margin-bottom:12px;">Atualizar lista</button>
+        <table id="tabela-assinaturas">
+          <thead><tr><th>Cliente</th><th>E-mail</th><th>Status assinatura</th><th>Último pagamento</th><th>Vencimento</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div id="ficha-cliente" class="card"></div>
+      </div>
 
-  <h2>Cores do diário</h2>
-  <select id="cor-tipo">
-    <option value="disco">Disco</option>
-    <option value="elastico">Elástico</option>
-  </select>
-  <input id="cor-nome" placeholder="nome da cor">
-  <input id="cor-hex" placeholder="#hex (opcional)">
-  <button onclick="cadastrarCor()">Cadastrar cor</button>
-  <button onclick="carregarCores()">Listar cores</button>
-  <div id="cores-lista"></div>
+      <!-- CADASTRAR CLIENTE -->
+      <div class="pagina" id="pagina-clientes">
+        <div class="topo-pagina"><h1>Cadastrar cliente</h1></div>
+        <div class="card">
+          <input id="c-nome" placeholder="nome">
+          <input id="c-email" placeholder="e-mail">
+          <input id="c-cpf" placeholder="CPF">
+          <input id="c-telefone" placeholder="telefone">
+          <button onclick="cadastrarCliente()">Cadastrar</button>
+          <div id="resultado-cliente" style="margin-top:10px; font-size:12.5px; background:var(--creme); padding:10px; border-radius:10px; white-space:pre-wrap;"></div>
+        </div>
+      </div>
 
-  <h2>Cupons de desconto</h2>
-  <input id="cupom-codigo" placeholder="código">
-  <input id="cupom-desconto" placeholder="% desconto" type="number">
-  <select id="cupom-aplicacao">
-    <option value="PRIMEIRO_PAGAMENTO">Só primeiro pagamento</option>
-    <option value="TODOS_OS_MESES">Todos os meses</option>
-  </select>
-  <input id="cupom-usos" placeholder="usos máximos (opcional)" type="number">
-  <input id="cupom-validade" placeholder="validade" type="date">
-  <button onclick="cadastrarCupom()">Cadastrar cupom</button>
-  <button onclick="carregarCupons()">Listar cupons</button>
-  <div id="cupons-lista"></div>
+      <!-- PREÇOS -->
+      <div class="pagina" id="pagina-precos">
+        <div class="topo-pagina"><h1>Preços &amp; Configurações</h1></div>
+        <div class="card">
+          <button onclick="carregarConfiguracoes()" class="secundario" style="margin-bottom:10px;">Carregar</button>
+          <div id="config-lista"></div>
+        </div>
+      </div>
 
-  <h2>Cadastrar cliente</h2>
-  <input id="c-nome" placeholder="nome">
-  <input id="c-email" placeholder="e-mail">
-  <input id="c-cpf" placeholder="CPF">
-  <input id="c-telefone" placeholder="telefone">
-  <button onclick="cadastrarCliente()">Cadastrar</button>
-  <div id="resultado-cliente"></div>
+      <!-- CORES -->
+      <div class="pagina" id="pagina-cores">
+        <div class="topo-pagina"><h1>Cores do Diário</h1></div>
+        <div class="card">
+          <select id="cor-tipo"><option value="disco">Disco</option><option value="elastico">Elástico</option></select>
+          <input id="cor-nome" placeholder="nome da cor">
+          <input id="cor-hex" placeholder="#hex (opcional)">
+          <button onclick="cadastrarCor()">Cadastrar cor</button>
+          <button onclick="carregarCores()" class="secundario">Listar cores</button>
+          <div id="cores-lista" style="margin-top:12px;"></div>
+        </div>
+      </div>
+
+      <!-- CUPONS -->
+      <div class="pagina" id="pagina-cupons">
+        <div class="topo-pagina"><h1>Cupons de desconto</h1></div>
+        <div class="card">
+          <input id="cupom-codigo" placeholder="código">
+          <input id="cupom-desconto" placeholder="% desconto" type="number">
+          <select id="cupom-aplicacao">
+            <option value="PRIMEIRO_PAGAMENTO">Só primeiro pagamento</option>
+            <option value="TODOS_OS_MESES">Todos os meses</option>
+          </select>
+          <input id="cupom-usos" placeholder="usos máximos (opcional)" type="number">
+          <input id="cupom-validade" placeholder="validade" type="date">
+          <button onclick="cadastrarCupom()">Cadastrar cupom</button>
+          <button onclick="carregarCupons()" class="secundario">Listar cupons</button>
+          <div id="cupons-lista" style="margin-top:12px;"></div>
+        </div>
+      </div>
+
+      <!-- MELHOR ENVIO -->
+      <div class="pagina" id="pagina-melhor-envio">
+        <div class="topo-pagina"><h1>Integração — Melhor Envio</h1><p class="subtitulo">Precisa autorizar uma vez pra gerar etiquetas depois. Renova sozinho a cada 30 dias — só precisa clicar de novo se aparecer erro de autorização.</p></div>
+        <div class="card">
+          <button onclick="window.location.href='/admin/melhor-envio/autorizar'">Autorizar Melhor Envio</button>
+          <span id="melhor-envio-status" style="margin-left:10px; font-size:13px;"></span>
+          <br><br>
+          <button class="secundario" onclick="puxarRemetente()">Puxar dados do remetente da minha conta</button>
+          <div id="remetente-resultado" style="font-size:12px; margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <!-- ZONA DE TESTE -->
+      <div class="pagina" id="pagina-zona-teste">
+        <div class="topo-pagina"><h1 style="color:#c0392b;">⚠️ Zona de teste</h1><p class="subtitulo">Apaga todos os clientes, assinaturas, pagamentos, membros e endereços — pra recomeçar do zero. Cores, cupons e configurações de preço NÃO são apagados. Isso é definitivo, sem volta.</p></div>
+        <button class="perigo" onclick="resetarTudo()">Apagar tudo e recomeçar</button>
+      </div>
+
+    </div>
+  </div>
 </div>
 
 <script>
+function irPara(pagina) {
+  document.querySelectorAll('.pagina').forEach((p) => p.classList.remove('ativa'));
+  document.getElementById('pagina-' + pagina).classList.add('ativa');
+  document.querySelectorAll('.nav-item').forEach((n) => n.classList.toggle('ativo', n.dataset.pagina === pagina));
+}
+
 (function () {
   const params = new URLSearchParams(window.location.search);
   const resultado = params.get('melhorEnvio');
@@ -129,7 +273,8 @@ async function login() {
   });
   if (res.ok) {
     document.getElementById('login-box').style.display = 'none';
-    document.getElementById('painel').style.display = 'block';
+    document.getElementById('app').style.display = 'block';
+    carregarVisaoGeral();
     carregarAssinaturas();
     carregarProducao();
     carregarEnvios();
@@ -140,35 +285,68 @@ async function login() {
 
 function formatarData(dataISO) {
   if (!dataISO) return '-';
-  // Pega só a parte "AAAA-MM-DD" e remonta como texto, sem passar por
-  // new Date() — isso evita o problema de fuso horário que empurra a
-  // data um dia pra trás na exibição.
   const [ano, mes, dia] = dataISO.slice(0, 10).split('-');
   return `${dia}/${mes}/${ano}`;
+}
+
+async function carregarVisaoGeral() {
+  const res = await fetch('/admin/visao-geral');
+  const dados = await res.json();
+  const grade = document.getElementById('stats-grade');
+  grade.innerHTML = `
+    <div class="stat-card"><div class="stat-numero">${dados.assinantesAtivos}</div><div class="stat-label">Assinantes ativos</div></div>
+    <div class="stat-card"><div class="stat-numero">${dados.boxesEnviadasMes}</div><div class="stat-label">Boxes enviadas esse mês</div></div>
+    <div class="stat-card"><div class="stat-numero">${dados.boxesEsperandoEnvio}</div><div class="stat-label">Boxes esperando envio</div></div>
+  `;
+}
+
+function listaMembrosHtml(membros) {
+  const titular = '<span>titular</span>';
+  const extras = membros.map((m) => {
+    const nome = m.aniversario_mes ? `<span class="aniversariante">🎂 ${m.nome}</span>` : m.nome;
+    return nome;
+  });
+  return [titular, ...extras].join(' · ');
 }
 
 async function carregarEnvios() {
   const res = await fetch('/admin/boxes/aguardando');
   const dados = await res.json();
+  document.getElementById('contagem-envios').textContent = dados.length;
   const container = document.getElementById('lista-envios');
   if (dados.length === 0) {
     container.innerHTML = '<p style="color:#999; font-size:13px;">Nada aguardando envio</p>';
     return;
   }
-  container.innerHTML = dados.map((b) => `
-    <div id="envio-${b.id}" style="background:white; border-radius:16px; padding:14px; margin:10px 0; border:1px solid #ddd;">
-      <strong>${b.nome}</strong> — ${b.email}${!b.cep ? ' <span style="color:#c0392b;">(sem endereço!)</span>' : ''}
-      <div style="margin-top:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <label>Peso (kg): <input id="peso-${b.id}" type="number" step="0.01" value="0.5" style="width:70px;"></label>
-        <label>Alt (cm): <input id="altura-${b.id}" type="number" value="9" style="width:60px;"></label>
-        <label>Larg (cm): <input id="largura-${b.id}" type="number" value="20" style="width:60px;"></label>
-        <label>Comp (cm): <input id="comprimento-${b.id}" type="number" value="32" style="width:60px;"></label>
+  container.innerHTML = dados.map((b) => {
+    const temAniversariante = b.membros.some((m) => m.aniversario_mes);
+    return `
+    <div id="envio-${b.id}" class="box-card card-envio">
+      <div class="box-card-topo">
+        <div>
+          <div class="box-card-nome">${b.nome}</div>
+          <div style="font-size:12px; color:rgba(30,58,95,.6);">${b.email}${!b.cep ? ' · <span style="color:#c0392b;">sem endereço!</span>' : ''}</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+          <span class="badge numero-box">Box #${b.numeroBox}</span>
+          ${temAniversariante ? '<span class="badge aniversario">🎂 aniversário no mês</span>' : ''}
+        </div>
+      </div>
+      <div class="membros-lista">${b.totalMembros} membro(s): ${listaMembrosHtml(b.membros)}</div>
+      <div class="campos-caixa">
+        <label>Peso (kg) <input id="peso-${b.id}" type="number" step="0.01" value="0.5"></label>
+        <label>Alt <input id="altura-${b.id}" type="number" value="9"></label>
+        <label>Larg <input id="largura-${b.id}" type="number" value="20"></label>
+        <label>Comp <input id="comprimento-${b.id}" type="number" value="32"></label>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button onclick="cotarFrete(${b.id})">Cotar frete</button>
-        <button class="secundario" onclick="marcarEnviadoManual(${b.id})" style="background:#eee;">Já paguei, só registrar</button>
+        <button class="secundario" onclick="marcarEnviadoManual(${b.id})">Já paguei, só registrar</button>
       </div>
       <div id="cotacoes-${b.id}"></div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 async function marcarEnviadoManual(boxId) {
@@ -187,6 +365,7 @@ async function marcarEnviadoManual(boxId) {
   }
   alert('Registrado.');
   document.getElementById(`envio-${boxId}`).remove();
+  carregarVisaoGeral();
 }
 
 async function cotarFrete(boxId) {
@@ -205,19 +384,19 @@ async function cotarFrete(boxId) {
   });
   const dados = await res.json();
   if (!res.ok) {
-    div.innerHTML = `<p style="color:#c0392b;">${dados.erro}${dados.detalhe ? ' — ' + dados.detalhe : ''}</p>`;
+    div.innerHTML = `<p style="color:#c0392b; font-size:12.5px;">${dados.erro}${dados.detalhe ? ' — ' + dados.detalhe : ''}</p>`;
     return;
   }
   if (!Array.isArray(dados) || dados.length === 0) {
-    div.innerHTML = '<p style="color:#c0392b;">A API não devolveu nenhuma cotação (olha os Logs do Railway pra ver a resposta crua).</p>';
+    div.innerHTML = '<p style="color:#c0392b; font-size:12.5px;">A API não devolveu nenhuma cotação (olha os Logs do Railway).</p>';
     return;
   }
   div.innerHTML = dados.map((c) => {
     if (c.error) {
-      return `<div style="padding:6px 0; border-top:1px dashed #ddd; color:#c0392b; font-size:13px;">${c.company?.name || c.name || 'Transportadora'}: ${c.error}</div>`;
+      return `<div class="cotacao-erro">${c.company?.name || c.name || 'Transportadora'}: ${c.error}</div>`;
     }
     return `
-    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-top:1px dashed #ddd;">
+    <div class="cotacao-linha">
       <span>${c.company.name} — ${c.name} (${c.delivery_time} dias) — R$ ${Number(c.price).toFixed(2)}</span>
       <button onclick='gerarEtiqueta(${boxId}, ${c.id})'>Selecionar</button>
     </div>
@@ -247,6 +426,7 @@ async function gerarEtiqueta(boxId, servicoId) {
   alert(`Etiqueta gerada! Rastreio: ${dados.codigoRastreio || '(sem código ainda)'}`);
   if (dados.linkImpressao) window.open(dados.linkImpressao, '_blank');
   document.getElementById(`envio-${boxId}`).remove();
+  carregarVisaoGeral();
 }
 
 async function puxarRemetente() {
@@ -258,29 +438,31 @@ async function puxarRemetente() {
     div.innerHTML = `<span style="color:#c0392b;">${dados.erro}${dados.detalhe ? ' — ' + dados.detalhe : ''}</span>`;
     return;
   }
-  div.innerHTML = `<span style="color:#1a7a3a;">✅ ${dados.mensagem}</span><pre style="white-space:pre-wrap; font-size:11px; background:#f5f5f5; padding:8px; margin-top:6px;">${JSON.stringify(dados.valores, null, 2)}</pre>`;
+  div.innerHTML = `<span style="color:#1a7a3a;">✅ ${dados.mensagem}</span><pre style="white-space:pre-wrap; font-size:11px; background:var(--creme); padding:8px; margin-top:6px; border-radius:8px;">${JSON.stringify(dados.valores, null, 2)}</pre>`;
   carregarConfiguracoes();
 }
 
 async function carregarProducao() {
   const res = await fetch('/admin/producao');
   const dados = await res.json();
-  const corpo = document.getElementById('tabela-producao');
-  corpo.innerHTML = '';
+  document.getElementById('contagem-producao').textContent = dados.length;
+  const container = document.getElementById('lista-producao');
   if (dados.length === 0) {
-    corpo.innerHTML = '<tr><td colspan="4" style="color:#999;">Ninguém pendente esse mês</td></tr>';
+    container.innerHTML = '<p style="color:#999; font-size:13px;">Ninguém pendente esse mês</p>';
     return;
   }
-  dados.forEach((c) => {
-    const linha = document.createElement('tr');
-    linha.innerHTML = `
-      <td>${c.nome}</td>
-      <td>${c.email}</td>
-      <td>${formatarData(c.pago_em)}</td>
-      <td><button onclick="adicionarProducao(${c.cliente_id}, this)">Entrar em produção</button></td>
-    `;
-    corpo.appendChild(linha);
-  });
+  container.innerHTML = dados.map((c) => `
+    <div class="box-card">
+      <div class="box-card-topo">
+        <div>
+          <div class="box-card-nome">${c.nome}</div>
+          <div style="font-size:12px; color:rgba(30,58,95,.6);">${c.email}</div>
+        </div>
+      </div>
+      <div style="font-size:12.5px; color:rgba(30,58,95,.6); margin:8px 0;">Pago em ${formatarData(c.pago_em)}</div>
+      <button onclick="adicionarProducao(${c.cliente_id}, this)">Entrar em produção</button>
+    </div>
+  `).join('');
 }
 
 async function adicionarProducao(clienteId, botao) {
@@ -288,7 +470,9 @@ async function adicionarProducao(clienteId, botao) {
   const res = await fetch(`/admin/producao/${clienteId}`, { method: 'POST' });
   const dados = await res.json();
   if (res.ok) {
-    botao.closest('tr').remove();
+    botao.closest('.box-card').remove();
+    document.getElementById('contagem-producao').textContent = Number(document.getElementById('contagem-producao').textContent) - 1;
+    carregarEnvios();
   } else {
     alert(dados.erro || 'Erro ao adicionar');
     botao.disabled = false;
@@ -302,7 +486,7 @@ async function carregarAssinaturas() {
   corpo.innerHTML = '';
   dados.forEach((a) => {
     const linha = document.createElement('tr');
-    linha.style.cursor = 'pointer';
+    linha.className = 'clicavel';
     linha.innerHTML = `
       <td>${a.nome}</td>
       <td>${a.email}</td>
@@ -359,14 +543,16 @@ async function cadastrarCliente() {
   const texto = await res.text();
   document.getElementById('resultado-cliente').textContent = 'Status: ' + res.status + '\n' + texto;
 }
+
 async function carregarConfiguracoes() {
   const res = await fetch('/admin/configuracoes');
   const dados = await res.json();
   const div = document.getElementById('config-lista');
   div.innerHTML = dados.map((c) => `
-    <div style="margin:6px 0;">
-      ${c.chave}: <input value="${c.valor}" id="cfg-${c.chave}" style="width:100px;">
-      <button onclick="salvarConfig('${c.chave}')">Salvar</button>
+    <div class="config-linha">
+      <span class="chave">${c.chave}</span>
+      <input value="${c.valor}" id="cfg-${c.chave}">
+      <button class="secundario" onclick="salvarConfig('${c.chave}')">Salvar</button>
     </div>
   `).join('');
 }
@@ -398,7 +584,7 @@ async function carregarCores() {
   const dados = await res.json();
   const div = document.getElementById('cores-lista');
   div.innerHTML = dados.map((c) => `
-    <div style="margin:6px 0;">
+    <div class="lista-item">
       #${c.id} [${c.tipo}] ${c.nome} ${c.cor_hex || ''} —
       <label><input type="checkbox" ${c.disponivel ? 'checked' : ''} onchange="mudarDisponibilidade(${c.id}, this.checked)"> disponível</label>
     </div>
@@ -419,7 +605,7 @@ async function cadastrarCupom() {
   const aplicacao = document.getElementById('cupom-aplicacao').value;
   const usos_maximos = document.getElementById('cupom-usos').value || null;
   const validade_ate = document.getElementById('cupom-validade').value || null;
-  const res = await fetch('/admin/cupons', {
+  await fetch('/admin/cupons', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ codigo, desconto_percentual, aplicacao, usos_maximos, validade_ate }),
@@ -432,7 +618,7 @@ async function carregarCupons() {
   const dados = await res.json();
   const div = document.getElementById('cupons-lista');
   div.innerHTML = dados.map((c) => `
-    <div style="margin:6px 0;">
+    <div class="lista-item">
       <strong>${c.codigo}</strong> — ${c.desconto_percentual}% — ${c.aplicacao} —
       usos: ${c.usos_atuais}${c.usos_maximos ? '/' + c.usos_maximos : ''} —
       validade: ${formatarData(c.validade_ate)} —
@@ -448,6 +634,7 @@ async function mudarCupomAtivo(id, ativo) {
     body: JSON.stringify({ ativo }),
   });
 }
+
 async function resetarTudo() {
   if (!confirm('Isso apaga TODOS os clientes, assinaturas e pagamentos. Sem volta. Tem certeza?')) return;
   if (!confirm('Confirma de novo: apagar tudo mesmo?')) return;
@@ -455,6 +642,7 @@ async function resetarTudo() {
   const dados = await res.json();
   alert(dados.mensagem || dados.erro);
   carregarAssinaturas();
+  carregarVisaoGeral();
 }
 </script>
 </body>
