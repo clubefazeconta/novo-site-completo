@@ -948,6 +948,24 @@ function renderizarAbaDetalhe() {
             <div class="campo-rotulo"><label>Box inicial (antes de entrar no sistema)</label><div class="valor">#${a.box_inicial ?? 0}</div></div>
           </div>`;
       }
+    } else if (cardEmEdicao === 'vincular-asaas') {
+      cardAssinatura = `
+        <div class="card">
+          <div class="card-cabecalho"><div class="icone-quadrado ic-amarelo">🎀</div><h4>Assinatura</h4></div>
+          <p class="subtitulo" style="margin-top:0;">Já paga direto no Asaas? Cola o ID da assinatura (achado na ficha dela lá, começa com "sub_").</p>
+          <div class="campo-form"><label>ID da assinatura no Asaas</label><input id="vincular-asaas-id" placeholder="sub_xxxxxxxxxxxx" style="width:100%;"></div>
+          <button onclick="vincularAssinaturaAsaas()">Vincular</button>
+          <button class="secundario" onclick="cardEmEdicao=null; renderizarAbaDetalhe();">Cancelar</button>
+        </div>`;
+    } else {
+      cardAssinatura = `
+        <div class="card">
+          <div class="card-com-acao">
+            <div class="card-cabecalho"><div class="icone-quadrado ic-amarelo">🎀</div><h4>Assinatura</h4></div>
+            <button class="secundario btn-discreto" onclick="cardEmEdicao='vincular-asaas'; renderizarAbaDetalhe();">Vincular</button>
+          </div>
+          <p class="subtitulo" style="margin:0;">Sem assinatura vinculada ainda. Se ela já assina pelo nosso carrinho, isso acontece sozinho no pagamento. Se ela já paga direto no Asaas, clica em Vincular.</p>
+        </div>`;
     }
 
     // MEMBROS
@@ -1088,6 +1106,22 @@ function renderizarAbaDetalhe() {
       ${avisosHtml}
     `;
   }
+}
+
+async function vincularAssinaturaAsaas() {
+  const asaasSubscriptionId = document.getElementById('vincular-asaas-id').value.trim();
+  if (!asaasSubscriptionId) return;
+  const clienteId = clienteDetalheAtual.cliente.id;
+  const res = await fetch(`/admin/clientes/${clienteId}/vincular-assinatura-asaas`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ asaasSubscriptionId }),
+  });
+  const dados = await res.json();
+  if (!res.ok) { alert(dados.erro || 'Erro ao vincular'); return; }
+  alert(dados.mensagem);
+  cardEmEdicao = null;
+  await abrirDetalhesCliente(clienteId);
+  carregarAssinaturas();
+  carregarFunil();
 }
 
 async function salvarCardContato() {

@@ -79,8 +79,19 @@ async function buscarPrimeiraCobranca(subscriptionId) {
   return dados.data?.[0] || null;
 }
 
-// Muda o valor de UM pagamento específico, só funciona antes do pagamento
-// ser processado (cobrança ainda pendente)
+// Busca uma assinatura já existente no Asaas por ID — usado pra "adotar"
+// uma cliente que assinou por fora do nosso carrinho (direto no Asaas)
+async function buscarAssinaturaPorId(subscriptionId) {
+  return chamarAsaas(`/subscriptions/${subscriptionId}`);
+}
+
+// Lista os pagamentos (passados e futuros) de uma assinatura — usado pra
+// trazer o histórico financeiro dela pro nosso banco de uma vez
+async function listarPagamentosDaAssinatura(subscriptionId) {
+  const dados = await chamarAsaas(`/payments?subscription=${subscriptionId}&limit=100`);
+  return dados.data || [];
+}
+
 async function atualizarValorPagamento(paymentId, novoValor) {
   return chamarAsaas(`/payments/${paymentId}`, {
     method: 'PUT',
@@ -177,5 +188,7 @@ module.exports = {
   criarCheckoutAvulso,
   buscarLinkFatura,
   atualizarVencimentoCobranca,
+  buscarAssinaturaPorId,
+  listarPagamentosDaAssinatura,
   buscarAssinaturaMaisRecenteDoCliente,
 };

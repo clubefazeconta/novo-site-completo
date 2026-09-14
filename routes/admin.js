@@ -672,7 +672,67 @@ router.put('/templates-email/:tipo', async (req, res) => {
   }
 });
 
-const { buscarLinkFatura, atualizarVencimentoCobranca } = require('../services/asaas');
+const { buscarLinkFatura, atualizarVencimentoCobranca, buscarAssinaturaPorId, listarPagamentosDaAssinatura } = require('../services/asaas');
+
+// Vincula uma cliente que já paga direto no Asaas (fora do nosso
+// carrinho) — busca a assinatura de verdade lá, cria o registro aqui, e
+// já importa o histórico de pagamentos dela de uma vez
+router.post('/clientes/:id/vincular-assinatura-asaas', async (req, res) => {
+  const { asaasSubscriptionId } = req.body;
+  if (!asaasSubscriptionId) return res.status(400).json({ erro: 'Informe o ID da assinatura no Asaas' });
+
+  try {
+    const jaTemAssinatura = await pool.query('SELECT id FROM assinaturas WHERE cliente_id = $1', [req.params.id]);
+    if (jaTemAssinatura.rows.length > 0) {
+      return res.status(409).json({ erro: 'Esse cliente já tem uma assinatura vinculada por aqui' });
+    }
+
+    const assinaturaAsaas = await buscarAssinaturaPorId(asaasSubscriptionId);
+
+    await pool.query('UPDATE clientes SET asaas_customer_id = $1 WHERE id = $2', [assinaturaAsaas.customer, req.params.id]);
+
+    const statusLocal = assinaturaAsaas.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE';
+    const novaAssinatura = await pool.query(
+      `INSERT INTO assinaturas (cliente_id, asaas_subscription_id, status, data_inicio, proxima_cobranca)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (asaas_subscription_id) DO NOTHING
+       RETURNING id`,
+      [req.params.id, asaasSubscriptionId, statusLocal, assinaturaAsaas.dateCreated || new Date(), assinaturaAsaas.nextDueDate || null]
+    );
+    if (novaAssinatura.rows.length === 0) {
+      return res.status(409).json({ erro: 'Essa assinatura do Asaas já está vinculada a outro cliente por aqui' });
+    }
+    const assinaturaId = novaAssinatura.rows[0].id;
+
+    const pagamentosAsaas = await listarPagamentosDaAssinatura(asaasSubscriptionId);
+    const mapaStatus = { RECEIVED: 'CONFIRMED', CONFIRMED: 'CONFIRMED', RECEIVED_IN_CASH: 'CONFIRMED', OVERDUE: 'OVERDUE', PENDING: 'PENDING' };
+    let importados = 0;
+    for (const p of pagamentosAsaas) {
+      const status = mapaStatus[p.status] || p.status;
+      await pool.query(
+        `INSERT INTO pagamentos (assinatura_id, asaas_payment_id, status, valor, vencimento, pago_em)
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (asaas_payment_id) DO NOTHING`,
+        [assinaturaId, p.id, status, p.value, p.dueDate, status === 'CONFIRMED' ? (p.paymentDate || p.clientPaymentDate || p.dueDate) : null]
+      );
+      importados++;
+    }
+
+    // Se algum pagamento já vier confirmado nesse mês, a assinatura já
+    // deve refletir status ativo mesmo que o campo status do Asaas
+    // ainda não tenha propagado isso
+    const temConfirmadoRecente = pagamentosAsaas.some((p) => ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(p.status));
+    if (temConfirmadoRecente && statusLocal !== 'ACTIVE') {
+      await pool.query(`UPDATE assinaturas SET status = 'ACTIVE' WHERE id = $1`, [assinaturaId]);
+    }
+
+    res.json({ mensagem: `Assinatura vinculada — ${importados} pagamento(s) importado(s)`, assinaturaId });
+  } catch (err) {
+    console.error('Erro ao vincular assinatura do Asaas:', err);
+    res.status(500).json({ erro: 'Erro interno', detalhe: err.message });
+  }
+});
+
+
 
 // Busca o link de pagamento de uma cobrança específica pra reenviar pro
 // cliente (WhatsApp, e-mail manual etc.) — atualiza o vencimento pra hoje
