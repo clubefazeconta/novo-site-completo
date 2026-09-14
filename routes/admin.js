@@ -672,14 +672,15 @@ router.put('/templates-email/:tipo', async (req, res) => {
   }
 });
 
-const { buscarLinkFatura, atualizarVencimentoCobranca, buscarAssinaturaPorId, listarPagamentosDaAssinatura } = require('../services/asaas');
+const { buscarLinkFatura, atualizarVencimentoCobranca, buscarAssinaturaPorId, listarPagamentosDaAssinatura, buscarClienteAsaasPorEmail, listarAssinaturasDoCustomer } = require('../services/asaas');
 
 // Vincula uma cliente que já paga direto no Asaas (fora do nosso
-// carrinho) — busca a assinatura de verdade lá, cria o registro aqui, e
-// já importa o histórico de pagamentos dela de uma vez
+// carrinho) — busca pelo e-mail que ela usa lá, acha a assinatura
+// automaticamente, cria o registro aqui, e já importa o histórico de
+// pagamentos dela de uma vez
 router.post('/clientes/:id/vincular-assinatura-asaas', async (req, res) => {
-  const { asaasSubscriptionId } = req.body;
-  if (!asaasSubscriptionId) return res.status(400).json({ erro: 'Informe o ID da assinatura no Asaas' });
+  const { emailAsaas } = req.body;
+  if (!emailAsaas) return res.status(400).json({ erro: 'Informe o e-mail usado no Asaas' });
 
   try {
     const jaTemAssinatura = await pool.query('SELECT id FROM assinaturas WHERE cliente_id = $1', [req.params.id]);
@@ -687,9 +688,16 @@ router.post('/clientes/:id/vincular-assinatura-asaas', async (req, res) => {
       return res.status(409).json({ erro: 'Esse cliente já tem uma assinatura vinculada por aqui' });
     }
 
-    const assinaturaAsaas = await buscarAssinaturaPorId(asaasSubscriptionId);
+    const clienteAsaas = await buscarClienteAsaasPorEmail(emailAsaas);
+    if (!clienteAsaas) return res.status(404).json({ erro: 'Não achei nenhum cliente no Asaas com esse e-mail' });
 
-    await pool.query('UPDATE clientes SET asaas_customer_id = $1 WHERE id = $2', [assinaturaAsaas.customer, req.params.id]);
+    const assinaturasDoCustomer = await listarAssinaturasDoCustomer(clienteAsaas.id);
+    const assinaturaAsaas = assinaturasDoCustomer.find((a) => a.status === 'ACTIVE') || assinaturasDoCustomer[0];
+    if (!assinaturaAsaas) return res.status(404).json({ erro: 'Esse cliente existe no Asaas, mas não tem nenhuma assinatura' });
+
+    const asaasSubscriptionId = assinaturaAsaas.id;
+
+    await pool.query('UPDATE clientes SET asaas_customer_id = $1 WHERE id = $2', [clienteAsaas.id, req.params.id]);
 
     const statusLocal = assinaturaAsaas.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE';
     const novaAssinatura = await pool.query(

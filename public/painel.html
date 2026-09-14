@@ -952,8 +952,8 @@ function renderizarAbaDetalhe() {
       cardAssinatura = `
         <div class="card">
           <div class="card-cabecalho"><div class="icone-quadrado ic-amarelo">🎀</div><h4>Assinatura</h4></div>
-          <p class="subtitulo" style="margin-top:0;">Já paga direto no Asaas? Cola o ID da assinatura (achado na ficha dela lá, começa com "sub_").</p>
-          <div class="campo-form"><label>ID da assinatura no Asaas</label><input id="vincular-asaas-id" placeholder="sub_xxxxxxxxxxxx" style="width:100%;"></div>
+          <p class="subtitulo" style="margin-top:0;">Já paga direto no Asaas? Digita o e-mail que ela usa por lá — a gente acha a assinatura sozinho.</p>
+          <div class="campo-form"><label>E-mail no Asaas</label><input id="vincular-asaas-email" placeholder="email@exemplo.com" style="width:100%;"></div>
           <button onclick="vincularAssinaturaAsaas()">Vincular</button>
           <button class="secundario" onclick="cardEmEdicao=null; renderizarAbaDetalhe();">Cancelar</button>
         </div>`;
@@ -1109,11 +1109,11 @@ function renderizarAbaDetalhe() {
 }
 
 async function vincularAssinaturaAsaas() {
-  const asaasSubscriptionId = document.getElementById('vincular-asaas-id').value.trim();
-  if (!asaasSubscriptionId) return;
+  const emailAsaas = document.getElementById('vincular-asaas-email').value.trim();
+  if (!emailAsaas) return;
   const clienteId = clienteDetalheAtual.cliente.id;
   const res = await fetch(`/admin/clientes/${clienteId}/vincular-assinatura-asaas`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ asaasSubscriptionId }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emailAsaas }),
   });
   const dados = await res.json();
   if (!res.ok) { alert(dados.erro || 'Erro ao vincular'); return; }

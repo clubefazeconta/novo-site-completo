@@ -79,6 +79,19 @@ async function buscarPrimeiraCobranca(subscriptionId) {
   return dados.data?.[0] || null;
 }
 
+// Acha o cliente no Asaas pelo e-mail — evita ter que caçar IDs internos
+// no painel deles, que nem sempre são fáceis de achar
+async function buscarClienteAsaasPorEmail(email) {
+  const dados = await chamarAsaas(`/customers?email=${encodeURIComponent(email)}`);
+  return dados.data?.[0] || null;
+}
+
+// Lista as assinaturas desse cliente no Asaas (geralmente só uma ativa)
+async function listarAssinaturasDoCustomer(asaasCustomerId) {
+  const dados = await chamarAsaas(`/subscriptions?customer=${asaasCustomerId}`);
+  return dados.data || [];
+}
+
 // Busca uma assinatura já existente no Asaas por ID — usado pra "adotar"
 // uma cliente que assinou por fora do nosso carrinho (direto no Asaas)
 async function buscarAssinaturaPorId(subscriptionId) {
@@ -190,5 +203,7 @@ module.exports = {
   atualizarVencimentoCobranca,
   buscarAssinaturaPorId,
   listarPagamentosDaAssinatura,
+  buscarClienteAsaasPorEmail,
+  listarAssinaturasDoCustomer,
   buscarAssinaturaMaisRecenteDoCliente,
 };
