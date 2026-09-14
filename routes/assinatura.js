@@ -140,10 +140,10 @@ router.post('/criar', async (req, res) => {
       const assinaturaAsaas = await criarAssinaturaAsaas(asaasCustomerId, valorCheio, proximoCicloData);
 
       const novaAssinatura = await pool.query(
-        `INSERT INTO assinaturas (cliente_id, asaas_subscription_id, status, data_inicio, cupom_id, disco_cor_id, elastico_cor_id)
-         VALUES ($1, $2, 'AGUARDANDO_PAGAMENTO', NOW(), $3, $4, $5)
+        `INSERT INTO assinaturas (cliente_id, asaas_subscription_id, status, data_inicio, proxima_cobranca, cupom_id, disco_cor_id, elastico_cor_id)
+         VALUES ($1, $2, 'AGUARDANDO_PAGAMENTO', NOW(), $3, $4, $5, $6)
          RETURNING id`,
-        [clienteId, assinaturaAsaas.id, cupom.id, discoCorId || null, elasticoCorId || null]
+        [clienteId, assinaturaAsaas.id, assinaturaAsaas.nextDueDate || proximoCicloData, cupom.id, discoCorId || null, elasticoCorId || null]
       );
       const assinaturaId = novaAssinatura.rows[0].id;
 

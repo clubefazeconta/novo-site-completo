@@ -18,10 +18,10 @@ async function resolverCheckoutRecorrentePago(pendente) {
   if (!assinaturaAsaas) return;
 
   await pool.query(
-    `INSERT INTO assinaturas (cliente_id, asaas_subscription_id, status, data_inicio, cupom_id, disco_cor_id, elastico_cor_id)
-     VALUES ($1, $2, 'AGUARDANDO_PAGAMENTO', NOW(), $3, $4, $5)
+    `INSERT INTO assinaturas (cliente_id, asaas_subscription_id, status, data_inicio, proxima_cobranca, cupom_id, disco_cor_id, elastico_cor_id)
+     VALUES ($1, $2, 'AGUARDANDO_PAGAMENTO', NOW(), $3, $4, $5, $6)
      ON CONFLICT (asaas_subscription_id) DO NOTHING`,
-    [pendente.cliente_id, assinaturaAsaas.id, pendente.cupom_id, pendente.disco_cor_id, pendente.elastico_cor_id]
+    [pendente.cliente_id, assinaturaAsaas.id, assinaturaAsaas.nextDueDate || null, pendente.cupom_id, pendente.disco_cor_id, pendente.elastico_cor_id]
   );
 
   if (pendente.cupom_id) {
