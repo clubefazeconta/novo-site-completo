@@ -47,7 +47,7 @@
   .nav-item.ativo { background: var(--coral); color: white; }
   .nav-item .bolinha { width: 6px; height: 6px; border-radius: 50%; background: #c0392b; margin-left: auto; }
 
-  .conteudo { flex: 1 1 auto; padding: 32px 36px; max-width: 1180px; background: white; }
+  .conteudo { flex: 1 1 auto; padding: 32px 36px; background: white; }
   .pagina { display: none; }
   .pagina.ativa { display: block; }
   .topo-pagina { margin-bottom: 26px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
@@ -114,14 +114,17 @@
   /* cores e cupons — cards de visualização, edição em popup */
   .secao-grupo { margin-bottom: 26px; }
   .secao-grupo h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: rgba(30,58,95,.55); margin-bottom: 12px; }
-  .cores-grade, .cupons-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-  .cor-card, .cupom-card { background: white; border: 1px solid rgba(30,58,95,.06); border-radius: 16px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(30,58,95,.04); display: flex; align-items: center; gap: 12px; }
+  .cores-grade, .cupons-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .cor-card { background: white; border: 1px solid rgba(30,58,95,.06); border-radius: 16px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(30,58,95,.04); display: flex; flex-direction: column; gap: 10px; }
+  .cor-card-linha { display: flex; align-items: center; gap: 10px; }
+  .cor-card-info { flex: 1; min-width: 0; }
+  .cor-card-info .cor-card-nome { display: block; }
+  .cupom-card { background: white; border: 1px solid rgba(30,58,95,.06); border-radius: 16px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(30,58,95,.04); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
   .cor-swatch { width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(30,58,95,.12); flex: 0 0 auto; }
   .cor-card-info { flex: 1 1 auto; min-width: 0; }
-  .cor-card-nome { font-weight: 700; font-size: 14px; }
-  .cor-card-hex { font-size: 11.5px; color: rgba(30,58,95,.5); font-family: monospace; }
+  .cor-card-nome { font-weight: 700; font-size: 14px; display: block; }
+  .cor-card-hex { font-size: 11.5px; color: rgba(30,58,95,.5); font-family: monospace; display: block; }
   .cor-card-indisponivel { opacity: .45; }
-  .cupom-card { flex-direction: column; align-items: flex-start; }
   .cupom-codigo-tag { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 16px; }
   .cupom-meta { font-size: 11.5px; color: rgba(30,58,95,.6); margin: 4px 0 10px; }
 
@@ -695,16 +698,17 @@ async function cotarFrete(boxId) {
     return `
     <div class="cotacao-linha">
       <span>${c.company.name} — ${c.name} (${c.delivery_time} dias) — R$ ${Number(c.price).toFixed(2)}</span>
-      <button onclick='gerarEtiqueta(${boxId}, ${c.id}, ${JSON.stringify(c.company.name)})'>Selecionar</button>
+      <button onclick='gerarEtiqueta(${boxId}, ${c.id}, ${JSON.stringify(c.company.name)}, ${c.delivery_time})'>Selecionar</button>
     </div>`;
   }).join('');
 }
 
-async function gerarEtiqueta(boxId, servicoId, transportadora) {
+async function gerarEtiqueta(boxId, servicoId, transportadora, prazoDias) {
   if (!confirm('Confirma a compra dessa etiqueta? Isso usa saldo da carteira do Melhor Envio.')) return;
   const corpo = {
     servico: servicoId,
     transportadora,
+    prazoDias,
     peso: Number(document.getElementById(`peso-${boxId}`).value),
     altura: Number(document.getElementById(`altura-${boxId}`).value),
     largura: Number(document.getElementById(`largura-${boxId}`).value),
@@ -1058,6 +1062,7 @@ function renderizarAbaDetalhe() {
         <div style="flex:1;">
           <strong>${formatarData(b.mes_referencia)}</strong> — ${b.transportadora || 'sem transportadora'}
           ${b.codigo_rastreio ? ` · rastreio ${b.codigo_rastreio}` : ''}
+          ${b.previsao_entrega ? ` · previsão ${formatarData(b.previsao_entrega)}` : ''}
         </div>
         <span class="tag-pill tag-cinza">${b.status_envio}</span>
       </div>
@@ -1290,12 +1295,14 @@ async function cadastrarCor() {
 function cartaoCor(c) {
   return `
     <div class="cor-card ${!c.disponivel ? 'cor-card-indisponivel' : ''}">
-      <div class="cor-swatch" style="background:${c.cor_hex || '#ccc'};"></div>
-      <div class="cor-card-info">
-        <div class="cor-card-nome">${c.nome}</div>
-        <div class="cor-card-hex">${c.cor_hex || 'sem hex'}${!c.disponivel ? ' · indisponível' : ''}</div>
+      <div class="cor-card-linha">
+        <div class="cor-swatch" style="background:${c.cor_hex || '#ccc'};"></div>
+        <div class="cor-card-info">
+          <span class="cor-card-nome">${c.nome}</span>
+          <span class="cor-card-hex">${c.cor_hex || 'sem hex'}${!c.disponivel ? ' · indisponível' : ''}</span>
+        </div>
       </div>
-      <button class="secundario" onclick="abrirModalCor(${c.id})">Editar</button>
+      <button class="secundario" style="align-self:flex-end;" onclick="abrirModalCor(${c.id})">Editar</button>
     </div>
   `;
 }

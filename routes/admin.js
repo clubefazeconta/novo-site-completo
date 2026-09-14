@@ -173,7 +173,7 @@ router.post('/boxes/:boxId/cotar', async (req, res) => {
 
 // Compra a etiqueta escolhida, gera, imprime, salva e avisa o cliente
 router.post('/boxes/:boxId/gerar-etiqueta', async (req, res) => {
-  const { servico, altura, largura, comprimento, peso, transportadora } = req.body;
+  const { servico, altura, largura, comprimento, peso, transportadora, prazoDias } = req.body;
   try {
     const dadosResult = await pool.query(`
       SELECT c.id AS cliente_id, c.nome, c.email, c.cpf, c.telefone,
@@ -223,9 +223,13 @@ router.post('/boxes/:boxId/gerar-etiqueta', async (req, res) => {
     const gerados = await gerarEtiquetas([orderId]);
     const codigoRastreio = gerados?.[0]?.tracking || null;
 
+    const previsaoEntrega = prazoDias
+      ? new Date(Date.now() + Number(prazoDias) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      : null;
+
     await pool.query(
-      `UPDATE boxes_recebidas SET status_envio = 'enviado', codigo_rastreio = $1, transportadora = $2, enviado_em = NOW() WHERE id = $3`,
-      [codigoRastreio, transportadora || null, req.params.boxId]
+      `UPDATE boxes_recebidas SET status_envio = 'enviado', codigo_rastreio = $1, transportadora = $2, previsao_entrega = $3, enviado_em = NOW() WHERE id = $4`,
+      [codigoRastreio, transportadora || null, previsaoEntrega, req.params.boxId]
     );
 
     let linkImpressao = null;
@@ -762,7 +766,7 @@ router.get('/clientes/:id/detalhes', async (req, res) => {
     `, [clienteId]);
 
     const boxes = await pool.query(`
-      SELECT id, mes_referencia, status_envio, codigo_rastreio, transportadora,
+      SELECT id, mes_referencia, status_envio, codigo_rastreio, transportadora, previsao_entrega,
              melhor_envios_etiqueta_id, data_pagamento, enviado_em
       FROM boxes_recebidas WHERE cliente_id = $1 ORDER BY mes_referencia DESC
     `, [clienteId]);
