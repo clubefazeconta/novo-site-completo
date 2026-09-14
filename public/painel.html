@@ -14,17 +14,17 @@
   body { margin: 0; font-family: 'Inter', sans-serif; background: var(--creme); color: var(--marinho); }
   h1, h2, h3, h4 { font-family: 'Fredoka', sans-serif; font-weight: 600; margin: 0; }
   .subtitulo { font-size: 13px; color: rgba(30,58,95,.65); margin: 4px 0 16px; }
+  .kicker { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--coral); margin-bottom: 3px; }
 
-  /* login */
   #login-box { max-width: 340px; margin: 90px auto; background: white; border-radius: 22px; padding: 32px; box-shadow: 0 8px 24px rgba(30,58,95,.08); text-align: center; }
   #login-box .logo { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 20px; margin-bottom: 20px; }
   #login-box .logo .amp { color: var(--coral); }
 
-  input, select {
+  input, select, textarea {
     padding: 11px 13px; margin: 4px 4px 4px 0; border-radius: 12px; border: 1.5px solid rgba(30,58,95,.15);
     font-family: inherit; font-size: 14px; background: var(--creme); color: var(--marinho);
   }
-  input:focus, select:focus { outline: none; border-color: var(--coral); background: white; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--coral); background: white; }
   button {
     padding: 10px 20px; border-radius: 50px; border: none; background: var(--coral); color: white;
     font-weight: 700; font-size: 13.5px; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease;
@@ -32,8 +32,8 @@
   button:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(244,124,90,.3); }
   button.secundario { background: white; color: var(--marinho); border: 1.5px solid rgba(30,58,95,.2); }
   button.perigo { background: #c0392b; }
+  button.icone { padding: 8px 12px; }
 
-  /* layout com menu lateral */
   #app { display: none; }
   .layout { display: flex; min-height: 100vh; }
   .sidebar { width: 230px; flex: 0 0 auto; background: white; border-right: 1px solid rgba(30,58,95,.08); padding: 22px 14px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
@@ -45,15 +45,13 @@
   .nav-item.ativo { background: var(--coral); color: white; }
   .nav-item .bolinha { width: 6px; height: 6px; border-radius: 50%; background: #c0392b; margin-left: auto; }
 
-  .conteudo { flex: 1 1 auto; padding: 32px 36px; max-width: 1100px; }
+  .conteudo { flex: 1 1 auto; padding: 32px 36px; max-width: 1180px; }
   .pagina { display: none; }
   .pagina.ativa { display: block; }
-  .topo-pagina { margin-bottom: 26px; }
+  .topo-pagina { margin-bottom: 26px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 
-  /* cards genéricos */
   .card { background: white; border-radius: 20px; padding: 22px; box-shadow: 0 4px 14px rgba(30,58,95,.05); margin-bottom: 20px; }
 
-  /* visão geral */
   .stats-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
   .stat-card { background: white; border-radius: 20px; padding: 22px; box-shadow: 0 4px 14px rgba(30,58,95,.05); border-top: 4px solid var(--coral); }
   .stat-card:nth-child(2) { border-top-color: var(--celeste); }
@@ -61,7 +59,6 @@
   .stat-numero { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 34px; }
   .stat-label { font-size: 13px; color: rgba(30,58,95,.65); margin-top: 4px; }
 
-  /* tabelas */
   table { width: 100%; border-collapse: collapse; background: white; border-radius: 18px; overflow: hidden; box-shadow: 0 4px 14px rgba(30,58,95,.05); }
   th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid rgba(30,58,95,.06); font-size: 13.5px; }
   th { background: var(--celeste); color: var(--marinho); font-family: 'Fredoka', sans-serif; font-weight: 600; }
@@ -72,7 +69,6 @@
   .status-ATRASADA, .status-OVERDUE { color: #c0392b; font-weight: 700; }
   .status-AGUARDANDO_PAGAMENTO, .status-PENDING { color: #b8860b; font-weight: 700; }
 
-  /* kanban produção & envios */
   .kanban { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
   @media (max-width: 860px) { .kanban { grid-template-columns: 1fr; } }
   .kanban-coluna h3 { font-size: 15px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
@@ -80,7 +76,8 @@
   .box-card { background: white; border-radius: 18px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(30,58,95,.05); border-left: 4px solid var(--celeste); }
   .box-card.card-envio { border-left-color: var(--coral); }
   .box-card-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-  .box-card-nome { font-weight: 700; font-size: 14.5px; }
+  .box-card-nome { font-weight: 700; font-size: 14.5px; cursor: pointer; }
+  .box-card-nome:hover { text-decoration: underline; }
   .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
   .badge.numero-box { background: rgba(140,201,240,.3); color: var(--marinho); }
   .badge.aniversario { background: rgba(245,206,102,.5); color: #7a5c00; }
@@ -92,11 +89,47 @@
   .cotacao-linha { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-top: 1px dashed rgba(30,58,95,.15); font-size: 13px; }
   .cotacao-erro { padding: 6px 0; border-top: 1px dashed rgba(30,58,95,.15); color: #c0392b; font-size: 12px; }
 
-  #ficha-cliente { display: none; }
-  .config-linha { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13.5px; }
-  .config-linha .chave { width: 220px; color: rgba(30,58,95,.7); }
-  .lista-item { padding: 10px 0; border-bottom: 1px dashed rgba(30,58,95,.1); font-size: 13.5px; }
-  .lista-item:last-child { border-bottom: none; }
+  /* funil de clientes */
+  .funil-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+  .funil-coluna { background: white; border-radius: 18px; padding: 14px; box-shadow: 0 4px 14px rgba(30,58,95,.05); border-top: 4px solid rgba(30,58,95,.15); min-height: 80px; }
+  .funil-coluna[data-estagio="ativo"] { border-top-color: #1a7a3a; }
+  .funil-coluna[data-estagio="aguardando"] { border-top-color: var(--amarelo); }
+  .funil-coluna[data-estagio="atrasado"] { border-top-color: #c0392b; }
+  .funil-coluna[data-estagio="cancelado"] { border-top-color: rgba(30,58,95,.3); }
+  .funil-coluna h4 { font-size: 13px; display: flex; justify-content: space-between; margin-bottom: 10px; }
+  .funil-card { background: var(--creme); border-radius: 12px; padding: 9px 11px; margin-bottom: 8px; font-size: 12.5px; cursor: pointer; }
+  .funil-card:hover { background: rgba(244,124,90,.1); }
+  .funil-card strong { display: block; font-size: 13px; }
+
+  /* form de precificação/envio — visual de formulário */
+  .form-secao { margin-bottom: 22px; }
+  .form-secao h4 { font-size: 14.5px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1.5px dashed rgba(30,58,95,.15); }
+  .campo-form { margin-bottom: 14px; }
+  .campo-form label { display: block; font-size: 12px; font-weight: 700; color: rgba(30,58,95,.7); text-transform: uppercase; letter-spacing: .02em; margin-bottom: 5px; }
+  .campo-form input { width: 100%; }
+  .linha-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+
+  /* cores e cupons — cards */
+  .cores-grade, .cupons-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .cor-card, .cupom-card { background: var(--creme); border-radius: 16px; padding: 14px; }
+  .cor-card-topo { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .cor-bolinha { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(30,58,95,.15); flex: 0 0 auto; }
+  .cor-card input, .cupom-card input, .cupom-card select { width: 100%; margin: 3px 0; font-size: 12.5px; padding: 8px 10px; }
+  .cor-card-acoes, .cupom-card-acoes { display: flex; gap: 6px; margin-top: 8px; }
+  .cor-card-acoes button, .cupom-card-acoes button { padding: 7px 12px; font-size: 12px; }
+  .cupom-codigo-tag { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 15px; }
+  .cupom-meta { font-size: 11.5px; color: rgba(30,58,95,.6); margin: 4px 0 8px; }
+
+  /* modal */
+  .modal-fundo { display: none; position: fixed; inset: 0; background: rgba(30,58,95,.5); z-index: 100; align-items: flex-start; justify-content: center; padding: 40px 20px; overflow-y: auto; }
+  .modal-fundo.aberto { display: flex; }
+  .modal-caixa { background: white; border-radius: 22px; max-width: 640px; width: 100%; padding: 28px; position: relative; }
+  .modal-fechar { position: absolute; top: 18px; right: 18px; background: rgba(30,58,95,.08); border: none; width: 34px; height: 34px; border-radius: 50%; font-size: 16px; cursor: pointer; color: var(--marinho); }
+  .ficha-secao { margin: 18px 0; }
+  .ficha-secao h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: rgba(30,58,95,.5); margin-bottom: 8px; }
+  .ficha-linha { font-size: 14.5px; margin: 4px 0; }
+  .btn-whatsapp { display: inline-flex; align-items: center; gap: 5px; background: #25D366; color: white; padding: 4px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 700; text-decoration: none; margin-left: 8px; }
+  .ficha-membro { background: var(--creme); border-radius: 10px; padding: 8px 12px; margin: 6px 0; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -117,10 +150,10 @@
       <div class="nav-item ativo" data-pagina="visao-geral" onclick="irPara('visao-geral')">Visão geral</div>
       <div class="nav-item" data-pagina="producao" onclick="irPara('producao')">Produção &amp; Envios</div>
       <div class="nav-item" data-pagina="assinaturas" onclick="irPara('assinaturas')">Assinaturas</div>
-      <div class="nav-item" data-pagina="clientes" onclick="irPara('clientes')">Cadastrar cliente</div>
+      <div class="nav-item" data-pagina="clientes" onclick="irPara('clientes')">Clientes</div>
 
       <div class="nav-grupo-titulo">De vez em quando</div>
-      <div class="nav-item" data-pagina="precos" onclick="irPara('precos')">Preços &amp; Configurações</div>
+      <div class="nav-item" data-pagina="precificacao" onclick="irPara('precificacao')">Precificação</div>
       <div class="nav-item" data-pagina="cores" onclick="irPara('cores')">Cores do Diário</div>
       <div class="nav-item" data-pagina="cupons" onclick="irPara('cupons')">Cupons</div>
       <div class="nav-item" data-pagina="melhor-envio" onclick="irPara('melhor-envio')">Melhor Envio</div>
@@ -133,7 +166,7 @@
 
       <!-- VISÃO GERAL -->
       <div class="pagina ativa" id="pagina-visao-geral">
-        <div class="topo-pagina"><h1>Visão geral</h1><p class="subtitulo">Um resumo rápido de como está tudo agora.</p></div>
+        <div class="topo-pagina"><div><h1>Visão geral</h1><p class="subtitulo">Um resumo rápido de como está tudo agora.</p></div></div>
         <div class="stats-grade" id="stats-grade">
           <div class="stat-card"><div class="stat-numero">—</div><div class="stat-label">Assinantes ativos</div></div>
           <div class="stat-card"><div class="stat-numero">—</div><div class="stat-label">Boxes enviadas esse mês</div></div>
@@ -143,7 +176,7 @@
 
       <!-- PRODUÇÃO & ENVIOS -->
       <div class="pagina" id="pagina-producao">
-        <div class="topo-pagina"><h1>Produção &amp; Envios</h1><p class="subtitulo">Da confirmação do pagamento até a caixinha sair pelo correio.</p></div>
+        <div class="topo-pagina"><div><h1>Produção &amp; Envios</h1><p class="subtitulo">Da confirmação do pagamento até a caixinha sair pelo correio.</p></div></div>
         <div class="kanban">
           <div class="kanban-coluna">
             <h3>Aguardando entrar em produção <span class="kanban-contagem" id="contagem-producao">0</span></h3>
@@ -160,54 +193,75 @@
 
       <!-- ASSINATURAS -->
       <div class="pagina" id="pagina-assinaturas">
-        <div class="topo-pagina"><h1>Assinaturas</h1><p class="subtitulo">Clica numa linha pra ver a ficha completa do cliente.</p></div>
+        <div class="topo-pagina"><div><h1>Assinaturas</h1><p class="subtitulo">Clica numa linha pra ver a ficha completa do cliente.</p></div></div>
         <button onclick="carregarAssinaturas()" class="secundario" style="margin-bottom:12px;">Atualizar lista</button>
         <table id="tabela-assinaturas">
           <thead><tr><th>Cliente</th><th>E-mail</th><th>Status assinatura</th><th>Último pagamento</th><th>Vencimento</th></tr></thead>
           <tbody></tbody>
         </table>
-        <div id="ficha-cliente" class="card"></div>
       </div>
 
-      <!-- CADASTRAR CLIENTE -->
+      <!-- CLIENTES (funil) -->
       <div class="pagina" id="pagina-clientes">
-        <div class="topo-pagina"><h1>Cadastrar cliente</h1></div>
-        <div class="card">
+        <div class="topo-pagina">
+          <div><h1>Clientes</h1><p class="subtitulo">Do cadastro até virar assinante — quem está em cada etapa.</p></div>
+          <button onclick="const f=document.getElementById('form-novo-cliente'); f.style.display = f.style.display==='none' ? 'block' : 'none';">+ Novo cliente</button>
+        </div>
+
+        <div class="card" id="form-novo-cliente" style="display:none;">
+          <h3 style="margin-bottom:12px;">Cadastrar cliente</h3>
           <input id="c-nome" placeholder="nome">
           <input id="c-email" placeholder="e-mail">
           <input id="c-cpf" placeholder="CPF">
           <input id="c-telefone" placeholder="telefone">
           <button onclick="cadastrarCliente()">Cadastrar</button>
-          <div id="resultado-cliente" style="margin-top:10px; font-size:12.5px; background:var(--creme); padding:10px; border-radius:10px; white-space:pre-wrap;"></div>
+          <div id="resultado-cliente" style="margin-top:10px; font-size:13.5px;"></div>
         </div>
+
+        <div class="funil-grade" id="funil-grade"></div>
       </div>
 
-      <!-- PREÇOS -->
-      <div class="pagina" id="pagina-precos">
-        <div class="topo-pagina"><h1>Preços &amp; Configurações</h1></div>
+      <!-- PRECIFICAÇÃO -->
+      <div class="pagina" id="pagina-precificacao">
+        <div class="topo-pagina"><div><h1>Precificação</h1><p class="subtitulo">O que define quanto cada assinante paga.</p></div></div>
         <div class="card">
-          <button onclick="carregarConfiguracoes()" class="secundario" style="margin-bottom:10px;">Carregar</button>
-          <div id="config-lista"></div>
+          <div class="form-secao">
+            <h4>Valores</h4>
+            <div class="linha-campos">
+              <div class="campo-form"><label>Assinatura mensal (R$)</label><input id="cfg-valor_base_assinatura"></div>
+              <div class="campo-form"><label>Por membro extra (R$)</label><input id="cfg-valor_por_membro_extra"></div>
+            </div>
+          </div>
+          <div class="form-secao">
+            <h4>Membros</h4>
+            <div class="linha-campos">
+              <div class="campo-form"><label>Inclusos no valor base</label><input id="cfg-membros_incluidos"></div>
+              <div class="campo-form"><label>Máximo por assinatura</label><input id="cfg-membros_maximo"></div>
+            </div>
+          </div>
+          <button onclick="salvarPrecificacao()">Salvar</button>
+          <span id="precificacao-status" style="margin-left:10px; font-size:13px; color:#1a7a3a;"></span>
         </div>
       </div>
 
       <!-- CORES -->
       <div class="pagina" id="pagina-cores">
-        <div class="topo-pagina"><h1>Cores do Diário</h1></div>
+        <div class="topo-pagina"><div><h1>Cores do Diário</h1><p class="subtitulo">Cores disponíveis pro disco e pro elástico, na hora de assinar.</p></div></div>
         <div class="card">
+          <h3 style="margin-bottom:12px; font-size:15px;">Nova cor</h3>
           <select id="cor-tipo"><option value="disco">Disco</option><option value="elastico">Elástico</option></select>
           <input id="cor-nome" placeholder="nome da cor">
           <input id="cor-hex" placeholder="#hex (opcional)">
-          <button onclick="cadastrarCor()">Cadastrar cor</button>
-          <button onclick="carregarCores()" class="secundario">Listar cores</button>
-          <div id="cores-lista" style="margin-top:12px;"></div>
+          <button onclick="cadastrarCor()">Cadastrar</button>
         </div>
+        <div class="cores-grade" id="cores-lista"></div>
       </div>
 
       <!-- CUPONS -->
       <div class="pagina" id="pagina-cupons">
-        <div class="topo-pagina"><h1>Cupons de desconto</h1></div>
+        <div class="topo-pagina"><div><h1>Cupons de desconto</h1></div></div>
         <div class="card">
+          <h3 style="margin-bottom:12px; font-size:15px;">Novo cupom</h3>
           <input id="cupom-codigo" placeholder="código">
           <input id="cupom-desconto" placeholder="% desconto" type="number">
           <select id="cupom-aplicacao">
@@ -216,27 +270,70 @@
           </select>
           <input id="cupom-usos" placeholder="usos máximos (opcional)" type="number">
           <input id="cupom-validade" placeholder="validade" type="date">
-          <button onclick="cadastrarCupom()">Cadastrar cupom</button>
-          <button onclick="carregarCupons()" class="secundario">Listar cupons</button>
-          <div id="cupons-lista" style="margin-top:12px;"></div>
+          <button onclick="cadastrarCupom()">Cadastrar</button>
         </div>
+        <div class="cupons-grade" id="cupons-lista"></div>
       </div>
 
       <!-- MELHOR ENVIO -->
       <div class="pagina" id="pagina-melhor-envio">
-        <div class="topo-pagina"><h1>Integração — Melhor Envio</h1><p class="subtitulo">Precisa autorizar uma vez pra gerar etiquetas depois. Renova sozinho a cada 30 dias — só precisa clicar de novo se aparecer erro de autorização.</p></div>
+        <div class="topo-pagina"><div><h1>Melhor Envio</h1><p class="subtitulo">Autorização da conta + dados usados pra cotar e gerar etiqueta.</p></div></div>
         <div class="card">
-          <button onclick="window.location.href='/admin/melhor-envio/autorizar'">Autorizar Melhor Envio</button>
-          <span id="melhor-envio-status" style="margin-left:10px; font-size:13px;"></span>
-          <br><br>
-          <button class="secundario" onclick="puxarRemetente()">Puxar dados do remetente da minha conta</button>
-          <div id="remetente-resultado" style="font-size:12px; margin-top:10px;"></div>
+          <div class="form-secao">
+            <h4>Autorização</h4>
+            <p class="subtitulo" style="margin-top:0;">Renova sozinho a cada 30 dias — só precisa clicar de novo se aparecer erro.</p>
+            <button onclick="window.location.href='/admin/melhor-envio/autorizar'">Autorizar Melhor Envio</button>
+            <span id="melhor-envio-status" style="margin-left:10px; font-size:13px;"></span>
+            <br><br>
+            <button class="secundario" onclick="puxarRemetente()">Puxar dados do remetente da minha conta</button>
+            <div id="remetente-resultado" style="font-size:12px; margin-top:10px;"></div>
+          </div>
+
+          <div class="form-secao">
+            <h4>Dimensões e peso padrão da caixa</h4>
+            <div class="linha-campos">
+              <div class="campo-form"><label>Altura (cm)</label><input id="cfg-caixa_altura_cm"></div>
+              <div class="campo-form"><label>Largura (cm)</label><input id="cfg-caixa_largura_cm"></div>
+              <div class="campo-form"><label>Comprimento (cm)</label><input id="cfg-caixa_comprimento_cm"></div>
+              <div class="campo-form"><label>Peso padrão (kg)</label><input id="cfg-caixa_peso_padrao_kg"></div>
+            </div>
+          </div>
+
+          <div class="form-secao">
+            <h4>Valor declarado do seguro</h4>
+            <div class="campo-form" style="max-width:200px;"><label>Valor (R$)</label><input id="cfg-valor_declarado_seguro"></div>
+          </div>
+
+          <div class="form-secao">
+            <h4>Dados do remetente</h4>
+            <div class="linha-campos">
+              <div class="campo-form"><label>Nome</label><input id="cfg-remetente_nome"></div>
+              <div class="campo-form"><label>CPF/CNPJ</label><input id="cfg-remetente_documento"></div>
+              <div class="campo-form"><label>Telefone</label><input id="cfg-remetente_telefone"></div>
+              <div class="campo-form"><label>E-mail</label><input id="cfg-remetente_email"></div>
+            </div>
+          </div>
+
+          <div class="form-secao">
+            <h4>Endereço de origem</h4>
+            <div class="linha-campos">
+              <div class="campo-form"><label>CEP</label><input id="cfg-cep_origem"></div>
+              <div class="campo-form"><label>Rua</label><input id="cfg-remetente_endereco"></div>
+              <div class="campo-form"><label>Número</label><input id="cfg-remetente_numero"></div>
+              <div class="campo-form"><label>Bairro</label><input id="cfg-remetente_bairro"></div>
+              <div class="campo-form"><label>Cidade</label><input id="cfg-remetente_cidade"></div>
+              <div class="campo-form"><label>UF</label><input id="cfg-remetente_uf"></div>
+            </div>
+          </div>
+
+          <button onclick="salvarConfigEnvio()">Salvar</button>
+          <span id="envio-config-status" style="margin-left:10px; font-size:13px; color:#1a7a3a;"></span>
         </div>
       </div>
 
       <!-- ZONA DE TESTE -->
       <div class="pagina" id="pagina-zona-teste">
-        <div class="topo-pagina"><h1 style="color:#c0392b;">⚠️ Zona de teste</h1><p class="subtitulo">Apaga todos os clientes, assinaturas, pagamentos, membros e endereços — pra recomeçar do zero. Cores, cupons e configurações de preço NÃO são apagados. Isso é definitivo, sem volta.</p></div>
+        <div class="topo-pagina"><div><h1 style="color:#c0392b;">⚠️ Zona de teste</h1><p class="subtitulo">Apaga todos os clientes, assinaturas, pagamentos, membros e endereços — pra recomeçar do zero. Cores, cupons e configurações NÃO são apagados. Isso é definitivo, sem volta.</p></div></div>
         <button class="perigo" onclick="resetarTudo()">Apagar tudo e recomeçar</button>
       </div>
 
@@ -244,11 +341,23 @@
   </div>
 </div>
 
+<!-- MODAL FICHA DO CLIENTE -->
+<div class="modal-fundo" id="modal-ficha" onclick="if(event.target===this) fecharFicha()">
+  <div class="modal-caixa">
+    <button class="modal-fechar" onclick="fecharFicha()">✕</button>
+    <div id="ficha-conteudo"></div>
+  </div>
+</div>
+
 <script>
+let clienteFichaAtual = null;
+let modoEdicaoFicha = false;
+
 function irPara(pagina) {
   document.querySelectorAll('.pagina').forEach((p) => p.classList.remove('ativa'));
   document.getElementById('pagina-' + pagina).classList.add('ativa');
   document.querySelectorAll('.nav-item').forEach((n) => n.classList.toggle('ativo', n.dataset.pagina === pagina));
+  if (pagina === 'clientes') carregarFunil();
 }
 
 (function () {
@@ -278,6 +387,9 @@ async function login() {
     carregarAssinaturas();
     carregarProducao();
     carregarEnvios();
+    carregarConfiguracoes();
+    carregarCores();
+    carregarCupons();
   } else {
     document.getElementById('erro-login').textContent = 'Senha incorreta.';
   }
@@ -287,6 +399,13 @@ function formatarData(dataISO) {
   if (!dataISO) return '-';
   const [ano, mes, dia] = dataISO.slice(0, 10).split('-');
   return `${dia}/${mes}/${ano}`;
+}
+
+function linkWhatsapp(telefone) {
+  const digitos = (telefone || '').replace(/\D/g, '');
+  if (!digitos) return null;
+  const numero = digitos.startsWith('55') ? digitos : '55' + digitos;
+  return `https://wa.me/${numero}`;
 }
 
 async function carregarVisaoGeral() {
@@ -302,10 +421,7 @@ async function carregarVisaoGeral() {
 
 function listaMembrosHtml(membros) {
   const titular = '<span>titular</span>';
-  const extras = membros.map((m) => {
-    const nome = m.aniversario_mes ? `<span class="aniversariante">🎂 ${m.nome}</span>` : m.nome;
-    return nome;
-  });
+  const extras = membros.map((m) => m.aniversario_mes ? `<span class="aniversariante">🎂 ${m.nome}</span>` : m.nome);
   return [titular, ...extras].join(' · ');
 }
 
@@ -324,7 +440,7 @@ async function carregarEnvios() {
     <div id="envio-${b.id}" class="box-card card-envio">
       <div class="box-card-topo">
         <div>
-          <div class="box-card-nome">${b.nome}</div>
+          <div class="box-card-nome" onclick="verFicha(${b.cliente_id})">${b.nome}</div>
           <div style="font-size:12px; color:rgba(30,58,95,.6);">${b.email}${!b.cep ? ' · <span style="color:#c0392b;">sem endereço!</span>' : ''}</div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
@@ -359,10 +475,7 @@ async function marcarEnviadoManual(boxId) {
     body: JSON.stringify({ codigoRastreio, enviarEmail }),
   });
   const dados = await res.json();
-  if (!res.ok) {
-    alert(dados.erro || 'Erro ao corrigir');
-    return;
-  }
+  if (!res.ok) { alert(dados.erro || 'Erro ao corrigir'); return; }
   alert('Registrado.');
   document.getElementById(`envio-${boxId}`).remove();
   carregarVisaoGeral();
@@ -392,15 +505,12 @@ async function cotarFrete(boxId) {
     return;
   }
   div.innerHTML = dados.map((c) => {
-    if (c.error) {
-      return `<div class="cotacao-erro">${c.company?.name || c.name || 'Transportadora'}: ${c.error}</div>`;
-    }
+    if (c.error) return `<div class="cotacao-erro">${c.company?.name || c.name || 'Transportadora'}: ${c.error}</div>`;
     return `
     <div class="cotacao-linha">
       <span>${c.company.name} — ${c.name} (${c.delivery_time} dias) — R$ ${Number(c.price).toFixed(2)}</span>
       <button onclick='gerarEtiqueta(${boxId}, ${c.id})'>Selecionar</button>
-    </div>
-  `;
+    </div>`;
   }).join('');
 }
 
@@ -419,10 +529,7 @@ async function gerarEtiqueta(boxId, servicoId) {
     body: JSON.stringify(corpo),
   });
   const dados = await res.json();
-  if (!res.ok) {
-    alert(dados.erro + (dados.detalhe ? '\n' + dados.detalhe : ''));
-    return;
-  }
+  if (!res.ok) { alert(dados.erro + (dados.detalhe ? '\n' + dados.detalhe : '')); return; }
   alert(`Etiqueta gerada! Rastreio: ${dados.codigoRastreio || '(sem código ainda)'}`);
   if (dados.linkImpressao) window.open(dados.linkImpressao, '_blank');
   document.getElementById(`envio-${boxId}`).remove();
@@ -438,7 +545,7 @@ async function puxarRemetente() {
     div.innerHTML = `<span style="color:#c0392b;">${dados.erro}${dados.detalhe ? ' — ' + dados.detalhe : ''}</span>`;
     return;
   }
-  div.innerHTML = `<span style="color:#1a7a3a;">✅ ${dados.mensagem}</span><pre style="white-space:pre-wrap; font-size:11px; background:var(--creme); padding:8px; margin-top:6px; border-radius:8px;">${JSON.stringify(dados.valores, null, 2)}</pre>`;
+  div.innerHTML = `<span style="color:#1a7a3a;">✅ ${dados.mensagem}</span>`;
   carregarConfiguracoes();
 }
 
@@ -455,7 +562,7 @@ async function carregarProducao() {
     <div class="box-card">
       <div class="box-card-topo">
         <div>
-          <div class="box-card-nome">${c.nome}</div>
+          <div class="box-card-nome" onclick="verFicha(${c.cliente_id})">${c.nome}</div>
           <div style="font-size:12px; color:rgba(30,58,95,.6);">${c.email}</div>
         </div>
       </div>
@@ -502,11 +609,25 @@ async function carregarAssinaturas() {
 async function verFicha(clienteId) {
   const res = await fetch(`/admin/clientes/${clienteId}/ficha`);
   const dados = await res.json();
-  const div = document.getElementById('ficha-cliente');
+  clienteFichaAtual = { clienteId, dados };
+  modoEdicaoFicha = false;
+  renderizarFicha();
+  document.getElementById('modal-ficha').classList.add('aberto');
+}
+
+function fecharFicha() {
+  document.getElementById('modal-ficha').classList.remove('aberto');
+  clienteFichaAtual = null;
+}
+
+function renderizarFicha() {
+  const { dados } = clienteFichaAtual;
+  const div = document.getElementById('ficha-conteudo');
+  const wa = linkWhatsapp(dados.cliente.telefone);
 
   const membrosHtml = dados.membrosFamilia.length
-    ? dados.membrosFamilia.map((m) => `<li>${m.nome}${m.genero ? ' (' + m.genero + ')' : ''}${m.data_nascimento ? ' — ' + formatarData(m.data_nascimento) : ''}</li>`).join('')
-    : '<li>Nenhum membro cadastrado</li>';
+    ? dados.membrosFamilia.map((m) => `<div class="ficha-membro">${m.nome}${m.genero ? ' · ' + m.genero : ''}${m.data_nascimento ? ' · ' + formatarData(m.data_nascimento) : ''}</div>`).join('')
+    : '<p class="subtitulo">Nenhum membro cadastrado</p>';
 
   const end = dados.endereco;
   const enderecoHtml = end
@@ -514,19 +635,103 @@ async function verFicha(clienteId) {
     : 'Nenhum endereço cadastrado';
 
   const a = dados.assinatura;
-  const personalizacaoHtml = a
-    ? `Disco: ${a.disco_nome || '-'} · Elástico: ${a.elastico_nome || '-'}`
-    : 'Sem assinatura ainda';
+  const personalizacaoHtml = a ? `Disco: ${a.disco_nome || '-'} · Elástico: ${a.elastico_nome || '-'}` : 'Sem assinatura ainda';
 
-  div.style.display = 'block';
-  div.innerHTML = `
-    <h2 style="margin-top:0;">${dados.cliente.nome}</h2>
-    <p>${dados.cliente.email} · ${dados.cliente.telefone || 'sem telefone'} · CPF ${dados.cliente.cpf || '-'}</p>
-    <p><strong>Endereço:</strong> ${enderecoHtml}</p>
-    <p><strong>Personalização do diário:</strong> ${personalizacaoHtml}</p>
-    <p><strong>Membros da família:</strong></p>
-    <ul>${membrosHtml}</ul>
-  `;
+  if (!modoEdicaoFicha) {
+    div.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; padding-right:30px;">
+        <h2>${dados.cliente.nome}</h2>
+        <button class="secundario" onclick="modoEdicaoFicha = true; renderizarFicha();">Editar</button>
+      </div>
+      <div class="ficha-linha">${dados.cliente.email}</div>
+      <div class="ficha-linha">${dados.cliente.telefone || 'sem telefone'}${wa ? `<a class="btn-whatsapp" href="${wa}" target="_blank">💬 WhatsApp</a>` : ''}</div>
+      <div class="ficha-linha">CPF ${dados.cliente.cpf || '-'}</div>
+
+      <div class="ficha-secao">
+        <h4>Endereço</h4>
+        <div class="ficha-linha">${enderecoHtml}</div>
+      </div>
+
+      <div class="ficha-secao">
+        <h4>Assinatura</h4>
+        <div class="ficha-linha">${personalizacaoHtml}</div>
+        <div class="ficha-linha">Box inicial (antes de entrar no sistema): #${a?.box_inicial ?? 0}</div>
+      </div>
+
+      <div class="ficha-secao">
+        <h4>Membros da família</h4>
+        ${membrosHtml}
+      </div>
+
+      <div class="ficha-secao">
+        <h4>Comentários</h4>
+        <p style="font-size:13.5px; white-space:pre-wrap;">${dados.cliente.comentarios || '<span class="subtitulo" style="margin:0;">Nenhum comentário ainda</span>'}</p>
+      </div>
+    `;
+  } else {
+    div.innerHTML = `
+      <div style="padding-right:30px;">
+        <h2 style="margin-bottom:14px;">Editando ${dados.cliente.nome}</h2>
+        <div class="campo-form"><label>Nome</label><input id="edit-nome" value="${dados.cliente.nome}" style="width:100%;"></div>
+        <div class="campo-form"><label>Telefone</label><input id="edit-telefone" value="${dados.cliente.telefone || ''}" style="width:100%;"></div>
+        <div class="campo-form"><label>CPF</label><input id="edit-cpf" value="${dados.cliente.cpf || ''}" style="width:100%;"></div>
+        ${a ? `<div class="campo-form"><label>Box inicial (antes de entrar no sistema)</label><input id="edit-box-inicial" type="number" value="${a.box_inicial ?? 0}" style="width:100%;"></div>` : ''}
+        <div class="campo-form"><label>Comentários</label><textarea id="edit-comentarios" rows="4" style="width:100%;">${dados.cliente.comentarios || ''}</textarea></div>
+        <button onclick="salvarEdicaoFicha()">Salvar</button>
+        <button class="secundario" onclick="modoEdicaoFicha = false; renderizarFicha();">Cancelar</button>
+      </div>
+    `;
+  }
+}
+
+async function salvarEdicaoFicha() {
+  const { clienteId, dados } = clienteFichaAtual;
+  const nome = document.getElementById('edit-nome').value;
+  const telefone = document.getElementById('edit-telefone').value;
+  const cpf = document.getElementById('edit-cpf').value;
+  const comentarios = document.getElementById('edit-comentarios').value;
+
+  await fetch(`/admin/clientes/${clienteId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nome, telefone, cpf, comentarios }),
+  });
+
+  const boxInicialInput = document.getElementById('edit-box-inicial');
+  if (boxInicialInput && dados.assinatura) {
+    await fetch(`/admin/assinaturas/${dados.assinatura.id}/box-inicial`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ boxInicial: boxInicialInput.value }),
+    });
+  }
+
+  modoEdicaoFicha = false;
+  await verFicha(clienteId);
+  carregarAssinaturas();
+  carregarEnvios();
+}
+
+async function carregarFunil() {
+  const res = await fetch('/admin/funil');
+  const dados = await res.json();
+  const colunas = [
+    ['prospeccao', 'Prospecção (sem assinatura)'],
+    ['aguardando', 'Aguardando pagamento'],
+    ['ativo', 'Ativo'],
+    ['atrasado', 'Atrasado'],
+    ['cancelado', 'Cancelado/outro'],
+  ];
+  document.getElementById('funil-grade').innerHTML = colunas.map(([chave, titulo]) => `
+    <div class="funil-coluna" data-estagio="${chave}">
+      <h4>${titulo} <span class="kanban-contagem">${dados[chave].length}</span></h4>
+      ${dados[chave].map((c) => `
+        <div class="funil-card" onclick="verFicha(${c.id})">
+          <strong>${c.nome}</strong>${c.email}
+        </div>
+      `).join('') || '<p class="subtitulo" style="margin:0;">Vazio</p>'}
+    </div>
+  `).join('');
 }
 
 async function cadastrarCliente() {
@@ -540,31 +745,53 @@ async function cadastrarCliente() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ nome, email, cpf, telefone }),
   });
-  const texto = await res.text();
-  document.getElementById('resultado-cliente').textContent = 'Status: ' + res.status + '\n' + texto;
+  const dados = await res.json();
+  const resultadoEl = document.getElementById('resultado-cliente');
+  if (res.ok) {
+    resultadoEl.innerHTML = `<span style="color:#1a7a3a;">✅ ${dados.mensagem}: ${dados.cliente.nome}</span>`;
+    ['c-nome', 'c-email', 'c-cpf', 'c-telefone'].forEach((id) => document.getElementById(id).value = '');
+    carregarFunil();
+  } else {
+    resultadoEl.innerHTML = `<span style="color:#c0392b;">❌ ${dados.erro}</span>`;
+  }
 }
+
+const CAMPOS_PRECIFICACAO = ['valor_base_assinatura', 'valor_por_membro_extra', 'membros_incluidos', 'membros_maximo'];
+const CAMPOS_ENVIO = ['caixa_altura_cm', 'caixa_largura_cm', 'caixa_comprimento_cm', 'caixa_peso_padrao_kg',
+  'valor_declarado_seguro', 'remetente_nome', 'remetente_documento', 'remetente_telefone', 'remetente_email',
+  'cep_origem', 'remetente_endereco', 'remetente_numero', 'remetente_bairro', 'remetente_cidade', 'remetente_uf'];
 
 async function carregarConfiguracoes() {
   const res = await fetch('/admin/configuracoes');
   const dados = await res.json();
-  const div = document.getElementById('config-lista');
-  div.innerHTML = dados.map((c) => `
-    <div class="config-linha">
-      <span class="chave">${c.chave}</span>
-      <input value="${c.valor}" id="cfg-${c.chave}">
-      <button class="secundario" onclick="salvarConfig('${c.chave}')">Salvar</button>
-    </div>
-  `).join('');
+  dados.forEach((c) => {
+    const input = document.getElementById(`cfg-${c.chave}`);
+    if (input) input.value = c.valor;
+  });
 }
 
-async function salvarConfig(chave) {
-  const valor = document.getElementById(`cfg-${chave}`).value;
-  await fetch(`/admin/configuracoes/${chave}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ valor }),
-  });
-  carregarConfiguracoes();
+async function salvarPrecificacao() {
+  for (const chave of CAMPOS_PRECIFICACAO) {
+    const valor = document.getElementById(`cfg-${chave}`).value;
+    await fetch(`/admin/configuracoes/${chave}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ valor }),
+    });
+  }
+  const status = document.getElementById('precificacao-status');
+  status.textContent = '✅ Salvo';
+  setTimeout(() => status.textContent = '', 2500);
+}
+
+async function salvarConfigEnvio() {
+  for (const chave of CAMPOS_ENVIO) {
+    const valor = document.getElementById(`cfg-${chave}`).value;
+    await fetch(`/admin/configuracoes/${chave}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ valor }),
+    });
+  }
+  const status = document.getElementById('envio-config-status');
+  status.textContent = '✅ Salvo';
+  setTimeout(() => status.textContent = '', 2500);
 }
 
 async function cadastrarCor() {
@@ -572,10 +799,10 @@ async function cadastrarCor() {
   const nome = document.getElementById('cor-nome').value;
   const cor_hex = document.getElementById('cor-hex').value;
   await fetch('/admin/cores', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tipo, nome, cor_hex }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, nome, cor_hex }),
   });
+  document.getElementById('cor-nome').value = '';
+  document.getElementById('cor-hex').value = '';
   carregarCores();
 }
 
@@ -584,18 +811,44 @@ async function carregarCores() {
   const dados = await res.json();
   const div = document.getElementById('cores-lista');
   div.innerHTML = dados.map((c) => `
-    <div class="lista-item">
-      #${c.id} [${c.tipo}] ${c.nome} ${c.cor_hex || ''} —
-      <label><input type="checkbox" ${c.disponivel ? 'checked' : ''} onchange="mudarDisponibilidade(${c.id}, this.checked)"> disponível</label>
+    <div class="cor-card" id="cor-${c.id}">
+      <div class="cor-card-topo">
+        <div class="cor-bolinha" style="background:${c.cor_hex || '#ccc'};"></div>
+        <span style="font-size:11px; text-transform:uppercase; color:rgba(30,58,95,.5); font-weight:700;">${c.tipo}</span>
+      </div>
+      <input id="cor-nome-${c.id}" value="${c.nome}">
+      <input id="cor-hex-${c.id}" value="${c.cor_hex || ''}" placeholder="#hex">
+      <label style="font-size:12px; display:flex; align-items:center; gap:6px; margin-top:6px;">
+        <input type="checkbox" style="width:auto;" ${c.disponivel ? 'checked' : ''} onchange="mudarDisponibilidade(${c.id}, this.checked)"> disponível
+      </label>
+      <div class="cor-card-acoes">
+        <button onclick="salvarCor(${c.id})">Salvar</button>
+        <button class="secundario" onclick="apagarCor(${c.id})">Apagar</button>
+      </div>
     </div>
   `).join('');
 }
 
+async function salvarCor(id) {
+  const nome = document.getElementById(`cor-nome-${id}`).value;
+  const cor_hex = document.getElementById(`cor-hex-${id}`).value;
+  await fetch(`/admin/cores/${id}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome, cor_hex }),
+  });
+  carregarCores();
+}
+
+async function apagarCor(id) {
+  if (!confirm('Apagar essa cor?')) return;
+  const res = await fetch(`/admin/cores/${id}`, { method: 'DELETE' });
+  const dados = await res.json();
+  if (!res.ok) { alert(dados.erro); return; }
+  carregarCores();
+}
+
 async function mudarDisponibilidade(id, disponivel) {
   await fetch(`/admin/cores/${id}/disponibilidade`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ disponivel }),
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ disponivel }),
   });
 }
 
@@ -606,10 +859,11 @@ async function cadastrarCupom() {
   const usos_maximos = document.getElementById('cupom-usos').value || null;
   const validade_ate = document.getElementById('cupom-validade').value || null;
   await fetch('/admin/cupons', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ codigo, desconto_percentual, aplicacao, usos_maximos, validade_ate }),
   });
+  document.getElementById('cupom-codigo').value = '';
+  document.getElementById('cupom-desconto').value = '';
   carregarCupons();
 }
 
@@ -618,20 +872,51 @@ async function carregarCupons() {
   const dados = await res.json();
   const div = document.getElementById('cupons-lista');
   div.innerHTML = dados.map((c) => `
-    <div class="lista-item">
-      <strong>${c.codigo}</strong> — ${c.desconto_percentual}% — ${c.aplicacao} —
-      usos: ${c.usos_atuais}${c.usos_maximos ? '/' + c.usos_maximos : ''} —
-      validade: ${formatarData(c.validade_ate)} —
-      <label><input type="checkbox" ${c.ativo ? 'checked' : ''} onchange="mudarCupomAtivo(${c.id}, this.checked)"> ativo</label>
+    <div class="cupom-card" id="cupom-${c.id}">
+      <div class="cupom-codigo-tag">${c.codigo}</div>
+      <div class="cupom-meta">usos: ${c.usos_atuais}${c.usos_maximos ? '/' + c.usos_maximos : ' (ilimitado)'}</div>
+      <label style="font-size:11px;">Desconto (%)</label>
+      <input id="cupom-desconto-${c.id}" type="number" value="${c.desconto_percentual}">
+      <label style="font-size:11px;">Aplicação</label>
+      <select id="cupom-aplicacao-${c.id}">
+        <option value="PRIMEIRO_PAGAMENTO" ${c.aplicacao === 'PRIMEIRO_PAGAMENTO' ? 'selected' : ''}>Só primeiro pagamento</option>
+        <option value="TODOS_OS_MESES" ${c.aplicacao === 'TODOS_OS_MESES' ? 'selected' : ''}>Todos os meses</option>
+      </select>
+      <label style="font-size:11px;">Validade</label>
+      <input id="cupom-validade-${c.id}" type="date" value="${c.validade_ate ? c.validade_ate.slice(0,10) : ''}">
+      <label style="font-size:12px; display:flex; align-items:center; gap:6px; margin-top:6px;">
+        <input type="checkbox" style="width:auto;" ${c.ativo ? 'checked' : ''} onchange="mudarCupomAtivo(${c.id}, this.checked)"> ativo
+      </label>
+      <div class="cupom-card-acoes">
+        <button onclick="salvarCupom(${c.id})">Salvar</button>
+        <button class="secundario" onclick="apagarCupom(${c.id})">Apagar</button>
+      </div>
     </div>
   `).join('');
 }
 
+async function salvarCupom(id) {
+  const desconto_percentual = document.getElementById(`cupom-desconto-${id}`).value;
+  const aplicacao = document.getElementById(`cupom-aplicacao-${id}`).value;
+  const validade_ate = document.getElementById(`cupom-validade-${id}`).value || null;
+  await fetch(`/admin/cupons/${id}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ desconto_percentual, aplicacao, validade_ate }),
+  });
+  carregarCupons();
+}
+
+async function apagarCupom(id) {
+  if (!confirm('Apagar esse cupom?')) return;
+  const res = await fetch(`/admin/cupons/${id}`, { method: 'DELETE' });
+  const dados = await res.json();
+  if (!res.ok) { alert(dados.erro); return; }
+  carregarCupons();
+}
+
 async function mudarCupomAtivo(id, ativo) {
   await fetch(`/admin/cupons/${id}/ativo`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ativo }),
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ativo }),
   });
 }
 

@@ -106,7 +106,8 @@ router.get('/visao-geral', async (req, res) => {
 router.get('/boxes/aguardando', async (req, res) => {
   try {
     const boxes = await pool.query(`
-      SELECT b.id, b.mes_referencia, c.id AS cliente_id, c.nome, c.email, e.cep
+      SELECT b.id, b.mes_referencia, c.id AS cliente_id, c.nome, c.email, e.cep,
+             COALESCE((SELECT box_inicial FROM assinaturas WHERE cliente_id = c.id ORDER BY data_inicio DESC LIMIT 1), 0) AS box_inicial
       FROM boxes_recebidas b
       JOIN clientes c ON c.id = b.cliente_id
       LEFT JOIN enderecos e ON e.cliente_id = c.id AND e.padrao = true
@@ -128,7 +129,7 @@ router.get('/boxes/aguardando', async (req, res) => {
       );
       resultado.push({
         ...box,
-        numeroBox: Number(numero.rows[0].n),
+        numeroBox: box.box_inicial + Number(numero.rows[0].n),
         membros: membros.rows,
         totalMembros: 1 + membros.rows.length,
       });
@@ -464,6 +465,30 @@ router.put('/cores/:id/disponibilidade', async (req, res) => {
   }
 });
 
+router.put('/cores/:id', async (req, res) => {
+  const { nome, cor_hex } = req.body;
+  try {
+    await pool.query('UPDATE cores_diario SET nome = $1, cor_hex = $2 WHERE id = $3', [nome, cor_hex || null, req.params.id]);
+    res.json({ mensagem: 'Cor atualizada' });
+  } catch (err) {
+    console.error('Erro ao editar cor:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+router.delete('/cores/:id', async (req, res) => {
+  try {
+    await pool.query('DELETE FROM cores_diario WHERE id = $1', [req.params.id]);
+    res.json({ mensagem: 'Cor apagada' });
+  } catch (err) {
+    if (err.code === '23503') {
+      return res.status(409).json({ erro: 'Essa cor já foi usada em alguma assinatura — marca como indisponível em vez de apagar' });
+    }
+    console.error('Erro ao apagar cor:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
 // Cupons de desconto
 router.get('/cupons', async (req, res) => {
   try {
@@ -510,6 +535,33 @@ router.put('/cupons/:id/ativo', async (req, res) => {
   }
 });
 
+router.put('/cupons/:id', async (req, res) => {
+  const { desconto_percentual, aplicacao, usos_maximos, validade_ate } = req.body;
+  try {
+    await pool.query(
+      `UPDATE cupons SET desconto_percentual = $1, aplicacao = $2, usos_maximos = $3, validade_ate = $4 WHERE id = $5`,
+      [desconto_percentual, aplicacao, usos_maximos || null, validade_ate || null, req.params.id]
+    );
+    res.json({ mensagem: 'Cupom atualizado' });
+  } catch (err) {
+    console.error('Erro ao editar cupom:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+router.delete('/cupons/:id', async (req, res) => {
+  try {
+    await pool.query('DELETE FROM cupons WHERE id = $1', [req.params.id]);
+    res.json({ mensagem: 'Cupom apagado' });
+  } catch (err) {
+    if (err.code === '23503') {
+      return res.status(409).json({ erro: 'Esse cupom já foi usado em alguma assinatura — desativa em vez de apagar' });
+    }
+    console.error('Erro ao apagar cupom:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
 // Apaga TODOS os dados de clientes e tudo que depende deles (assinaturas,
 // pagamentos, membros, endereços, checkouts pendentes). NÃO apaga cores,
 // cupons nem configurações — isso é config do produto, não dado de teste.
@@ -529,7 +581,7 @@ router.get('/clientes/:id/ficha', async (req, res) => {
   const clienteId = req.params.id;
   try {
     const cliente = await pool.query(
-      'SELECT id, nome, email, telefone, cpf FROM clientes WHERE id = $1',
+      'SELECT id, nome, email, telefone, cpf, comentarios FROM clientes WHERE id = $1',
       [clienteId]
     );
     if (cliente.rows.length === 0) return res.status(404).json({ erro: 'Cliente não encontrado' });
@@ -543,7 +595,7 @@ router.get('/clientes/:id/ficha', async (req, res) => {
       [clienteId]
     );
     const assinatura = await pool.query(`
-      SELECT a.id, a.status, a.data_inicio, a.proxima_cobranca,
+      SELECT a.id, a.status, a.data_inicio, a.proxima_cobranca, a.box_inicial,
              disco.nome AS disco_nome, elastico.nome AS elastico_nome
       FROM assinaturas a
       LEFT JOIN cores_diario disco ON disco.id = a.disco_cor_id
@@ -564,4 +616,64 @@ router.get('/clientes/:id/ficha', async (req, res) => {
   }
 });
 
+// Editar dados do cliente (nome/telefone/cpf/comentários) direto na ficha
+router.put('/clientes/:id', async (req, res) => {
+  const { nome, telefone, cpf, comentarios } = req.body;
+  try {
+    await pool.query(
+      `UPDATE clientes SET nome = COALESCE($1, nome), telefone = $2, cpf = $3, comentarios = $4 WHERE id = $5`,
+      [nome, telefone || null, cpf || null, comentarios || null, req.params.id]
+    );
+    res.json({ mensagem: 'Cliente atualizado' });
+  } catch (err) {
+    console.error('Erro ao editar cliente:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+// Ajusta em qual "box número" o assinante já estava antes de entrar no
+// sistema — pra quem já vinha de antes (ex: já estava na box 4, entra
+// aqui com box_inicial = 3, assim a próxima já conta como a 5ª)
+router.put('/assinaturas/:id/box-inicial', async (req, res) => {
+  const { boxInicial } = req.body;
+  try {
+    await pool.query('UPDATE assinaturas SET box_inicial = $1 WHERE id = $2', [Number(boxInicial) || 0, req.params.id]);
+    res.json({ mensagem: 'Box inicial atualizada' });
+  } catch (err) {
+    console.error('Erro ao atualizar box inicial:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+// Funil: agrupa os clientes por estágio (prospecção → aguardando
+// pagamento → ativo → atrasado → cancelado), pra dar pra acompanhar
+// quem já converteu e quem ainda está só cadastrado
+router.get('/funil', async (req, res) => {
+  try {
+    const resultado = await pool.query(`
+      SELECT c.id, c.nome, c.email, c.telefone, c.criado_em,
+             a.status AS status_assinatura
+      FROM clientes c
+      LEFT JOIN LATERAL (
+        SELECT status FROM assinaturas WHERE cliente_id = c.id ORDER BY data_inicio DESC LIMIT 1
+      ) a ON true
+      ORDER BY c.criado_em DESC
+    `);
+    const estagios = { prospeccao: [], aguardando: [], ativo: [], atrasado: [], cancelado: [] };
+    resultado.rows.forEach((c) => {
+      if (!c.status_assinatura) estagios.prospeccao.push(c);
+      else if (c.status_assinatura === 'AGUARDANDO_PAGAMENTO') estagios.aguardando.push(c);
+      else if (c.status_assinatura === 'ACTIVE') estagios.ativo.push(c);
+      else if (c.status_assinatura === 'ATRASADA') estagios.atrasado.push(c);
+      else estagios.cancelado.push(c);
+    });
+    res.json(estagios);
+  } catch (err) {
+    console.error('Erro ao montar funil:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
 module.exports = router;
+
+
