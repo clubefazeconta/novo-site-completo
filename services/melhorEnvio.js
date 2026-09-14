@@ -10,7 +10,7 @@ const ESCOPOS = [
   'cart-read', 'cart-write',
   'shipping-calculate', 'shipping-checkout', 'shipping-generate',
   'shipping-preview', 'shipping-print', 'shipping-tracking', 'shipping-companies',
-  'ecommerce-shipping',
+  'ecommerce-shipping', 'users-read', 'orders-read',
 ].join(' ');
 
 function urlCallback() {

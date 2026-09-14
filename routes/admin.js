@@ -111,12 +111,14 @@ router.post('/boxes/:boxId/cotar', async (req, res) => {
     `, [req.params.boxId]);
     if (!box.rows[0]?.cep) return res.status(400).json({ erro: 'Cliente sem endereço cadastrado' });
 
-    const config = await pool.query("SELECT chave, valor FROM configuracoes WHERE chave = 'cep_origem'");
-    const cepOrigem = config.rows[0]?.valor;
+    const config = await pool.query("SELECT chave, valor FROM configuracoes WHERE chave IN ('cep_origem', 'valor_declarado_seguro')");
+    const cfgMap = Object.fromEntries(config.rows.map((r) => [r.chave, r.valor]));
+    const cepOrigem = cfgMap.cep_origem;
     if (!cepOrigem) return res.status(400).json({ erro: 'Configure o CEP de origem antes de cotar' });
 
     const cotacoes = await cotarFrete({
-      cepOrigem, cepDestino: box.rows[0].cep, altura, largura, comprimento, peso, valorDeclarado: 50,
+      cepOrigem, cepDestino: box.rows[0].cep, altura, largura, comprimento, peso,
+      valorDeclarado: Number(cfgMap.valor_declarado_seguro || 50),
     });
     console.log('Cotação Melhor Envio:', JSON.stringify(cotacoes));
     res.json(cotacoes);
@@ -143,7 +145,7 @@ router.post('/boxes/:boxId/gerar-etiqueta', async (req, res) => {
 
     const configResult = await pool.query(`
       SELECT chave, valor FROM configuracoes
-      WHERE chave LIKE 'remetente_%' OR chave = 'cep_origem' OR chave = 'valor_base_assinatura'
+      WHERE chave LIKE 'remetente_%' OR chave = 'cep_origem' OR chave = 'valor_declarado_seguro'
     `);
     const cfg = Object.fromEntries(configResult.rows.map((r) => [r.chave, r.valor]));
     if (!cfg.remetente_nome || !cfg.cep_origem) {
@@ -163,23 +165,37 @@ router.post('/boxes/:boxId/gerar-etiqueta', async (req, res) => {
         cidade: dados.cidade, uf: dados.estado, cep: dados.cep,
       },
       altura, largura, comprimento, peso,
-      valorDeclarado: Number(cfg.valor_base_assinatura || 50),
+      valorDeclarado: Number(cfg.valor_declarado_seguro || 50),
     });
 
+    // A PARTIR DAQUI o dinheiro sai da carteira — salva o id assim que
+    // pagar, antes de mais nada, pra nunca perder o rastro de uma compra
+    // mesmo se um passo seguinte (gerar/imprimir/buscar rastreio) falhar
     await comprarEtiquetas([orderId]);
-    await gerarEtiquetas([orderId]);
-    const impressao = await imprimirEtiquetas([orderId]);
-    const etiqueta = await buscarEtiqueta(orderId);
-
     await pool.query(
-      `UPDATE boxes_recebidas SET status_envio = 'enviado', melhor_envios_etiqueta_id = $1,
-         codigo_rastreio = $2, enviado_em = NOW() WHERE id = $3`,
-      [orderId, etiqueta.tracking || null, req.params.boxId]
+      `UPDATE boxes_recebidas SET status_envio = 'comprado', melhor_envios_etiqueta_id = $1 WHERE id = $2`,
+      [orderId, req.params.boxId]
     );
 
-    if (etiqueta.tracking) {
+    const gerados = await gerarEtiquetas([orderId]);
+    const codigoRastreio = gerados?.[0]?.tracking || null;
+
+    await pool.query(
+      `UPDATE boxes_recebidas SET status_envio = 'enviado', codigo_rastreio = $1, enviado_em = NOW() WHERE id = $2`,
+      [codigoRastreio, req.params.boxId]
+    );
+
+    let linkImpressao = null;
+    try {
+      const impressao = await imprimirEtiquetas([orderId]);
+      linkImpressao = impressao.url || impressao[0]?.url || null;
+    } catch (erroImpressao) {
+      console.error('Etiqueta paga e gerada, mas falhou ao pegar o link de impressão:', erroImpressao);
+    }
+
+    if (codigoRastreio) {
       try {
-        await enviarCodigoRastreio(dados.email, dados.nome, etiqueta.tracking);
+        await enviarCodigoRastreio(dados.email, dados.nome, codigoRastreio);
       } catch (erroEmail) {
         console.error('Etiqueta gerada, mas falhou ao avisar o cliente por e-mail:', erroEmail);
       }
@@ -187,8 +203,8 @@ router.post('/boxes/:boxId/gerar-etiqueta', async (req, res) => {
 
     res.json({
       mensagem: 'Etiqueta gerada com sucesso',
-      codigoRastreio: etiqueta.tracking || null,
-      linkImpressao: impressao.url || impressao[0]?.url || null,
+      codigoRastreio,
+      linkImpressao,
     });
   } catch (err) {
     console.error('Erro ao gerar etiqueta:', err);
@@ -249,7 +265,35 @@ router.post('/producao/:clienteId', async (req, res) => {
 
 
 
-// Passo 1: manda o admin autorizar o app lá no Melhor Envio
+// Correção manual: usada quando a compra já foi feita (ex: um passo
+// depois falhou e o código de rastreio não foi salvo automaticamente)
+router.post('/boxes/:boxId/marcar-enviado', async (req, res) => {
+  const { codigoRastreio, melhorEnviosId, enviarEmail } = req.body;
+  try {
+    await pool.query(
+      `UPDATE boxes_recebidas SET status_envio = 'enviado', codigo_rastreio = $1,
+         melhor_envios_etiqueta_id = COALESCE($2, melhor_envios_etiqueta_id), enviado_em = NOW()
+       WHERE id = $3`,
+      [codigoRastreio || null, melhorEnviosId || null, req.params.boxId]
+    );
+
+    if (enviarEmail && codigoRastreio) {
+      const cliente = await pool.query(`
+        SELECT c.nome, c.email FROM boxes_recebidas b JOIN clientes c ON c.id = b.cliente_id WHERE b.id = $1
+      `, [req.params.boxId]);
+      if (cliente.rows[0]) {
+        await enviarCodigoRastreio(cliente.rows[0].email, cliente.rows[0].nome, codigoRastreio);
+      }
+    }
+
+    res.json({ mensagem: 'Box marcada como enviada' });
+  } catch (err) {
+    console.error('Erro ao corrigir manualmente:', err);
+    res.status(500).json({ erro: 'Erro interno', detalhe: err.message });
+  }
+});
+
+
 router.get('/melhor-envio/autorizar', (req, res) => {
   res.redirect(gerarUrlAutorizacao());
 });

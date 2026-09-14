@@ -164,10 +164,29 @@ async function carregarEnvios() {
         <label>Larg (cm): <input id="largura-${b.id}" type="number" value="20" style="width:60px;"></label>
         <label>Comp (cm): <input id="comprimento-${b.id}" type="number" value="32" style="width:60px;"></label>
         <button onclick="cotarFrete(${b.id})">Cotar frete</button>
+        <button class="secundario" onclick="marcarEnviadoManual(${b.id})" style="background:#eee;">Já paguei, só registrar</button>
       </div>
       <div id="cotacoes-${b.id}"></div>
     </div>
   `).join('');
+}
+
+async function marcarEnviadoManual(boxId) {
+  const codigoRastreio = prompt('Código de rastreio (ou protocolo/id, se ainda não tiver código):');
+  if (codigoRastreio === null) return;
+  const enviarEmail = confirm('Já quer avisar o cliente por e-mail agora com esse código?');
+  const res = await fetch(`/admin/boxes/${boxId}/marcar-enviado`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ codigoRastreio, enviarEmail }),
+  });
+  const dados = await res.json();
+  if (!res.ok) {
+    alert(dados.erro || 'Erro ao corrigir');
+    return;
+  }
+  alert('Registrado.');
+  document.getElementById(`envio-${boxId}`).remove();
 }
 
 async function cotarFrete(boxId) {
