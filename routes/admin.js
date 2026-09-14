@@ -877,28 +877,41 @@ router.delete('/membros/:id', async (req, res) => {
 // Funil: agrupa os clientes por estágio (prospecção → aguardando
 // pagamento → ativo → atrasado → cancelado), pra dar pra acompanhar
 // quem já converteu e quem ainda está só cadastrado
+const ETAPAS_PROSPECCAO = ['novo_lead', 'primeiro_contato', 'frio', 'morno', 'quente', 'perdido'];
+
 router.get('/funil', async (req, res) => {
   try {
     const resultado = await pool.query(`
-      SELECT c.id, c.nome, c.email, c.telefone, c.criado_em,
-             a.status AS status_assinatura
+      SELECT c.id, c.nome, c.telefone, c.comentarios, c.estagio_prospeccao,
+             1 + (SELECT COUNT(*) FROM membros_familia WHERE cliente_id = c.id) AS total_membros
       FROM clientes c
-      LEFT JOIN LATERAL (
-        SELECT status FROM assinaturas WHERE cliente_id = c.id ORDER BY data_inicio DESC LIMIT 1
-      ) a ON true
+      WHERE NOT EXISTS (SELECT 1 FROM assinaturas a WHERE a.cliente_id = c.id)
       ORDER BY c.criado_em DESC
     `);
-    const estagios = { prospeccao: [], aguardando: [], ativo: [], atrasado: [], cancelado: [] };
+    const estagios = Object.fromEntries(ETAPAS_PROSPECCAO.map((e) => [e, []]));
     resultado.rows.forEach((c) => {
-      if (!c.status_assinatura) estagios.prospeccao.push(c);
-      else if (c.status_assinatura === 'AGUARDANDO_PAGAMENTO') estagios.aguardando.push(c);
-      else if (c.status_assinatura === 'ACTIVE') estagios.ativo.push(c);
-      else if (c.status_assinatura === 'ATRASADA') estagios.atrasado.push(c);
-      else estagios.cancelado.push(c);
+      const etapa = ETAPAS_PROSPECCAO.includes(c.estagio_prospeccao) ? c.estagio_prospeccao : 'novo_lead';
+      const linhasComentario = (c.comentarios || '').trim().split('\n').filter(Boolean);
+      estagios[etapa].push({
+        ...c,
+        ultimoComentario: linhasComentario[linhasComentario.length - 1] || null,
+      });
     });
     res.json(estagios);
   } catch (err) {
     console.error('Erro ao montar funil:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+router.put('/clientes/:id/estagio', async (req, res) => {
+  const { estagio } = req.body;
+  if (!ETAPAS_PROSPECCAO.includes(estagio)) return res.status(400).json({ erro: 'Etapa inválida' });
+  try {
+    await pool.query('UPDATE clientes SET estagio_prospeccao = $1 WHERE id = $2', [estagio, req.params.id]);
+    res.json({ mensagem: 'Etapa atualizada' });
+  } catch (err) {
+    console.error('Erro ao atualizar etapa:', err);
     res.status(500).json({ erro: 'Erro interno' });
   }
 });

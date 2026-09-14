@@ -30,7 +30,7 @@
     padding: 10px 20px; border-radius: 50px; border: none; background: var(--coral); color: white;
     font-weight: 700; font-size: 13.5px; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease;
   }
-  button:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(244,124,90,.3); }
+  button:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(30,58,95,.14); }
   button.secundario { background: white; color: var(--marinho); border: 1.5px solid rgba(30,58,95,.2); }
   button.perigo { background: #c0392b; }
   button.perigo-texto { color: #c0392b; border-color: rgba(192,57,43,.4); }
@@ -52,10 +52,10 @@
   .pagina.ativa { display: block; }
   .topo-pagina { margin-bottom: 26px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 
-  .card { background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-radius: 20px; padding: 22px; box-shadow: 0 4px 14px rgba(30,58,95,.04); margin-bottom: 20px; }
+  .card { background: white; border: 1px solid rgba(30,58,95,.06); border-radius: 20px; padding: 22px; box-shadow: 0 4px 14px rgba(30,58,95,.04); margin-bottom: 20px; }
 
   .stats-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
-  .stat-card { background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-radius: 20px; padding: 22px; box-shadow: 0 4px 14px rgba(30,58,95,.04); border-top: 4px solid var(--coral); }
+  .stat-card { background: white; border: 1px solid rgba(30,58,95,.06); border-radius: 20px; padding: 22px; box-shadow: 0 4px 14px rgba(30,58,95,.04); border-top: 4px solid var(--coral); }
   .stat-card:nth-child(2) { border-top-color: var(--celeste); }
   .stat-card:nth-child(3) { border-top-color: var(--amarelo); }
   .stat-numero { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 34px; }
@@ -75,7 +75,7 @@
   @media (max-width: 860px) { .kanban { grid-template-columns: 1fr; } }
   .kanban-coluna h3 { font-size: 15px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
   .kanban-contagem { background: rgba(30,58,95,.08); border-radius: 20px; padding: 2px 10px; font-size: 12px; }
-  .box-card { background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-radius: 18px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(30,58,95,.04); border-left: 4px solid var(--celeste); }
+  .box-card { background: white; border: 1px solid rgba(30,58,95,.06); border-radius: 18px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(30,58,95,.04); border-left: 4px solid var(--celeste); }
   .box-card.card-envio { border-left-color: var(--coral); }
   .box-card-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
   .box-card-nome { font-weight: 700; font-size: 14.5px; cursor: pointer; }
@@ -93,7 +93,7 @@
 
   /* funil de clientes */
   .funil-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
-  .funil-coluna { background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-radius: 18px; padding: 14px; box-shadow: 0 4px 14px rgba(30,58,95,.04); border-top: 4px solid rgba(30,58,95,.15); min-height: 80px; }
+  .funil-coluna { background: white; border: 1px solid rgba(30,58,95,.06); border-radius: 18px; padding: 14px; box-shadow: 0 4px 14px rgba(30,58,95,.04); border-top: 4px solid rgba(30,58,95,.15); min-height: 80px; }
   .funil-coluna[data-estagio="ativo"] { border-top-color: #1a7a3a; }
   .funil-coluna[data-estagio="aguardando"] { border-top-color: var(--amarelo); }
   .funil-coluna[data-estagio="atrasado"] { border-top-color: #c0392b; }
@@ -115,7 +115,7 @@
   .secao-grupo { margin-bottom: 26px; }
   .secao-grupo h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: rgba(30,58,95,.55); margin-bottom: 12px; }
   .cores-grade, .cupons-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-  .cor-card, .cupom-card { background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-radius: 16px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(30,58,95,.04); display: flex; align-items: center; gap: 12px; }
+  .cor-card, .cupom-card { background: white; border: 1px solid rgba(30,58,95,.06); border-radius: 16px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(30,58,95,.04); display: flex; align-items: center; gap: 12px; }
   .cor-swatch { width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(30,58,95,.12); flex: 0 0 auto; }
   .cor-card-info { flex: 1 1 auto; min-width: 0; }
   .cor-card-nome { font-weight: 700; font-size: 14px; }
@@ -154,7 +154,7 @@
   .tag-cinza { background: rgba(30,58,95,.08); color: rgba(30,58,95,.6); }
   .grade-2-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   @media (max-width: 760px) { .grade-2-col { grid-template-columns: 1fr; } }
-  .historico-item { display: flex; gap: 12px; align-items: center; background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-radius: 16px; padding: 12px 16px; margin-bottom: 10px; box-shadow: 0 4px 14px rgba(30,58,95,.04); }
+  .historico-item { display: flex; gap: 12px; align-items: center; background: white; border: 1px solid rgba(30,58,95,.06); border-radius: 16px; padding: 12px 16px; margin-bottom: 10px; box-shadow: 0 4px 14px rgba(30,58,95,.04); }
   .avatar-cliente { width: 44px; height: 44px; border-radius: 14px; background: var(--coral); color: white; display: flex; align-items: center; justify-content: center; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 18px; flex: 0 0 auto; }
   .tabs-detalhe button { border-radius: 20px; }
   .tabs-detalhe button.aba-ativa { background: var(--coral); color: white; border-color: var(--coral); }
@@ -171,7 +171,7 @@
   .btn-mais { width: 26px; height: 26px; border-radius: 50%; padding: 0; font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; }
 
   /* templates de e-mail */
-  .email-card { background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-left: 4px solid rgba(30,58,95,.2); border-radius: 18px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 4px 14px rgba(30,58,95,.04); }
+  .email-card { background: white; border: 1px solid rgba(30,58,95,.06); border-left: 4px solid rgba(30,58,95,.2); border-radius: 18px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 4px 14px rgba(30,58,95,.04); }
   .email-card.email-ativo { border-left-color: #1a7a3a; }
   .email-card-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
   .toggle-switch { position: relative; display: inline-block; width: 40px; height: 22px; }
@@ -1154,26 +1154,45 @@ async function removerMembro(id) {
   renderizarAbaDetalhe();
 }
 
+const ETAPAS_FUNIL = [
+  ['novo_lead', 'Novo lead', 'rgba(30,58,95,.2)'],
+  ['primeiro_contato', 'Primeiro contato', 'rgba(30,58,95,.4)'],
+  ['frio', 'Frio', 'var(--celeste)'],
+  ['morno', 'Morno', 'var(--amarelo)'],
+  ['quente', 'Quente', 'var(--coral)'],
+  ['perdido', 'Perdido', '#c0392b'],
+];
+
 async function carregarFunil() {
   const res = await fetch('/admin/funil');
   const dados = await res.json();
-  const colunas = [
-    ['prospeccao', 'Prospecção (sem assinatura)'],
-    ['aguardando', 'Aguardando pagamento'],
-    ['ativo', 'Ativo'],
-    ['atrasado', 'Atrasado'],
-    ['cancelado', 'Cancelado/outro'],
-  ];
-  document.getElementById('funil-grade').innerHTML = colunas.map(([chave, titulo]) => `
-    <div class="funil-coluna" data-estagio="${chave}">
+  document.getElementById('funil-grade').innerHTML = ETAPAS_FUNIL.map(([chave, titulo, cor]) => `
+    <div class="funil-coluna" data-estagio="${chave}" style="border-top-color:${cor};" ondragover="event.preventDefault();" ondrop="soltarCardFunil(event, '${chave}')">
       <h4>${titulo} <span class="kanban-contagem">${dados[chave].length}</span></h4>
-      ${dados[chave].map((c) => `
-        <div class="funil-card" onclick="abrirDetalhesCliente(${c.id})">
-          <strong>${c.nome}</strong>${c.email}
+      ${dados[chave].map((c) => {
+        const wa = linkWhatsapp(c.telefone);
+        return `
+        <div class="funil-card" draggable="true" ondragstart="event.dataTransfer.setData('text/plain', ${c.id})" onclick="abrirDetalhesCliente(${c.id})">
+          <strong>${c.nome}</strong>
+          <div style="display:flex; align-items:center; gap:6px; margin:4px 0;">
+            ${wa ? `<a class="btn-whatsapp" href="${wa}" target="_blank" onclick="event.stopPropagation();">💬 WhatsApp</a>` : ''}
+            <span class="subtitulo" style="margin:0;">${c.total_membros} membro(s)</span>
+          </div>
+          ${c.ultimoComentario ? `<div class="subtitulo" style="margin:4px 0 0; font-style:normal;">💬 ${c.ultimoComentario}</div>` : ''}
         </div>
-      `).join('') || '<p class="subtitulo" style="margin:0;">Vazio</p>'}
+      `;
+      }).join('') || '<p class="subtitulo" style="margin:0;">Vazio</p>'}
     </div>
   `).join('');
+}
+
+async function soltarCardFunil(evento, novaEtapa) {
+  evento.preventDefault();
+  const clienteId = evento.dataTransfer.getData('text/plain');
+  await fetch(`/admin/clientes/${clienteId}/estagio`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ estagio: novaEtapa }),
+  });
+  carregarFunil();
 }
 
 async function cadastrarCliente() {
