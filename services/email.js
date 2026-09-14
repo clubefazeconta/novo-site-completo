@@ -97,4 +97,18 @@ async function enviarEntrouProducao(destinatario, nomeCliente) {
   if (!resposta.ok) throw new Error(`Falha ao enviar e-mail de produção: ${resposta.status} — ${await resposta.text()}`);
 }
 
-module.exports = { enviarCodigoLogin, enviarCodigoRastreio, enviarPagamentoConfirmado, enviarEntrouProducao };
+async function enviarEntregue(destinatario, nomeCliente) {
+  const resposta = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: 'Faz & Conta <contato@clubefazeconta.com.br>',
+      to: [destinatario],
+      subject: 'Sua box chegou! 🎉',
+      html: `<p>Oi, ${nomeCliente}!</p><p>Sua box da Faz & Conta desse mês acabou de ser entregue. Aproveitem juntos! 💛</p>`,
+    }),
+  });
+  if (!resposta.ok) throw new Error(`Falha ao enviar e-mail de entrega: ${resposta.status} — ${await resposta.text()}`);
+}
+
+module.exports = { enviarCodigoLogin, enviarCodigoRastreio, enviarPagamentoConfirmado, enviarEntrouProducao, enviarEntregue };

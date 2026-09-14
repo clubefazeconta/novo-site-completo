@@ -1,7 +1,8 @@
 const express = require('express');
+const crypto = require('crypto');
 const pool = require('../db');
 const { buscarAssinaturaMaisRecenteDoCliente } = require('../services/asaas');
-const { enviarPagamentoConfirmado } = require('../services/email');
+const { enviarPagamentoConfirmado, enviarEntregue } = require('../services/email');
 
 const router = express.Router();
 
@@ -209,6 +210,73 @@ router.post('/asaas', async (req, res) => {
     res.status(200).json({ status: 'ok' });
   } catch (err) {
     console.error('Erro ao processar webhook Asaas:', err);
+    res.status(200).json({ status: 'recebido, mas com erro interno (ver logs)' });
+  }
+});
+
+// --- Webhook do Melhor Envio (atualizações de status da etiqueta) ---
+//
+// Confirma a autenticidade comparando a assinatura HMAC-SHA256 enviada no
+// cabeçalho x-me-signature com o hash calculado aqui usando o mesmo
+// Client Secret do aplicativo. Sem isso, qualquer um poderia mandar um
+// falso "order.delivered" pro nosso endpoint.
+function assinaturaValida(req) {
+  const assinaturaRecebida = req.headers['x-me-signature'];
+  const secret = process.env.MELHOR_ENVIOS_CLIENT_SECRET;
+  if (!assinaturaRecebida || !secret || !req.rawBody) return false;
+  const hashCalculado = crypto.createHmac('sha256', secret).update(req.rawBody).digest('base64');
+  try {
+    return crypto.timingSafeEqual(Buffer.from(assinaturaRecebida), Buffer.from(hashCalculado));
+  } catch {
+    return false; // tamanhos diferentes já indicam que não bate
+  }
+}
+
+router.post('/melhor-envio', async (req, res) => {
+  if (!assinaturaValida(req)) {
+    return res.status(401).json({ erro: 'assinatura inválida' });
+  }
+
+  const { event, data } = req.body;
+  const etiquetaId = data?.id;
+  if (!etiquetaId) return res.status(200).json({ status: 'ok' });
+
+  try {
+    // Sempre que vier um tracking novo (pode demorar até 1 dia útil pra
+    // aparecer, segundo a doc), já atualiza — mesmo fora do evento "posted"
+    if (data.tracking) {
+      await pool.query(
+        `UPDATE boxes_recebidas SET codigo_rastreio = $1 WHERE melhor_envios_etiqueta_id = $2`,
+        [data.tracking, etiquetaId]
+      );
+    }
+
+    if (event === 'order.delivered') {
+      const box = await pool.query(`
+        UPDATE boxes_recebidas SET status_envio = 'entregue', entregue_em = NOW()
+        WHERE melhor_envios_etiqueta_id = $1
+        RETURNING id, cliente_id
+      `, [etiquetaId]);
+
+      if (box.rows[0]) {
+        const cliente = await pool.query('SELECT nome, email FROM clientes WHERE id = $1', [box.rows[0].cliente_id]);
+        if (cliente.rows[0]) {
+          try {
+            await enviarEntregue(cliente.rows[0].email, cliente.rows[0].nome);
+            await pool.query(
+              `INSERT INTO avisos_email (cliente_id, tipo, referencia_id) VALUES ($1, 'entregue', $2)`,
+              [box.rows[0].cliente_id, box.rows[0].id]
+            );
+          } catch (erroEmail) {
+            console.error('Box marcada como entregue, mas falhou ao avisar por e-mail:', erroEmail);
+          }
+        }
+      }
+    }
+
+    res.status(200).json({ status: 'ok' });
+  } catch (err) {
+    console.error('Erro ao processar webhook Melhor Envio:', err);
     res.status(200).json({ status: 'recebido, mas com erro interno (ver logs)' });
   }
 });

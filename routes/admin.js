@@ -761,6 +761,86 @@ router.put('/assinaturas/:id/box-inicial', async (req, res) => {
   }
 });
 
+// Edita disco/elástico e a box inicial de uma vez (card "Assinatura" na
+// tela do cliente)
+router.put('/assinaturas/:id/personalizacao', async (req, res) => {
+  const { discoCorId, elasticoCorId, boxInicial } = req.body;
+  try {
+    await pool.query(
+      `UPDATE assinaturas SET disco_cor_id = $1, elastico_cor_id = $2, box_inicial = $3 WHERE id = $4`,
+      [discoCorId || null, elasticoCorId || null, Number(boxInicial) || 0, req.params.id]
+    );
+    res.json({ mensagem: 'Assinatura atualizada' });
+  } catch (err) {
+    console.error('Erro ao atualizar personalização:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+// Cria ou atualiza o endereço padrão do cliente (card "Entrega")
+router.put('/clientes/:id/endereco', async (req, res) => {
+  const { cep, logradouro, numero, complemento, bairro, cidade, estado } = req.body;
+  try {
+    const existente = await pool.query('SELECT id FROM enderecos WHERE cliente_id = $1 AND padrao = true', [req.params.id]);
+    if (existente.rows.length > 0) {
+      await pool.query(
+        `UPDATE enderecos SET cep = $1, logradouro = $2, numero = $3, complemento = $4, bairro = $5, cidade = $6, estado = $7 WHERE id = $8`,
+        [cep, logradouro, numero, complemento, bairro, cidade, estado, existente.rows[0].id]
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO enderecos (cliente_id, cep, logradouro, numero, complemento, bairro, cidade, estado, padrao)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true)`,
+        [req.params.id, cep, logradouro, numero, complemento, bairro, cidade, estado]
+      );
+    }
+    res.json({ mensagem: 'Endereço atualizado' });
+  } catch (err) {
+    console.error('Erro ao atualizar endereço:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+// Membros da família — adicionar, editar, remover (card "Membros" na tela do cliente)
+router.post('/clientes/:id/membros', async (req, res) => {
+  const { nome, data_nascimento, genero } = req.body;
+  if (!nome) return res.status(400).json({ erro: 'nome é obrigatório' });
+  try {
+    await pool.query(
+      'INSERT INTO membros_familia (cliente_id, nome, data_nascimento, genero) VALUES ($1, $2, $3, $4)',
+      [req.params.id, nome, data_nascimento || null, genero || null]
+    );
+    res.json({ mensagem: 'Membro adicionado' });
+  } catch (err) {
+    console.error('Erro ao adicionar membro:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+router.put('/membros/:id', async (req, res) => {
+  const { nome, data_nascimento, genero } = req.body;
+  try {
+    await pool.query(
+      'UPDATE membros_familia SET nome = $1, data_nascimento = $2, genero = $3 WHERE id = $4',
+      [nome, data_nascimento || null, genero || null, req.params.id]
+    );
+    res.json({ mensagem: 'Membro atualizado' });
+  } catch (err) {
+    console.error('Erro ao atualizar membro:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
+router.delete('/membros/:id', async (req, res) => {
+  try {
+    await pool.query('DELETE FROM membros_familia WHERE id = $1', [req.params.id]);
+    res.json({ mensagem: 'Membro removido' });
+  } catch (err) {
+    console.error('Erro ao remover membro:', err);
+    res.status(500).json({ erro: 'Erro interno' });
+  }
+});
+
 // Funil: agrupa os clientes por estágio (prospecção → aguardando
 // pagamento → ativo → atrasado → cancelado), pra dar pra acompanhar
 // quem já converteu e quem ainda está só cadastrado

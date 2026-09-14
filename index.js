@@ -11,7 +11,7 @@ const publicoRoutes = require('./routes/publico');
 const { exigirLogin } = require('./middleware/auth');
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(cookieParser());
 app.use(express.static('public'));
 app.use('/auth', authRoutes);

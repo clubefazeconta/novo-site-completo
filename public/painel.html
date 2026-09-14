@@ -9,7 +9,7 @@
 <style>
   :root {
     --coral: #F47C5A; --creme: #FDF9EF; --marinho: #1E3A5F; --amarelo: #F5CE66; --celeste: #8CC9F0;
-    --amarelo-claro: #FCF1D9;
+    --amarelo-claro: #FAF6EC;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: 'Inter', sans-serif; background: var(--creme); color: var(--marinho); }
@@ -52,10 +52,10 @@
   .pagina.ativa { display: block; }
   .topo-pagina { margin-bottom: 26px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 
-  .card { background: var(--amarelo-claro); border-radius: 20px; padding: 22px; box-shadow: 0 4px 14px rgba(30,58,95,.05); margin-bottom: 20px; }
+  .card { background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-radius: 20px; padding: 22px; box-shadow: 0 4px 14px rgba(30,58,95,.04); margin-bottom: 20px; }
 
   .stats-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
-  .stat-card { background: var(--amarelo-claro); border-radius: 20px; padding: 22px; box-shadow: 0 4px 14px rgba(30,58,95,.05); border-top: 4px solid var(--coral); }
+  .stat-card { background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-radius: 20px; padding: 22px; box-shadow: 0 4px 14px rgba(30,58,95,.04); border-top: 4px solid var(--coral); }
   .stat-card:nth-child(2) { border-top-color: var(--celeste); }
   .stat-card:nth-child(3) { border-top-color: var(--amarelo); }
   .stat-numero { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 34px; }
@@ -75,7 +75,7 @@
   @media (max-width: 860px) { .kanban { grid-template-columns: 1fr; } }
   .kanban-coluna h3 { font-size: 15px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
   .kanban-contagem { background: rgba(30,58,95,.08); border-radius: 20px; padding: 2px 10px; font-size: 12px; }
-  .box-card { background: var(--amarelo-claro); border-radius: 18px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(30,58,95,.05); border-left: 4px solid var(--celeste); }
+  .box-card { background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-radius: 18px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(30,58,95,.04); border-left: 4px solid var(--celeste); }
   .box-card.card-envio { border-left-color: var(--coral); }
   .box-card-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
   .box-card-nome { font-weight: 700; font-size: 14.5px; cursor: pointer; }
@@ -93,7 +93,7 @@
 
   /* funil de clientes */
   .funil-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
-  .funil-coluna { background: var(--amarelo-claro); border-radius: 18px; padding: 14px; box-shadow: 0 4px 14px rgba(30,58,95,.05); border-top: 4px solid rgba(30,58,95,.15); min-height: 80px; }
+  .funil-coluna { background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-radius: 18px; padding: 14px; box-shadow: 0 4px 14px rgba(30,58,95,.04); border-top: 4px solid rgba(30,58,95,.15); min-height: 80px; }
   .funil-coluna[data-estagio="ativo"] { border-top-color: #1a7a3a; }
   .funil-coluna[data-estagio="aguardando"] { border-top-color: var(--amarelo); }
   .funil-coluna[data-estagio="atrasado"] { border-top-color: #c0392b; }
@@ -115,7 +115,7 @@
   .secao-grupo { margin-bottom: 26px; }
   .secao-grupo h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: rgba(30,58,95,.55); margin-bottom: 12px; }
   .cores-grade, .cupons-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-  .cor-card, .cupom-card { background: var(--amarelo-claro); border-radius: 16px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(30,58,95,.05); display: flex; align-items: center; gap: 12px; }
+  .cor-card, .cupom-card { background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-radius: 16px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(30,58,95,.04); display: flex; align-items: center; gap: 12px; }
   .cor-swatch { width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(30,58,95,.12); flex: 0 0 auto; }
   .cor-card-info { flex: 1 1 auto; min-width: 0; }
   .cor-card-nome { font-weight: 700; font-size: 14px; }
@@ -154,7 +154,7 @@
   .tag-cinza { background: rgba(30,58,95,.08); color: rgba(30,58,95,.6); }
   .grade-2-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   @media (max-width: 760px) { .grade-2-col { grid-template-columns: 1fr; } }
-  .historico-item { display: flex; gap: 12px; align-items: center; background: var(--amarelo-claro); border-radius: 16px; padding: 12px 16px; margin-bottom: 10px; box-shadow: 0 4px 14px rgba(30,58,95,.05); }
+  .historico-item { display: flex; gap: 12px; align-items: center; background: var(--amarelo-claro); border: 1px solid rgba(30,58,95,.06); border-radius: 16px; padding: 12px 16px; margin-bottom: 10px; box-shadow: 0 4px 14px rgba(30,58,95,.04); }
   .avatar-cliente { width: 44px; height: 44px; border-radius: 14px; background: var(--coral); color: white; display: flex; align-items: center; justify-content: center; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 18px; flex: 0 0 auto; }
   .tabs-detalhe button { border-radius: 20px; }
   .tabs-detalhe button.aba-ativa { background: var(--coral); color: white; border-color: var(--coral); }
@@ -499,7 +499,7 @@ async function adicionarComentario() {
 }
 
 let clienteFichaAtual = null;
-let modoEdicaoFicha = false;
+let cardEmEdicao = null;
 
 function irPara(pagina) {
   document.querySelectorAll('.pagina').forEach((p) => p.classList.remove('ativa'));
@@ -776,7 +776,7 @@ async function abrirDetalhesCliente(clienteId) {
   const res = await fetch(`/admin/clientes/${clienteId}/detalhes`);
   const dados = await res.json();
   clienteDetalheAtual = dados;
-  modoEdicaoFicha = false;
+  cardEmEdicao = null;
   document.getElementById('detalhe-avatar').textContent = dados.cliente.nome.charAt(0).toUpperCase();
   document.getElementById('detalhe-nome').textContent = dados.cliente.nome;
   document.getElementById('detalhe-status-tag').outerHTML = `<span id="detalhe-status-tag">${tagStatus(dados.assinatura?.status)}</span>`;
@@ -786,7 +786,7 @@ async function abrirDetalhesCliente(clienteId) {
 
 function mudarAbaDetalhe(aba) {
   abaDetalheAtual = aba;
-  modoEdicaoFicha = false;
+  cardEmEdicao = null;
   document.querySelectorAll('.tabs-detalhe button[data-aba]').forEach((b) => b.classList.toggle('aba-ativa', b.dataset.aba === aba));
   renderizarAbaDetalhe();
 }
@@ -798,88 +798,186 @@ function renderizarAbaDetalhe() {
 
   if (aba === 'cadastro') {
     const wa = linkWhatsapp(d.cliente.telefone);
-    const end = d.endereco;
+    const end = d.endereco || {};
     const a = d.assinatura;
 
-    const enderecoVazio = !end;
-    const membrosHtml = d.membrosFamilia.length
-      ? d.membrosFamilia.map((m) => {
-          const idade = calcularIdade(m.data_nascimento);
-          return `<div class="membro-linha">${avatarMembroDetalhe(m.genero)} <strong>${m.nome}</strong>${idade !== null ? ` · ${idade} ano${idade === 1 ? '' : 's'}` : ''}${m.genero ? ' · ' + m.genero : ''}</div>`;
-        }).join('')
-      : '<p class="subtitulo" style="margin:0;">Nenhum membro cadastrado</p>';
-
-    if (!modoEdicaoFicha) {
-      div.innerHTML = `
-        <div class="grade-2-col">
-          <div class="card">
-            <div class="card-com-acao">
-              <div class="card-cabecalho"><div class="icone-quadrado ic-azul">📧</div><h4>Contato</h4></div>
-              <button class="secundario btn-discreto" onclick="modoEdicaoFicha=true; renderizarAbaDetalhe();">Editar</button>
-            </div>
-            <div class="linha-2-campos">
-              <div class="campo-rotulo"><label>E-mail</label><div class="valor">${d.cliente.email}</div></div>
-              <div class="campo-rotulo"><label>Telefone</label><div class="valor">${d.cliente.telefone || '-'}${wa ? `<a class="btn-whatsapp" href="${wa}" target="_blank">💬 WhatsApp</a>` : ''}</div></div>
-            </div>
-            <div class="campo-rotulo"><label>CPF</label><div class="valor">${d.cliente.cpf || '-'}</div></div>
+    // CONTATO
+    let cardContato;
+    if (cardEmEdicao === 'contato') {
+      cardContato = `
+        <div class="card">
+          <div class="card-cabecalho"><div class="icone-quadrado ic-azul">📧</div><h4>Contato</h4></div>
+          <div class="campo-form"><label>Nome</label><input id="edit-nome" value="${d.cliente.nome}" style="width:100%;"></div>
+          <div class="linha-2-campos">
+            <div class="campo-form"><label>Telefone</label><input id="edit-telefone" value="${d.cliente.telefone || ''}" style="width:100%;"></div>
+            <div class="campo-form"><label>CPF</label><input id="edit-cpf" value="${d.cliente.cpf || ''}" style="width:100%;"></div>
           </div>
+          <button onclick="salvarCardContato()">Salvar</button>
+          <button class="secundario" onclick="cardEmEdicao=null; renderizarAbaDetalhe();">Cancelar</button>
+        </div>`;
+    } else {
+      cardContato = `
+        <div class="card">
+          <div class="card-com-acao">
+            <div class="card-cabecalho"><div class="icone-quadrado ic-azul">📧</div><h4>Contato</h4></div>
+            <button class="secundario btn-discreto" onclick="cardEmEdicao='contato'; renderizarAbaDetalhe();">Editar</button>
+          </div>
+          <div class="linha-2-campos">
+            <div class="campo-rotulo"><label>E-mail</label><div class="valor">${d.cliente.email}</div></div>
+            <div class="campo-rotulo"><label>Telefone</label><div class="valor">${d.cliente.telefone || '-'}${wa ? `<a class="btn-whatsapp" href="${wa}" target="_blank">💬 WhatsApp</a>` : ''}</div></div>
+          </div>
+          <div class="campo-rotulo"><label>CPF</label><div class="valor">${d.cliente.cpf || '-'}</div></div>
+        </div>`;
+    }
 
-          <div class="card">
+    // ENTREGA
+    let cardEntrega;
+    if (cardEmEdicao === 'entrega') {
+      cardEntrega = `
+        <div class="card">
+          <div class="card-cabecalho"><div class="icone-quadrado ic-roxo">📍</div><h4>Entrega</h4></div>
+          <div class="linha-2-campos">
+            <div class="campo-form"><label>Endereço</label><input id="edit-end-logradouro" value="${end.logradouro || ''}" style="width:100%;"></div>
+            <div class="campo-form"><label>Número</label><input id="edit-end-numero" value="${end.numero || ''}" style="width:100%;"></div>
+          </div>
+          <div class="linha-2-campos">
+            <div class="campo-form"><label>Complemento</label><input id="edit-end-complemento" value="${end.complemento || ''}" style="width:100%;"></div>
+            <div class="campo-form"><label>Bairro</label><input id="edit-end-bairro" value="${end.bairro || ''}" style="width:100%;"></div>
+          </div>
+          <div class="linha-3-campos">
+            <div class="campo-form"><label>CEP</label><input id="edit-end-cep" value="${end.cep || ''}" style="width:100%;"></div>
+            <div class="campo-form"><label>Cidade</label><input id="edit-end-cidade" value="${end.cidade || ''}" style="width:100%;"></div>
+            <div class="campo-form"><label>Estado</label><input id="edit-end-estado" value="${end.estado || ''}" style="width:100%;" maxlength="2"></div>
+          </div>
+          <button onclick="salvarCardEntrega()">Salvar</button>
+          <button class="secundario" onclick="cardEmEdicao=null; renderizarAbaDetalhe();">Cancelar</button>
+        </div>`;
+    } else {
+      cardEntrega = `
+        <div class="card">
+          <div class="card-com-acao">
             <div class="card-cabecalho"><div class="icone-quadrado ic-roxo">📍</div><h4>Entrega</h4></div>
-            ${enderecoVazio ? '<p class="subtitulo" style="margin:0;">Nenhum endereço cadastrado</p>' : `
-            <div class="linha-2-campos">
-              <div class="campo-rotulo"><label>Endereço</label><div class="valor">${end.logradouro || '-'}</div></div>
-              <div class="campo-rotulo"><label>Número</label><div class="valor">${end.numero || '-'}</div></div>
-            </div>
-            <div class="linha-2-campos">
-              <div class="campo-rotulo"><label>Complemento</label><div class="valor">${end.complemento || '-'}</div></div>
-              <div class="campo-rotulo"><label>Bairro</label><div class="valor">${end.bairro || '-'}</div></div>
-            </div>
-            <div class="linha-3-campos">
-              <div class="campo-rotulo"><label>CEP</label><div class="valor">${end.cep || '-'}</div></div>
-              <div class="campo-rotulo"><label>Cidade</label><div class="valor">${end.cidade || '-'}</div></div>
-              <div class="campo-rotulo"><label>Estado</label><div class="valor">${end.estado || '-'}</div></div>
-            </div>
-            `}
+            <button class="secundario btn-discreto" onclick="cardEmEdicao='entrega'; renderizarAbaDetalhe();">Editar</button>
           </div>
+          <div class="linha-2-campos">
+            <div class="campo-rotulo"><label>Endereço</label><div class="valor">${end.logradouro || '-'}</div></div>
+            <div class="campo-rotulo"><label>Número</label><div class="valor">${end.numero || '-'}</div></div>
+          </div>
+          <div class="linha-2-campos">
+            <div class="campo-rotulo"><label>Complemento</label><div class="valor">${end.complemento || '-'}</div></div>
+            <div class="campo-rotulo"><label>Bairro</label><div class="valor">${end.bairro || '-'}</div></div>
+          </div>
+          <div class="linha-3-campos">
+            <div class="campo-rotulo"><label>CEP</label><div class="valor">${end.cep || '-'}</div></div>
+            <div class="campo-rotulo"><label>Cidade</label><div class="valor">${end.cidade || '-'}</div></div>
+            <div class="campo-rotulo"><label>Estado</label><div class="valor">${end.estado || '-'}</div></div>
+          </div>
+        </div>`;
+    }
 
+    // ASSINATURA
+    let cardAssinatura = '';
+    if (a) {
+      if (cardEmEdicao === 'assinatura') {
+        const opcoesDisco = coresCache.filter((c) => c.tipo === 'disco').map((c) => `<option value="${c.id}" ${a.disco_cor_id === c.id ? 'selected' : ''}>${c.nome}</option>`).join('');
+        const opcoesElastico = coresCache.filter((c) => c.tipo === 'elastico').map((c) => `<option value="${c.id}" ${a.elastico_cor_id === c.id ? 'selected' : ''}>${c.nome}</option>`).join('');
+        cardAssinatura = `
           <div class="card">
             <div class="card-cabecalho"><div class="icone-quadrado ic-amarelo">🎀</div><h4>Assinatura</h4></div>
             <div class="linha-2-campos">
-              <div class="campo-rotulo"><label>Disco</label><div class="valor">${a?.disco_nome || '-'}</div></div>
-              <div class="campo-rotulo"><label>Elástico</label><div class="valor">${a?.elastico_nome || '-'}</div></div>
+              <div class="campo-form"><label>Disco</label><select id="edit-disco" style="width:100%;"><option value="">-</option>${opcoesDisco}</select></div>
+              <div class="campo-form"><label>Elástico</label><select id="edit-elastico" style="width:100%;"><option value="">-</option>${opcoesElastico}</select></div>
             </div>
-            <div class="campo-rotulo"><label>Box inicial (antes de entrar no sistema)</label><div class="valor">#${a?.box_inicial ?? 0}</div></div>
-          </div>
-
+            <div class="campo-form"><label>Box inicial (antes de entrar no sistema)</label><input id="edit-box-inicial" type="number" value="${a.box_inicial ?? 0}" style="width:100%;"></div>
+            <button onclick="salvarCardAssinatura()">Salvar</button>
+            <button class="secundario" onclick="cardEmEdicao=null; renderizarAbaDetalhe();">Cancelar</button>
+          </div>`;
+      } else {
+        cardAssinatura = `
           <div class="card">
-            <div class="card-cabecalho"><div class="icone-quadrado ic-laranja">👪</div><h4>Membros da família</h4></div>
-            ${membrosHtml}
-          </div>
-
-          <div class="card" style="grid-column:1/-1;">
             <div class="card-com-acao">
-              <div class="card-cabecalho"><div class="icone-quadrado ic-verde">📝</div><h4>Comentários</h4></div>
-              <button class="btn-mais" onclick="adicionarComentario()" title="Adicionar comentário">+</button>
+              <div class="card-cabecalho"><div class="icone-quadrado ic-amarelo">🎀</div><h4>Assinatura</h4></div>
+              <button class="secundario btn-discreto" onclick="cardEmEdicao='assinatura'; renderizarAbaDetalhe();">Editar</button>
             </div>
-            <p style="font-size:13.5px; white-space:pre-wrap; margin:0;">${d.cliente.comentarios || '<span class="subtitulo" style="margin:0;">Nenhum comentário ainda</span>'}</p>
+            <div class="linha-2-campos">
+              <div class="campo-rotulo"><label>Disco</label><div class="valor">${a.disco_nome || '-'}</div></div>
+              <div class="campo-rotulo"><label>Elástico</label><div class="valor">${a.elastico_nome || '-'}</div></div>
+            </div>
+            <div class="campo-rotulo"><label>Box inicial (antes de entrar no sistema)</label><div class="valor">#${a.box_inicial ?? 0}</div></div>
+          </div>`;
+      }
+    }
+
+    // MEMBROS
+    let cardMembros;
+    if (cardEmEdicao === 'membros') {
+      const linhasEdicao = d.membrosFamilia.map((m) => `
+        <div class="linha-3-campos" style="align-items:end; margin-bottom:10px;">
+          <div class="campo-form"><label>Nome</label><input id="membro-nome-${m.id}" value="${m.nome}" style="width:100%;"></div>
+          <div class="campo-form"><label>Nascimento</label><input id="membro-data-${m.id}" type="date" value="${m.data_nascimento ? m.data_nascimento.slice(0,10) : ''}" style="width:100%;"></div>
+          <div class="campo-form" style="display:flex; gap:6px; align-items:end;">
+            <select id="membro-genero-${m.id}" style="flex:1;">
+              <option value="">-</option>
+              <option value="Feminino" ${m.genero === 'Feminino' ? 'selected' : ''}>Feminino</option>
+              <option value="Masculino" ${m.genero === 'Masculino' ? 'selected' : ''}>Masculino</option>
+              <option value="Outro" ${m.genero === 'Outro' ? 'selected' : ''}>Outro</option>
+            </select>
+            <button class="btn-mais" onclick="salvarMembro(${m.id})" title="Salvar">✓</button>
+            <button class="btn-mais perigo-texto" onclick="removerMembro(${m.id})" title="Remover">✕</button>
           </div>
         </div>
-      `;
-    } else {
-      div.innerHTML = `
+      `).join('');
+      cardMembros = `
         <div class="card">
-          <h3 style="margin-bottom:14px;">Editando cadastro</h3>
-          <div class="campo-form"><label>Nome</label><input id="edit-nome" value="${d.cliente.nome}" style="width:100%;"></div>
-          <div class="campo-form"><label>Telefone</label><input id="edit-telefone" value="${d.cliente.telefone || ''}" style="width:100%;"></div>
-          <div class="campo-form"><label>CPF</label><input id="edit-cpf" value="${d.cliente.cpf || ''}" style="width:100%;"></div>
-          ${a ? `<div class="campo-form"><label>Box inicial (antes de entrar no sistema)</label><input id="edit-box-inicial" type="number" value="${a.box_inicial ?? 0}" style="width:100%;"></div>` : ''}
-          <div class="campo-form"><label>Comentários</label><textarea id="edit-comentarios" rows="4" style="width:100%;">${d.cliente.comentarios || ''}</textarea></div>
-          <button onclick="salvarEdicaoCadastro()">Salvar</button>
-          <button class="secundario" onclick="modoEdicaoFicha=false; renderizarAbaDetalhe();">Cancelar</button>
-        </div>
-      `;
+          <div class="card-cabecalho"><div class="icone-quadrado ic-laranja">👪</div><h4>Membros da família</h4></div>
+          ${linhasEdicao || '<p class="subtitulo">Nenhum membro ainda</p>'}
+          <div class="linha-3-campos" style="align-items:end; margin-top:14px; padding-top:14px; border-top:1px dashed rgba(30,58,95,.15);">
+            <div class="campo-form"><label>Nome</label><input id="novo-membro-nome" style="width:100%;"></div>
+            <div class="campo-form"><label>Nascimento</label><input id="novo-membro-data" type="date" style="width:100%;"></div>
+            <div class="campo-form" style="display:flex; gap:6px; align-items:end;">
+              <select id="novo-membro-genero" style="flex:1;">
+                <option value="">-</option>
+                <option value="Feminino">Feminino</option>
+                <option value="Masculino">Masculino</option>
+                <option value="Outro">Outro</option>
+              </select>
+              <button class="btn-mais" onclick="adicionarMembro()" title="Adicionar">+</button>
+            </div>
+          </div>
+          <button class="secundario" style="margin-top:12px;" onclick="cardEmEdicao=null; renderizarAbaDetalhe();">Fechar edição</button>
+        </div>`;
+    } else {
+      const membrosHtml = d.membrosFamilia.length
+        ? d.membrosFamilia.map((m) => {
+            const idade = calcularIdade(m.data_nascimento);
+            return `<div class="membro-linha">${avatarMembroDetalhe(m.genero)} <strong>${m.nome}</strong>${idade !== null ? ` · ${idade} ano${idade === 1 ? '' : 's'}` : ''}${m.data_nascimento ? ` · ${formatarData(m.data_nascimento)}` : ''}${m.genero ? ' · ' + m.genero : ''}</div>`;
+          }).join('')
+        : '<p class="subtitulo" style="margin:0;">Nenhum membro cadastrado</p>';
+      cardMembros = `
+        <div class="card">
+          <div class="card-com-acao">
+            <div class="card-cabecalho"><div class="icone-quadrado ic-laranja">👪</div><h4>Membros da família</h4></div>
+            <button class="secundario btn-discreto" onclick="cardEmEdicao='membros'; renderizarAbaDetalhe();">Editar</button>
+          </div>
+          ${membrosHtml}
+        </div>`;
     }
+
+    div.innerHTML = `
+      <div class="grade-2-col">
+        ${cardContato}
+        ${cardEntrega}
+        ${cardAssinatura}
+        ${cardMembros}
+        <div class="card" style="grid-column:1/-1;">
+          <div class="card-com-acao">
+            <div class="card-cabecalho"><div class="icone-quadrado ic-verde">📝</div><h4>Comentários</h4></div>
+            <button class="btn-mais" onclick="adicionarComentario()" title="Adicionar comentário">+</button>
+          </div>
+          <p style="font-size:13.5px; white-space:pre-wrap; margin:0;">${d.cliente.comentarios || '<span class="subtitulo" style="margin:0;">Nenhum comentário ainda</span>'}</p>
+        </div>
+      </div>
+    `;
   }
 
   if (aba === 'financeiro') {
@@ -914,7 +1012,7 @@ function renderizarAbaDetalhe() {
   }
 
   if (aba === 'historico') {
-    const corPorStatus = { aguardando: 'ic-azul', comprado: 'ic-amarelo', enviado: 'ic-verde' };
+    const corPorStatus = { aguardando: 'ic-azul', comprado: 'ic-amarelo', enviado: 'ic-laranja', entregue: 'ic-verde' };
     const boxesHtml = d.boxes.length ? d.boxes.map((b) => `
       <div class="historico-item">
         <div class="icone-quadrado ${corPorStatus[b.status_envio] || 'ic-roxo'}">📦</div>
@@ -926,8 +1024,8 @@ function renderizarAbaDetalhe() {
       </div>
     `).join('') : '<p class="subtitulo">Nenhuma box ainda</p>';
 
-    const iconePorTipo = { pagamento_confirmado: ['💰', 'ic-verde'], entrou_producao: ['📦', 'ic-azul'], enviado: ['🚚', 'ic-laranja'] };
-    const legendaPorTipo = { pagamento_confirmado: 'Pagamento confirmado', entrou_producao: 'Entrou em produção', enviado: 'Enviado' };
+    const iconePorTipo = { pagamento_confirmado: ['💰', 'ic-verde'], entrou_producao: ['📦', 'ic-azul'], enviado: ['🚚', 'ic-laranja'], entregue: ['🎉', 'ic-verde'] };
+    const legendaPorTipo = { pagamento_confirmado: 'Pagamento confirmado', entrou_producao: 'Entrou em produção', enviado: 'Enviado', entregue: 'Entregue' };
     const avisosHtml = d.avisos.length ? d.avisos.map((av) => {
       const [icone, cor] = iconePorTipo[av.tipo] || ['✉️', 'ic-roxo'];
       return `
@@ -948,32 +1046,90 @@ function renderizarAbaDetalhe() {
   }
 }
 
-async function salvarEdicaoCadastro() {
-  const { clienteId, dados } = { clienteId: clienteDetalheAtual.cliente.id, dados: clienteDetalheAtual };
+async function salvarCardContato() {
+  const clienteId = clienteDetalheAtual.cliente.id;
   const nome = document.getElementById('edit-nome').value;
   const telefone = document.getElementById('edit-telefone').value;
   const cpf = document.getElementById('edit-cpf').value;
-  const comentarios = document.getElementById('edit-comentarios').value;
-
   await fetch(`/admin/clientes/${clienteId}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nome, telefone, cpf, comentarios }),
+    body: JSON.stringify({ nome, telefone, cpf, comentarios: clienteDetalheAtual.cliente.comentarios }),
   });
-
-  const boxInicialInput = document.getElementById('edit-box-inicial');
-  if (boxInicialInput && dados.assinatura) {
-    await fetch(`/admin/assinaturas/${dados.assinatura.id}/box-inicial`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ boxInicial: boxInicialInput.value }),
-    });
-  }
-
-  modoEdicaoFicha = false;
+  cardEmEdicao = null;
   await abrirDetalhesCliente(clienteId);
   carregarAssinaturas();
+}
+
+async function salvarCardEntrega() {
+  const clienteId = clienteDetalheAtual.cliente.id;
+  const corpo = {
+    cep: document.getElementById('edit-end-cep').value,
+    logradouro: document.getElementById('edit-end-logradouro').value,
+    numero: document.getElementById('edit-end-numero').value,
+    complemento: document.getElementById('edit-end-complemento').value,
+    bairro: document.getElementById('edit-end-bairro').value,
+    cidade: document.getElementById('edit-end-cidade').value,
+    estado: document.getElementById('edit-end-estado').value,
+  };
+  await fetch(`/admin/clientes/${clienteId}/endereco`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+  });
+  cardEmEdicao = null;
+  await abrirDetalhesCliente(clienteId);
   carregarEnvios();
+}
+
+async function salvarCardAssinatura() {
+  const clienteId = clienteDetalheAtual.cliente.id;
+  const assinaturaId = clienteDetalheAtual.assinatura.id;
+  const corpo = {
+    discoCorId: document.getElementById('edit-disco').value || null,
+    elasticoCorId: document.getElementById('edit-elastico').value || null,
+    boxInicial: document.getElementById('edit-box-inicial').value,
+  };
+  await fetch(`/admin/assinaturas/${assinaturaId}/personalizacao`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+  });
+  cardEmEdicao = null;
+  await abrirDetalhesCliente(clienteId);
+  carregarEnvios();
+}
+
+async function adicionarMembro() {
+  const nome = document.getElementById('novo-membro-nome').value;
+  if (!nome) return;
+  const data_nascimento = document.getElementById('novo-membro-data').value || null;
+  const genero = document.getElementById('novo-membro-genero').value || null;
+  const clienteId = clienteDetalheAtual.cliente.id;
+  await fetch(`/admin/clientes/${clienteId}/membros`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome, data_nascimento, genero }),
+  });
+  await abrirDetalhesCliente(clienteId);
+  cardEmEdicao = 'membros';
+  renderizarAbaDetalhe();
+}
+
+async function salvarMembro(id) {
+  const nome = document.getElementById(`membro-nome-${id}`).value;
+  const data_nascimento = document.getElementById(`membro-data-${id}`).value || null;
+  const genero = document.getElementById(`membro-genero-${id}`).value || null;
+  await fetch(`/admin/membros/${id}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome, data_nascimento, genero }),
+  });
+  const clienteId = clienteDetalheAtual.cliente.id;
+  await abrirDetalhesCliente(clienteId);
+  cardEmEdicao = 'membros';
+  renderizarAbaDetalhe();
+}
+
+async function removerMembro(id) {
+  if (!confirm('Remover esse membro?')) return;
+  await fetch(`/admin/membros/${id}`, { method: 'DELETE' });
+  const clienteId = clienteDetalheAtual.cliente.id;
+  await abrirDetalhesCliente(clienteId);
+  cardEmEdicao = 'membros';
+  renderizarAbaDetalhe();
 }
 
 async function carregarFunil() {
