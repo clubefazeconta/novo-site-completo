@@ -9,10 +9,10 @@
 <style>
   :root {
     --coral: #F47C5A; --creme: #FDF9EF; --marinho: #1E3A5F; --amarelo: #F5CE66; --celeste: #8CC9F0;
-    --amarelo-claro: #FDF6EB;
+    --amarelo-claro: #FCFAF5;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'Inter', sans-serif; background: var(--creme); color: var(--marinho); }
+  body { margin: 0; font-family: 'Inter', sans-serif; background: white; color: var(--marinho); }
   h1, h2, h3, h4 { font-family: 'Fredoka', sans-serif; font-weight: 600; margin: 0; }
   .subtitulo { font-size: 13px; color: rgba(30,58,95,.65); margin: 4px 0 16px; }
   .kicker { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--coral); margin-bottom: 3px; }
@@ -249,7 +249,7 @@
         <div class="topo-pagina"><div><h1>Assinaturas</h1><p class="subtitulo">Clica numa linha pra ver a ficha completa do cliente.</p></div></div>
         <button onclick="carregarAssinaturas()" class="secundario" style="margin-bottom:12px;">Atualizar lista</button>
         <table id="tabela-assinaturas">
-          <thead><tr><th>Cliente</th><th>E-mail</th><th>Status assinatura</th><th>Último pagamento</th><th>Vencimento</th></tr></thead>
+          <thead><tr><th>Cliente</th><th>Status assinatura</th><th>Box atual</th><th>Último pagamento em</th><th>Próximo pagamento em</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -765,12 +765,13 @@ async function carregarAssinaturas() {
   dados.forEach((a) => {
     const linha = document.createElement('tr');
     linha.className = 'clicavel';
+    const confirmado = a.status_ultimo_pagamento === 'CONFIRMED';
     linha.innerHTML = `
       <td>${a.nome}</td>
-      <td>${a.email}</td>
       <td class="status-${a.status_assinatura}">${a.status_assinatura}</td>
-      <td class="status-${a.status_ultimo_pagamento || ''}">${a.status_ultimo_pagamento || '-'}</td>
-      <td>${formatarData(a.vencimento_ultimo_pagamento)}</td>
+      <td>#${a.box_atual}</td>
+      <td>${formatarData(a.pago_em_ultimo_pagamento)}${confirmado ? ' <span style="color:#1a7a3a;">✓</span>' : ''}</td>
+      <td>${formatarData(a.proxima_cobranca)}</td>
     `;
     linha.onclick = () => abrirDetalhesCliente(a.cliente_id);
     corpo.appendChild(linha);

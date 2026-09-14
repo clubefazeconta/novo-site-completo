@@ -390,11 +390,12 @@ router.get('/assinaturas', async (req, res) => {
       SELECT
         c.id AS cliente_id, c.nome, c.email,
         a.id AS assinatura_id, a.status AS status_assinatura, a.proxima_cobranca,
-        p.status AS status_ultimo_pagamento, p.vencimento AS vencimento_ultimo_pagamento
+        p.status AS status_ultimo_pagamento, p.pago_em AS pago_em_ultimo_pagamento,
+        (a.box_inicial + COALESCE((SELECT COUNT(*) FROM boxes_recebidas b WHERE b.cliente_id = c.id), 0)) AS box_atual
       FROM assinaturas a
       JOIN clientes c ON c.id = a.cliente_id
       LEFT JOIN LATERAL (
-        SELECT status, vencimento FROM pagamentos
+        SELECT status, vencimento, pago_em FROM pagamentos
         WHERE assinatura_id = a.id
         ORDER BY criado_em DESC LIMIT 1
       ) p ON true
