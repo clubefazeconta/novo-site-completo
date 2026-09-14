@@ -393,7 +393,11 @@ router.get('/assinaturas', async (req, res) => {
     const resultado = await pool.query(`
       SELECT
         c.id AS cliente_id, c.nome, c.email,
-        a.id AS assinatura_id, a.status AS status_assinatura, a.proxima_cobranca,
+        a.id AS assinatura_id, a.status AS status_assinatura,
+        COALESCE(
+          (SELECT MIN(vencimento) FROM pagamentos WHERE assinatura_id = a.id AND status IN ('PENDING', 'OVERDUE')),
+          a.proxima_cobranca
+        ) AS proxima_cobranca,
         p.status AS status_ultimo_pagamento, p.pago_em AS pago_em_ultimo_pagamento,
         (a.box_inicial + COALESCE((SELECT COUNT(*) FROM boxes_recebidas b WHERE b.cliente_id = c.id), 0)) AS box_atual
       FROM assinaturas a
@@ -672,7 +676,28 @@ router.put('/templates-email/:tipo', async (req, res) => {
   }
 });
 
-const { buscarLinkFatura, atualizarVencimentoCobranca, buscarAssinaturaPorId, listarPagamentosDaAssinatura, buscarClienteAsaasPorEmail, listarAssinaturasDoCustomer } = require('../services/asaas');
+const { buscarLinkFatura, desfazerRecebimentoDinheiro, atualizarVencimentoCobranca, buscarAssinaturaPorId, listarPagamentosDaAssinatura, buscarClienteAsaasPorEmail, listarAssinaturasDoCustomer } = require('../services/asaas');
+
+// Desfaz uma confirmação manual de pagamento (feita direto no painel do
+// Asaas, sem passar pelo nosso sistema) — útil pra corrigir teste ou
+// engano, já que isso não estorna dinheiro de verdade
+router.post('/pagamentos/:id/desfazer-confirmacao', async (req, res) => {
+  try {
+    const pagamento = await pool.query('SELECT asaas_payment_id FROM pagamentos WHERE id = $1', [req.params.id]);
+    const asaasId = pagamento.rows[0]?.asaas_payment_id;
+    if (!asaasId || asaasId.startsWith('MANUAL-')) {
+      return res.status(400).json({ erro: 'Esse pagamento não tem cobrança no Asaas pra desfazer' });
+    }
+    await desfazerRecebimentoDinheiro(asaasId);
+    await pool.query(`UPDATE pagamentos SET status = 'PENDING', pago_em = NULL WHERE id = $1`, [req.params.id]);
+    res.json({ mensagem: 'Confirmação desfeita' });
+  } catch (err) {
+    console.error('Erro ao desfazer confirmação:', err);
+    res.status(500).json({ erro: 'Erro interno', detalhe: err.message });
+  }
+});
+
+
 
 // Vincula uma cliente que já paga direto no Asaas (fora do nosso
 // carrinho) — busca pelo e-mail que ela usa lá, acha a assinatura
@@ -818,7 +843,11 @@ router.get('/clientes/:id/detalhes', async (req, res) => {
       'SELECT * FROM enderecos WHERE cliente_id = $1 AND padrao = true LIMIT 1', [clienteId]
     );
     const assinatura = await pool.query(`
-      SELECT a.id, a.status, a.data_inicio, a.proxima_cobranca, a.box_inicial,
+      SELECT a.id, a.status, a.data_inicio, a.box_inicial,
+             COALESCE(
+               (SELECT MIN(vencimento) FROM pagamentos WHERE assinatura_id = a.id AND status IN ('PENDING', 'OVERDUE')),
+               a.proxima_cobranca
+             ) AS proxima_cobranca,
              disco.nome AS disco_nome, elastico.nome AS elastico_nome
       FROM assinaturas a
       LEFT JOIN cores_diario disco ON disco.id = a.disco_cor_id

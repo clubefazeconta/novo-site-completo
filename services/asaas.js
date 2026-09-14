@@ -155,23 +155,25 @@ async function criarCheckoutAssinatura(customerId, valor, externalReference) {
   const hoje = new Date().toISOString().slice(0, 10);
   const base = process.env.SITE_URL || 'https://novo-site-completo-production.up.railway.app';
 
-  return chamarAsaas('/checkouts', {
-    method: 'POST',
-    body: JSON.stringify({
-      billingTypes: ['CREDIT_CARD'],
-      chargeTypes: ['RECURRENT'],
-      minutesToExpire: 60,
-      customer: customerId,
-      externalReference,
-      callback: {
-        successUrl: `${base}/carrinho.html?status=sucesso`,
-        cancelUrl: `${base}/carrinho.html?status=cancelado`,
-        expiredUrl: `${base}/carrinho.html?status=expirado`,
-      },
-      items: [{ name: 'Assinatura Faz & Conta', description: 'Assinatura mensal', quantity: 1, value: valor }],
-      subscription: { cycle: 'MONTHLY', nextDueDate: hoje },
-    }),
-  });
+  const corpo = {
+    billingTypes: ['CREDIT_CARD'],
+    chargeTypes: ['RECURRENT'],
+    minutesToExpire: 60,
+    customer: customerId,
+    externalReference,
+    callback: {
+      successUrl: `${base}/carrinho.html?status=sucesso`,
+      cancelUrl: `${base}/carrinho.html?status=cancelado`,
+      expiredUrl: `${base}/carrinho.html?status=expirado`,
+    },
+    items: [{ name: 'Assinatura Faz & Conta', description: 'Assinatura mensal', quantity: 1, value: valor }],
+    subscription: { cycle: 'MONTHLY', nextDueDate: hoje },
+  };
+  console.log('[checkout assinatura] enviando pro Asaas:', JSON.stringify(corpo));
+
+  const resposta = await chamarAsaas('/checkouts', { method: 'POST', body: JSON.stringify(corpo) });
+  console.log('[checkout assinatura] resposta do Asaas:', JSON.stringify(resposta));
+  return resposta;
 }
 
 // Depois que o Checkout é pago, o Asaas cria a assinatura de verdade por
@@ -182,6 +184,13 @@ async function buscarAssinaturaMaisRecenteDoCliente(customerId) {
     (a, b) => new Date(b.dateCreated) - new Date(a.dateCreated)
   );
   return lista[0] || null;
+}
+
+// Desfaz uma confirmação manual de pagamento (o "$" no painel do Asaas)
+// — não estorna dinheiro de verdade, só corrige o registro se alguém
+// confirmou por engano ou só pra testar
+async function desfazerRecebimentoDinheiro(paymentId) {
+  return chamarAsaas(`/payments/${paymentId}/undoReceivedInCash`, { method: 'POST' });
 }
 
 // Busca o link de pagamento (fatura) de uma cobrança já existente — dá
@@ -200,6 +209,7 @@ module.exports = {
   criarCheckoutAssinatura,
   criarCheckoutAvulso,
   buscarLinkFatura,
+  desfazerRecebimentoDinheiro,
   atualizarVencimentoCobranca,
   buscarAssinaturaPorId,
   listarPagamentosDaAssinatura,

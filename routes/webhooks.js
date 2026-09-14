@@ -16,6 +16,7 @@ async function resolverCheckoutRecorrentePago(pendente) {
 
   const assinaturaAsaas = await buscarAssinaturaMaisRecenteDoCliente(asaasCustomerId);
   if (!assinaturaAsaas) return;
+  console.log('[checkout pago] assinatura criada pelo Asaas:', JSON.stringify(assinaturaAsaas));
 
   await pool.query(
     `INSERT INTO assinaturas (cliente_id, asaas_subscription_id, status, data_inicio, proxima_cobranca, cupom_id, disco_cor_id, elastico_cor_id)

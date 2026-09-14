@@ -491,6 +491,15 @@ function calcularIdade(dataNascimento) {
   return idade;
 }
 
+async function desfazerConfirmacao(pagamentoId) {
+  if (!confirm('Desfazer a confirmação desse pagamento? Ele volta a aparecer como pendente.')) return;
+  const res = await fetch(`/admin/pagamentos/${pagamentoId}/desfazer-confirmacao`, { method: 'POST' });
+  const dados = await res.json();
+  if (!res.ok) { alert(dados.erro || 'Erro ao desfazer'); return; }
+  await abrirDetalhesCliente(clienteDetalheAtual.cliente.id);
+  carregarAssinaturas();
+}
+
 async function reenviarCobranca(pagamentoId) {
   const res = await fetch(`/admin/pagamentos/${pagamentoId}/link`);
   const dados = await res.json();
@@ -1049,7 +1058,10 @@ function renderizarAbaDetalhe() {
         <td>R$ ${Number(p.valor || 0).toFixed(2)}</td>
         <td>${formatarData(p.vencimento)}</td>
         <td>${formatarData(p.pago_em)}</td>
-        <td>${(p.status === 'PENDING' || p.status === 'OVERDUE') && !p.asaas_payment_id.startsWith('MANUAL-') ? `<button class="secundario btn-discreto" onclick="reenviarCobranca(${p.id})">Reenviar cobrança</button>` : ''}</td>
+        <td>
+          ${(p.status === 'PENDING' || p.status === 'OVERDUE') && !p.asaas_payment_id.startsWith('MANUAL-') ? `<button class="secundario btn-discreto" onclick="reenviarCobranca(${p.id})">Reenviar cobrança</button>` : ''}
+          ${p.status === 'CONFIRMED' && !p.asaas_payment_id.startsWith('MANUAL-') ? `<button class="secundario btn-discreto" onclick="desfazerConfirmacao(${p.id})">Desfazer confirmação</button>` : ''}
+        </td>
       </tr>
     `).join('') : '<tr><td colspan="6" style="color:#999;">Nenhum pagamento ainda</td></tr>';
 
