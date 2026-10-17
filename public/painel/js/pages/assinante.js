@@ -24,7 +24,7 @@ async function carregar() {
     <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
       <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 30px">${h(s.nome)}</h1>
       <span style="font-size: 15px; color: #6B7A90">${h(s.codigo)}</span>
-      <span style="font-size: 13px; color: #6B7A90">· Cliente no Asaas: <span style="font-family: ui-monospace, monospace; color: #1E3A5F">${h(s.asaas_cliente_id || 'não vinculado')}</span></span>
+      <span style="font-size: 13px; color: #6B7A90">· Cliente no Asaas: <span style="font-family: ui-monospace, monospace; color: #1E3A5F">${h(s.asaas_cliente_id || 'não vinculado')}</span>${s.asaas_cliente_id?.startsWith('cus_') ? ` <a href="${s.asaas_web}/customerAccount/show/${encodeURIComponent(s.asaas_cliente_id)}" target="_blank" rel="noopener" style="font-size: 12px">abrir no Asaas</a>` : ''}</span>
       <span style="${SIT[s.situacao][1]} padding: 3px 10px; border-radius: 6px; font-weight: 600; font-size: 13px">${SIT[s.situacao][0]}</span>
     </div>
 

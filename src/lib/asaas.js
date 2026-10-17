@@ -25,4 +25,9 @@ async function get(caminho, params, { ambiente, chave }) {
   return r.json();
 }
 
-module.exports = { ambienteDeLeitura, get };
+// Endereço do painel web do Asaas do mesmo ambiente usado na leitura.
+function painelWeb() {
+  return process.env.ASAAS_API_KEY ? 'https://www.asaas.com' : 'https://sandbox.asaas.com';
+}
+
+module.exports = { ambienteDeLeitura, get, painelWeb };

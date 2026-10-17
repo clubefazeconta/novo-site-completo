@@ -6,7 +6,7 @@ const { q, one, many, tx } = require('../../db');
 const { rota, Erro, exigir, texto, numero, data, paginacao, soDigitos, cpfValido } = require('../../lib/util');
 
 const asaas = require('../../lib/asaas');
-const { ambienteDeLeitura } = asaas;
+const { ambienteDeLeitura, painelWeb } = asaas;
 
 const router = express.Router();
 
@@ -73,6 +73,7 @@ router.get('/assinantes/:id', rota(async (req, res) => {
   s.assinaturas = await many(`SELECT a.id, a.codigo, a.status, a.dia_pagamento, a.proxima_box_numero,
       (SELECT count(*) FROM membros m WHERE m.assinatura_id = a.id)::int AS membros
     FROM assinaturas a WHERE a.assinante_id = $1 ORDER BY a.criado_em`, [s.id]);
+  s.asaas_web = painelWeb();
   res.json(s);
 }));
 
@@ -132,6 +133,7 @@ router.get('/assinaturas/:id', rota(async (req, res) => {
     FROM envios e LEFT JOIN boxes b ON b.id = e.box_id WHERE e.assinatura_id = $1 ORDER BY e.criado_em DESC`, [a.id]);
   a.cobrancas = await many(`SELECT c.*, (SELECT codigo FROM envios e WHERE e.cobranca_id = c.id LIMIT 1) AS envio
     FROM cobrancas c WHERE c.assinatura_id = $1 ORDER BY coalesce(c.vencimento, c.pago_em) DESC`, [a.id]);
+  a.asaas_web = painelWeb();
   a.valor_membro_extra = Number((await one(`SELECT valor FROM configuracoes WHERE chave = 'valor_membro_extra'`))?.valor ?? 0);
   res.json(a);
 }));
