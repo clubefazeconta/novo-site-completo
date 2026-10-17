@@ -23,6 +23,7 @@ const X14 = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke=
 const PESSOA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path></svg>';
 const COR_PESSOA = { feminino: 'background: #FCE4EC; color: #A23A62;', masculino: 'background: #E1EFFB; color: #2A5F8E;', nao_informado: 'background: #EDEBE6; color: #55525F;' };
 
+const fone = (v) => { const d = String(v || '').replace(/\D/g, ''); if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`; return v || '—'; };
 const dm = (v) => { if (!v) return '—'; const d = new Date(v); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }); };
 const dmh = (v) => { const d = new Date(v); return `${dm(v)} · ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })}`; };
 const isoParaBR = (iso) => { if (!iso) return ''; const [a, m, d] = String(iso).slice(0, 10).split('-'); return `${d}/${m}/${a}`; };
@@ -71,7 +72,7 @@ async function carregar() {
         <td style="padding: 12px 14px">${dmh(l.criado_em)}</td>
         <td style="${TD}; font-weight: 600">${h(l.nome)} ${obsTag(l.observacoes)}</td>
         <td style="${TD}">${tempSelect(l)}</td>
-        <td style="${TD}">${h(l.whatsapp || '—')}</td>
+        <td style="${TD}">${h(fone(l.whatsapp))}</td>
         <td style="${TD}">${l.membros} membros</td>
         <td style="${TD}">${PAROU[l.etapa]}</td>
         ${linkStatus(l)}
@@ -80,7 +81,7 @@ async function carregar() {
     html = cab(['Entrou em', 'Nome', 'Pagou em', 'Como pagou', 'Assinatura'], 860) + (r.itens.map((l) => `<tr style="border-top: 1px solid #F0EBDF"><td style="padding: 12px 14px">${dm(l.criado_em)}</td><td style="${TD}; font-weight: 600">${h(l.nome)}</td><td style="${TD}">${dm(l.convertido_em)}</td>
         <td style="${TD}">${l.link_pago_em ? 'Link gerado pela equipe' : l.email_cadastro_enviado_em ? 'E-mail "Recebemos seu cadastro"' : 'Carrinho, na hora'}</td><td style="${TD}">${l.assinatura ? `<a href="/painel/assinantes?aba=assinaturas" style="font-weight: 600">${h(l.assinatura)}</a>` : '—'}</td></tr>`).join('') || vazio(5, 'Nenhum lead convertido ainda.')) + '</tbody></table></div>';
   } else {
-    html = cab(['Entrou em', 'Nome', 'WhatsApp', 'Perdido em', 'Ações'], 900) + (r.itens.map((l) => `<tr style="border-top: 1px solid #F0EBDF"><td style="padding: 12px 14px">${dm(l.criado_em)}</td><td style="${TD}; font-weight: 600">${h(l.nome)}${obsTag(l.observacoes)}</td><td style="${TD}">${h(l.whatsapp || '—')}</td><td style="${TD}">${dm(l.perdido_em)}</td>
+    html = cab(['Entrou em', 'Nome', 'WhatsApp', 'Perdido em', 'Ações'], 900) + (r.itens.map((l) => `<tr style="border-top: 1px solid #F0EBDF"><td style="padding: 12px 14px">${dm(l.criado_em)}</td><td style="${TD}; font-weight: 600">${h(l.nome)}${obsTag(l.observacoes)}</td><td style="${TD}">${h(fone(l.whatsapp))}</td><td style="${TD}">${dm(l.perdido_em)}</td>
         <td style="padding: 8px; text-align: right; white-space: nowrap"><button type="button" data-ed="${l.id}" style="${BTN_EDITAR}">Editar</button><button type="button" data-voltar="${l.id}" style="border: 1.5px solid #1E3A5F; background: #FFFFFF; color: #1E3A5F; padding: 7px 12px; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Voltar para não pagos</button></td></tr>`).join('') || vazio(5, 'Nenhum lead perdido.')) + '</tbody></table></div>'
       + '<span style="display: block; margin-top: 10px; font-size: 13px; color: #6B7A90">Se um lead perdido pagar, ele vai sozinho para Convertidos.</span>';
   }

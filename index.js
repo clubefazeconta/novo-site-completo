@@ -6,6 +6,7 @@ const { pool } = require('./src/db');
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '12mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(cookieParser());
 
@@ -13,11 +14,15 @@ app.use(cookieParser());
 app.use('/painel', (req, res, next) => (req.originalUrl === '/painel' ? res.redirect('/painel/') : next()));
 app.use('/painel', express.static(path.join(__dirname, 'public/painel'), { extensions: ['html'] }));
 app.use('/assets', express.static(path.join(__dirname, 'public/assets')));
+app.use('/site', express.static(path.join(__dirname, 'public/site')));
+app.get(['/carrinho', '/carrinho/:token'], (req, res) => res.sendFile(path.join(__dirname, 'public/site/carrinho.html')));
+app.get('/obrigado', (req, res) => res.sendFile(path.join(__dirname, 'public/site/obrigado.html')));
 app.use('/images', express.static(path.join(__dirname, 'public/images')));
 
 app.use('/api/admin', require('./src/routes/admin'));
 app.use('/arquivos', require('./src/routes/arquivos'));
 app.use('/api/asaas', require('./src/routes/asaas'));
+app.use('/api/carrinho', require('./src/routes/carrinho'));
 
 app.get('/', (req, res) => res.redirect('/painel/'));
 
@@ -37,6 +42,9 @@ app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ erro: 'Erro inesperado. Tente de novo.' });
 });
+
+// Reprocessa avisos do Asaas que falharam (a cada 5 minutos).
+setInterval(() => require('./src/lib/conversao').processarPendentes().catch((e) => console.error('processar avisos:', e)), 5 * 60 * 1000).unref();
 
 process.on('unhandledRejection', (err) => console.error('unhandledRejection:', err));
 process.on('uncaughtException', (err) => console.error('uncaughtException:', err));

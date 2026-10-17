@@ -136,6 +136,7 @@ async function cadastrarExistente() {
       preencher('dia_pagamento', Number(String(x.proximo_vencimento).slice(8, 10)));
     }
   };
+  let ambienteBusca = null;
   const FORMA = { CREDIT_CARD: 'cartão', PIX: 'Pix', BOLETO: 'boleto', UNDEFINED: 'a definir' };
   const descAss = (x) => `${dinheiro(x.valor)}/mês · próximo vencimento ${dataBR(x.proximo_vencimento)} · ${FORMA[x.forma] || x.forma}${x.ciclo !== 'MONTHLY' ? ' · ciclo ' + x.ciclo : ''}`;
   $('#buscar-asaas', j.el).onclick = async () => {
@@ -146,6 +147,7 @@ async function cadastrarExistente() {
     caixa('background: #FAF7EF; color: #4A5D78;', 'Buscando no Asaas…');
     try {
       const r = await api(`/asaas/buscar?termo=${encodeURIComponent(termo)}`);
+      ambienteBusca = r.ambiente;
       const aviso = r.ambiente === 'sandbox' ? '<b>Buscando no sandbox</b> (a chave de produção ainda não está no Railway). ' : '';
       if (!r.clientes.length) return caixa(AMAR, `${aviso}Nenhum cliente com esse ${termo.includes('@') ? 'e-mail' : 'CPF'} no Asaas.`);
       const opcoes = r.clientes.flatMap((c) => c.assinaturas.map((x) => ({ c, x })));
@@ -163,7 +165,7 @@ async function cadastrarExistente() {
   $('#salvar', j.el).onclick = async () => {
     const d = lerForm(j.el);
     try {
-      const a = await api('/assinantes/existente', { metodo: 'POST', corpo: { ...d, membros, envios_antigos: antigos } });
+      const a = await api('/assinantes/existente', { metodo: 'POST', corpo: { ...d, membros, envios_antigos: antigos, asaas_ambiente: ambienteBusca } });
       if (String(d.asaas_assinatura_id || '').startsWith('sub_')) await api(`/assinaturas/${a.id}/puxar-cobrancas`, { metodo: 'POST' }).catch(() => {});
       j.fechar(); avisar(`Assinatura ${a.codigo} cadastrada`); location.href = `/painel/assinatura?id=${a.id}`;
     } catch (e) { avisar(e.message, true); }

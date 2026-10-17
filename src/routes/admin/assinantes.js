@@ -7,6 +7,7 @@ const { rota, Erro, exigir, texto, numero, data, paginacao, soDigitos, cpfValido
 
 const asaas = require('../../lib/asaas');
 const { ambienteDeLeitura, painelWeb } = asaas;
+const { puxarCobrancas } = require('../../lib/cobrancas');
 
 const router = express.Router();
 
@@ -70,10 +71,10 @@ router.get('/assinaturas', rota(async (req, res) => {
 router.get('/assinantes/:id', rota(async (req, res) => {
   const s = await one(`SELECT s.*, ${SITUACAO_ASSINANTE} AS situacao FROM assinantes s WHERE s.id = $1`, [req.params.id]);
   exigir(s, 'Assinante não encontrado.');
-  s.assinaturas = await many(`SELECT a.id, a.codigo, a.status, a.dia_pagamento, a.proxima_box_numero,
+  s.assinaturas = await many(`SELECT a.id, a.codigo, a.status, a.dia_pagamento, a.proxima_box_numero, a.asaas_ambiente,
       (SELECT count(*) FROM membros m WHERE m.assinatura_id = a.id)::int AS membros
     FROM assinaturas a WHERE a.assinante_id = $1 ORDER BY a.criado_em`, [s.id]);
-  s.asaas_web = painelWeb();
+  s.asaas_web = painelWeb(s.assinaturas?.[0]?.asaas_ambiente);
   res.json(s);
 }));
 
@@ -117,50 +118,6 @@ router.get('/asaas/buscar', rota(async (req, res) => {
   res.json({ ambiente: cfg.ambiente, clientes: resultado });
 }));
 
-// ---------- Cobranças lidas do Asaas (só leitura no Asaas; grava só no nosso banco) ----------
-const SITUACAO_ASAAS = {
-  RECEIVED: 'paga', CONFIRMED: 'paga', RECEIVED_IN_CASH: 'paga', DUNNING_RECEIVED: 'paga',
-  PENDING: 'prevista', AWAITING_RISK_ANALYSIS: 'prevista',
-  OVERDUE: 'atrasada', DUNNING_REQUESTED: 'atrasada',
-  REFUNDED: 'estornada', REFUND_REQUESTED: 'estornada', REFUND_IN_PROGRESS: 'estornada',
-  CHARGEBACK_REQUESTED: 'estornada', CHARGEBACK_DISPUTE: 'estornada', AWAITING_CHARGEBACK_REVERSAL: 'estornada',
-};
-// Não cria envio nem muda o status da assinatura: só registra o histórico de cobranças.
-async function puxarCobrancas(assinaturaId) {
-  const a = await one('SELECT id, asaas_assinatura_id FROM assinaturas WHERE id = $1', [assinaturaId]);
-  exigir(a, 'Assinatura não encontrada.');
-  exigir(a.asaas_assinatura_id && a.asaas_assinatura_id.startsWith('sub_'), 'Essa assinatura não tem o código do Asaas (sub_…).');
-  const cfg = ambienteDeLeitura();
-  let offset = 0;
-  let total = 0;
-  for (;;) {
-    const r = await asaas.get('/payments', { subscription: a.asaas_assinatura_id, limit: 100, offset }, cfg);
-    for (const c of r.data) {
-      if (c.deleted) continue;
-      const cheio = Number(c.originalValue ?? c.value);
-      const pago = Number(c.value);
-      const situacao = SITUACAO_ASAAS[c.status] || 'prevista';
-      await q(`INSERT INTO cobrancas (assinatura_id, asaas_cobranca_id, vencimento, pago_em, valor_cheio, desconto, valor_pago, situacao, asaas_status, link_fatura, forma_pagamento)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-               ON CONFLICT (asaas_cobranca_id) DO UPDATE SET vencimento=EXCLUDED.vencimento, pago_em=EXCLUDED.pago_em, valor_cheio=EXCLUDED.valor_cheio,
-                 desconto=EXCLUDED.desconto, valor_pago=EXCLUDED.valor_pago, situacao=EXCLUDED.situacao, asaas_status=EXCLUDED.asaas_status,
-                 link_fatura=EXCLUDED.link_fatura, forma_pagamento=EXCLUDED.forma_pagamento, atualizado_em=now()`,
-      [a.id, c.id, c.dueDate || null, situacao === 'paga' ? (c.clientPaymentDate || c.paymentDate || null) : null, cheio,
-        Math.max(0, Math.round((cheio - pago) * 100) / 100), situacao === 'paga' ? pago : null, situacao, c.status, c.invoiceUrl || null, c.billingType || null]);
-      total += 1;
-    }
-    if (!r.hasMore) break;
-    offset += r.data.length;
-  }
-  // Cobrança atrasada ou recusada sem nenhuma paga depois dela: assinatura fica "Aguardando pagamento".
-  // Quando é paga, volta para "Ativa". Muda só o nosso banco; cancelada não é tocada.
-  await q(`UPDATE assinaturas a SET status = CASE WHEN EXISTS (
-        SELECT 1 FROM cobrancas c WHERE c.assinatura_id = a.id AND c.situacao IN ('atrasada', 'recusada')
-          AND NOT EXISTS (SELECT 1 FROM cobrancas p WHERE p.assinatura_id = a.id AND p.situacao = 'paga' AND p.vencimento >= c.vencimento)
-      ) THEN 'aguardando_pagamento' ELSE 'ativa' END, atualizado_em = now()
-    WHERE a.id = $1 AND a.status IN ('ativa', 'aguardando_pagamento')`, [a.id]);
-  return { total, ambiente: cfg.ambiente };
-}
 router.post('/assinaturas/:id/puxar-cobrancas', rota(async (req, res) => {
   res.json(await puxarCobrancas(req.params.id));
 }));
@@ -181,7 +138,7 @@ router.get('/assinaturas/:id', rota(async (req, res) => {
     FROM envios e LEFT JOIN boxes b ON b.id = e.box_id WHERE e.assinatura_id = $1 ORDER BY e.criado_em DESC`, [a.id]);
   a.cobrancas = await many(`SELECT c.*, (SELECT codigo FROM envios e WHERE e.cobranca_id = c.id LIMIT 1) AS envio
     FROM cobrancas c WHERE c.assinatura_id = $1 ORDER BY coalesce(c.vencimento, c.pago_em) DESC`, [a.id]);
-  a.asaas_web = painelWeb();
+  a.asaas_web = painelWeb(a.asaas_ambiente);
   a.valor_membro_extra = Number((await one(`SELECT valor FROM configuracoes WHERE chave = 'valor_membro_extra'`))?.valor ?? 0);
   res.json(a);
 }));
@@ -295,11 +252,11 @@ router.post('/assinantes/existente', rota(async (req, res) => {
         [nome, cpf, email, texto(b.whatsapp, 30), texto(b.asaas_cliente_id, 60)]);
     }
     const a = await db.one(`INSERT INTO assinaturas (assinante_id, status, dia_pagamento, valor_mensal, asaas_assinatura_id,
-        cep, rua, numero, complemento, bairro, cidade, uf, cor_diario_id, proxima_box_numero, meses_pagos, origem, observacoes)
-      VALUES ($1,'ativa',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'existente',$15) RETURNING *`,
+        cep, rua, numero, complemento, bairro, cidade, uf, cor_diario_id, proxima_box_numero, meses_pagos, origem, observacoes, asaas_ambiente)
+      VALUES ($1,'ativa',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'existente',$15,$16) RETURNING *`,
     [s.id, dia, valor, texto(b.asaas_assinatura_id, 60), cep, texto(b.rua, 160), texto(b.numero, 20), texto(b.complemento, 120),
       texto(b.bairro, 120), texto(b.cidade, 120), (texto(b.uf, 2) || '').toUpperCase(), b.cor_diario_id || null,
-      ultimaBox + 1, mesesPagos, texto(b.observacoes, 2000)]);
+      ultimaBox + 1, mesesPagos, texto(b.observacoes, 2000), b.asaas_ambiente === 'producao' ? 'producao' : (b.asaas_ambiente === 'sandbox' ? 'sandbox' : (process.env.ASAAS_API_KEY ? 'producao' : 'sandbox'))]);
     for (let i = 0; i < membros.length; i++) {
       const m = membros[i];
       exigir(texto(m.nome), 'Preencha o nome de todos os membros.');

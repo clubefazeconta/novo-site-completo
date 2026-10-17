@@ -1,0 +1,250 @@
+// API pública do carrinho. A família escolhe a box, vira lead em "Meus dados",
+// completa o endereço e vai para a página segura do Asaas (checkout). Cartão nunca passa por aqui.
+const fs = require('fs');
+const path = require('path');
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const { q, one, many, tx } = require('../db');
+const { rota, Erro, exigir, texto, soDigitos, cpfValido, data, hojeISO, idade } = require('../lib/util');
+const { precosAtuais, promocaoAtiva, cupomValido, calcular } = require('../lib/preco');
+const asaas = require('../lib/asaas');
+
+const router = express.Router();
+const GENEROS = ['feminino', 'masculino', 'nao_informado'];
+const IMAGEM_PRODUTO = fs.readFileSync(path.join(__dirname, '../lib/produto-checkout.jpg')).toString('base64');
+
+// Limite simples por IP para as rotas que escrevem ou consultam CPF.
+const acessos = new Map();
+function limitar(req, max = 40) {
+  const agora = Date.now();
+  const a = acessos.get(req.ip);
+  const atual = a && a.ate > agora ? a : { n: 0, ate: agora + 10 * 60 * 1000 };
+  atual.n += 1;
+  acessos.set(req.ip, atual);
+  if (atual.n > max) throw new Erro('Muitas tentativas. Espere alguns minutos e tente de novo.', 429);
+}
+
+// Quem está preenchendo: o lead criado em "Meus dados" (token) ou o link gerado pela equipe.
+async function quem(req) {
+  const linkToken = texto(req.get('x-link-carrinho'), 60);
+  if (linkToken) {
+    const link = await one(`SELECT * FROM links_pagamento WHERE token = $1 AND tipo = 'primeira'`, [linkToken]);
+    exigir(link, 'Link não encontrado.');
+    if (link.pago_em) throw new Erro('Esse link já foi pago.', 410);
+    if (new Date(link.expira_em) < new Date()) throw new Erro('Esse link venceu. Peça um novo para a equipe Faz&Conta.', 410);
+    return { leadId: link.lead_id, link };
+  }
+  try {
+    const p = jwt.verify(String(req.get('x-lead-carrinho') || ''), process.env.JWT_SECRET);
+    if (p.tipo !== 'lead') throw new Error();
+    return { leadId: p.lead, link: null };
+  } catch {
+    throw new Erro('Preencha "Meus dados" de novo para continuar.', 401);
+  }
+}
+
+function membrosDoCorpo(lista) {
+  exigir(Array.isArray(lista) && lista.length >= 2, 'Preencha o adulto e a criança.');
+  exigir(lista.length <= 12, 'São no máximo 12 membros.');
+  return lista.map((m, i) => {
+    const titulo = i === 0 ? 'o adulto' : i === 1 ? 'a criança' : `o membro extra ${i - 1}`;
+    const nome = texto(m.nome, 120);
+    exigir(nome, `Preencha o nome d${titulo.slice(0, 1) === 'o' ? 'o' : 'a'}${titulo.slice(1)}.`);
+    const nasc = data(m.nascimento);
+    exigir(nasc, `Preencha a data de nascimento d${titulo.slice(0, 1) === 'o' ? 'o' : 'a'}${titulo.slice(1)} (dd/mm/aaaa).`);
+    exigir(nasc <= hojeISO() && nasc >= '1900-01-01', `A data de nascimento d${titulo.slice(0, 1) === 'o' ? 'o' : 'a'}${titulo.slice(1)} parece errada.`);
+    exigir(GENEROS.includes(m.genero), `Escolha o gênero d${titulo.slice(0, 1) === 'o' ? 'o' : 'a'}${titulo.slice(1)}.`);
+    return { nome, nascimento: nasc, genero: m.genero, tipo: i === 0 ? 'adulto' : i === 1 ? 'crianca' : 'extra', ordem: i };
+  });
+}
+
+// Desconto do link (cupom escolhido ou avulso) ou cupom digitado no carrinho.
+async function descontoPara(link, codigoCupom) {
+  if (link) {
+    if (link.cupom_id) {
+      const c = await one('SELECT * FROM cupons WHERE id = $1', [link.cupom_id]);
+      if (c) return { desconto: { tipo: c.tipo_desconto, valor: c.valor, aplica_em: c.aplica_em }, cupom: c, rotulo: `Cupom ${c.codigo}` };
+    }
+    if (link.desconto_tipo) {
+      return { desconto: { tipo: link.desconto_tipo, valor: link.desconto_valor, aplica_em: link.desconto_aplica_em }, cupom: null, rotulo: 'Desconto especial' };
+    }
+    return { desconto: null, cupom: null, rotulo: null };
+  }
+  const c = await cupomValido(codigoCupom);
+  if (!c) return { desconto: null, cupom: null, rotulo: null };
+  return { desconto: { tipo: c.tipo_desconto, valor: c.valor, aplica_em: c.aplica_em }, cupom: c, rotulo: `Cupom ${c.codigo}` };
+}
+
+const descTexto = (d) => `${d.tipo === 'percentual' ? `${Number(d.valor)}%` : `R$ ${Number(d.valor).toFixed(2).replace('.', ',')}`}${d.aplica_em === 'todas' ? ', todo mês' : ', só no 1º mês'}`;
+
+async function resumo(totalMembros, link, codigoCupom) {
+  const [precos, promo, desc] = await Promise.all([precosAtuais(), promocaoAtiva(), descontoPara(link, codigoCupom)]);
+  const calc = calcular(precos, Math.max(2, totalMembros), promo, desc.desconto);
+  return {
+    precos, calc, promo, cupom: desc.cupom, desconto: desc.desconto,
+    publico: {
+      plano: precos.plano, extra: precos.extra, extras: calc.extras, cheio: calc.cheio,
+      promocao: promo ? { nome: promo.nome, tipo: promo.tipo, valor_primeira: calc.primeira.promocao, brinde_frase: promo.brinde_frase, brinde_imagem_id: promo.brinde_imagem_id } : null,
+      desconto: desc.desconto ? { rotulo: `${desc.rotulo} · ${descTexto(desc.desconto)}`, valor_primeira: calc.primeira.desconto, codigo: desc.cupom?.codigo || null } : null,
+      cupom_invalido: !link && codigoCupom && !desc.cupom ? true : undefined,
+      primeira: calc.primeira.valor, seguintes: calc.seguintes.valor,
+    },
+  };
+}
+
+// ---------- Leitura ----------
+router.get('/config', rota(async (req, res) => {
+  const [cores, precos, promo] = await Promise.all([
+    many(`SELECT id, nome, hex, foto_id FROM cores_diario WHERE ativa AND foto_id IS NOT NULL ORDER BY ordem, id`),
+    precosAtuais(), promocaoAtiva(),
+  ]);
+  const amb = (await one(`SELECT valor FROM configuracoes WHERE chave = 'asaas_ambiente_cobranca'`))?.valor;
+  res.json({
+    cores, precos,
+    promocao: promo ? { nome: promo.nome, tipo: promo.tipo, brinde_frase: promo.brinde_frase, brinde_imagem_id: promo.brinde_imagem_id } : null,
+    teste: amb !== 'producao',
+  });
+}));
+
+router.get('/cpf/:cpf', rota(async (req, res) => {
+  limitar(req);
+  const cpf = soDigitos(req.params.cpf);
+  exigir(cpfValido(cpf), 'CPF inválido. Confira os números.');
+  const s = await one('SELECT 1 FROM assinantes WHERE cpf = $1', [cpf]);
+  res.json({ assinante: !!s });
+}));
+
+// Abre o carrinho pelo link gerado na tela de Leads: já preenchido, na etapa do endereço.
+router.get('/link/:token', rota(async (req, res) => {
+  const link = await one(`SELECT * FROM links_pagamento WHERE token = $1 AND tipo = 'primeira'`, [texto(req.params.token, 60)]);
+  exigir(link, 'Link não encontrado.');
+  if (link.pago_em) return res.json({ situacao: 'pago' });
+  if (new Date(link.expira_em) < new Date()) return res.json({ situacao: 'vencido' });
+  const l = await one('SELECT * FROM leads WHERE id = $1', [link.lead_id]);
+  exigir(l && !l.convertido_em, 'Esse cadastro já virou assinatura.');
+  const membros = await many('SELECT nome, nascimento, genero, tipo FROM membros WHERE lead_id = $1 ORDER BY ordem, id', [l.id]);
+  res.json({
+    situacao: 'ok',
+    lead: { nome: l.nome, cpf: l.cpf, email: l.email, whatsapp: l.whatsapp, cor_diario_id: l.cor_diario_id, endereco: l.endereco, membros },
+  });
+}));
+
+router.post('/resumo', rota(async (req, res) => {
+  const total = Math.min(12, Math.max(2, parseInt(req.body.total_membros, 10) || 2));
+  let link = null;
+  if (req.get('x-link-carrinho')) link = (await quem(req)).link;
+  res.json((await resumo(total, link, texto(req.body.cupom, 40))).publico);
+}));
+
+// ---------- Etapa 2: vira lead ----------
+router.post('/lead', rota(async (req, res) => {
+  limitar(req, 30);
+  const b = req.body || {};
+  const membros = membrosDoCorpo(b.membros);
+  const cor = parseInt(b.cor_diario_id, 10);
+  exigir(cor && await one('SELECT 1 FROM cores_diario WHERE id = $1 AND ativa AND foto_id IS NOT NULL', [cor]), 'Escolha a cor do diário.');
+  const nome = texto(b.nome, 120);
+  exigir(nome && nome.includes(' '), 'Preencha o nome completo.');
+  const cpf = soDigitos(b.cpf);
+  exigir(cpfValido(cpf), 'CPF inválido. Confira os números.');
+  const email = texto(b.email, 160)?.toLowerCase();
+  exigir(email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Confira o e-mail.');
+  const whatsapp = soDigitos(b.whatsapp);
+  exigir(whatsapp.length >= 10 && whatsapp.length <= 11, 'Confira o WhatsApp, com DDD.');
+  if (await one('SELECT 1 FROM assinantes WHERE cpf = $1', [cpf])) {
+    throw new Erro('Você já tem um cadastro na Faz&Conta. Entre na sua conta para fazer uma nova assinatura.', 409);
+  }
+  const cupom = texto(b.cupom, 40)?.toUpperCase() || null;
+  const lead = await tx(async (db) => {
+    // Mesmo CPF preenchendo de novo sem pagar: atualiza o lead que já existe.
+    const l = await db.one(`INSERT INTO leads (nome, cpf, email, whatsapp, cor_diario_id, cupom_codigo, etapa)
+        VALUES ($1,$2,$3,$4,$5,$6,'endereco')
+        ON CONFLICT (cpf) WHERE convertido_em IS NULL
+        DO UPDATE SET nome = EXCLUDED.nome, email = EXCLUDED.email, whatsapp = EXCLUDED.whatsapp, cor_diario_id = EXCLUDED.cor_diario_id,
+          cupom_codigo = coalesce(EXCLUDED.cupom_codigo, leads.cupom_codigo), etapa = 'endereco',
+          temperatura = CASE WHEN leads.temperatura = 'perdido' THEN NULL ELSE leads.temperatura END,
+          perdido_em = CASE WHEN leads.temperatura = 'perdido' THEN NULL ELSE leads.perdido_em END, atualizado_em = now()
+        RETURNING *`, [nome, cpf, email, whatsapp, cor, cupom]);
+    await db.q('DELETE FROM membros WHERE lead_id = $1', [l.id]);
+    for (const m of membros) {
+      await db.q('INSERT INTO membros (lead_id, nome, nascimento, genero, tipo, ordem) VALUES ($1,$2,$3,$4,$5,$6)',
+        [l.id, m.nome, m.nascimento, m.genero, m.tipo, m.ordem]);
+    }
+    return l;
+  });
+  const token = jwt.sign({ tipo: 'lead', lead: lead.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  res.json({ token, endereco: lead.endereco });
+}));
+
+// ---------- Etapa 3: endereço ----------
+function enderecoDoCorpo(b) {
+  const cep = soDigitos(b.cep);
+  exigir(cep.length === 8, 'Confira o CEP.');
+  const e = { cep, rua: texto(b.rua, 160), numero: texto(b.numero, 20), complemento: texto(b.complemento, 120), bairro: texto(b.bairro, 120), cidade: texto(b.cidade, 120), uf: (texto(b.uf, 2) || '').toUpperCase() };
+  for (const [k, msg] of [['rua', 'a rua'], ['numero', 'o número'], ['bairro', 'o bairro'], ['cidade', 'a cidade']]) exigir(e[k], `Preencha ${msg}.`);
+  exigir(/^[A-Z]{2}$/.test(e.uf), 'Preencha o estado (UF).');
+  return e;
+}
+
+router.put('/endereco', rota(async (req, res) => {
+  const { leadId } = await quem(req);
+  const e = enderecoDoCorpo(req.body || {});
+  const cupom = texto(req.body.cupom, 40)?.toUpperCase() || null;
+  await q(`UPDATE leads SET endereco = $1, etapa = 'pagamento', cupom_codigo = coalesce($2, cupom_codigo), atualizado_em = now()
+           WHERE id = $3 AND convertido_em IS NULL`, [JSON.stringify(e), cupom, leadId]);
+  res.json({ ok: true });
+}));
+
+// ---------- Etapa 4: página segura do Asaas ----------
+router.post('/pagar', rota(async (req, res) => {
+  limitar(req, 20);
+  const { leadId, link } = await quem(req);
+  const l = await one('SELECT * FROM leads WHERE id = $1', [leadId]);
+  exigir(l && !l.convertido_em, 'Esse cadastro já virou assinatura.');
+  exigir(l.endereco, 'Preencha o endereço de entrega.');
+  const total = (await one('SELECT count(*)::int AS n FROM membros WHERE lead_id = $1', [l.id])).n;
+  const r = await resumo(total, link, link ? null : (texto(req.body.cupom, 40) || l.cupom_codigo));
+  exigir(r.calc.primeira.valor > 0, 'Valor inválido. Fale com a gente pelo WhatsApp.');
+
+  const ambiente = (await one(`SELECT valor FROM configuracoes WHERE chave = 'asaas_ambiente_cobranca'`))?.valor === 'producao' ? 'producao' : 'sandbox';
+  const c = asaas.cfg(ambiente);
+  const nosso = await one(`INSERT INTO checkouts (ambiente, lead_id, link_id, cupom_id, promocao_id, desconto, total_membros, valor_primeira, valor_seguintes)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+  [ambiente, l.id, link?.id || null, r.cupom?.id || null, r.promo?.id || null, r.desconto ? JSON.stringify(r.desconto) : null,
+    total, r.calc.primeira.valor, r.calc.seguintes.valor]);
+
+  const base = process.env.SITE_URL || `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
+  const e = l.endereco;
+  const voltar = link ? `${base}/carrinho/${link.token}` : `${base}/carrinho`;
+  try {
+    const ck = await asaas.post('/checkouts', {
+      billingTypes: ['CREDIT_CARD'],
+      chargeTypes: ['RECURRENT'],
+      minutesToExpire: 120,
+      externalReference: `checkout-${nosso.id}`,
+      callback: { successUrl: `${base}/obrigado?c=${nosso.id}`, cancelUrl: voltar, expiredUrl: voltar },
+      items: [{ name: 'Assinatura Faz&Conta', description: `Box mensal · ${total} membros`, quantity: 1, value: r.calc.primeira.valor, imageBase64: IMAGEM_PRODUTO }],
+      subscription: { cycle: 'MONTHLY', nextDueDate: hojeISO() },
+      customerData: {
+        name: l.nome, cpfCnpj: l.cpf, email: l.email, phone: l.whatsapp,
+        address: e.rua, ...(/^\d+$/.test(e.numero || '') ? { addressNumber: Number(e.numero) } : {}),
+        complement: e.complemento || undefined, province: e.bairro, postalCode: e.cep,
+      },
+    }, c);
+    await q('UPDATE checkouts SET asaas_checkout_id = $1 WHERE id = $2', [ck.id, nosso.id]);
+    const destino = ck.link || (ambiente === 'producao' ? `https://asaas.com/checkoutSession/show?id=${ck.id}` : `https://sandbox.asaas.com/checkoutSession/show?id=${ck.id}`);
+    res.json({ url: destino });
+  } catch (err) {
+    await q('UPDATE checkouts SET erro = $1 WHERE id = $2', [String(err.message).slice(0, 500), nosso.id]);
+    throw err;
+  }
+}));
+
+// Tela de Obrigado: só o primeiro nome (o pagamento é confirmado pelo aviso do Asaas, não por esta página).
+router.get('/obrigado/:id', rota(async (req, res) => {
+  const ck = await one(`SELECT c.pago_em, l.nome FROM checkouts c JOIN leads l ON l.id = c.lead_id WHERE c.id = $1`, [parseInt(req.params.id, 10) || 0]);
+  res.json(ck ? { nome: ck.nome.split(' ')[0], confirmado: !!ck.pago_em } : { nome: null, confirmado: false });
+}));
+
+module.exports = router;
+module.exports.idade = idade;

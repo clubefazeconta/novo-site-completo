@@ -1,0 +1,104 @@
+// Processa os avisos do webhook do Asaas.
+// - Cobrança de assinatura que já existe aqui: atualiza a tabela de pagamentos (e o status da assinatura).
+// - Primeiro pagamento vindo do carrinho (checkout): transforma o lead em assinante + assinatura.
+// O envio na fila de produção entra na etapa da fila.
+const { q, one, many, tx } = require('../db');
+const asaas = require('./asaas');
+const { puxarCobrancas } = require('./cobrancas');
+
+const PAGO = ['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED'];
+
+async function regraComissao(db, cupomId) {
+  if (!cupomId) return null;
+  const p = await db.one(`SELECT p.tipo FROM cupons c JOIN parceiros p ON p.id = c.parceiro_id WHERE c.id = $1`, [cupomId]);
+  if (!p) return null;
+  const cfg = await db.one('SELECT valor FROM configuracoes WHERE chave = $1', [`comissao_${p.tipo}`]);
+  return cfg ? { tipo: p.tipo, ...cfg.valor } : null;
+}
+
+// Cria assinante + assinatura a partir do lead do checkout. Idempotente: se já converteu, devolve a assinatura.
+async function converter(ck, sub, pagamento, ambiente) {
+  return tx(async (db) => {
+    const atual = await db.one('SELECT * FROM checkouts WHERE id = $1 FOR UPDATE', [ck.id]);
+    if (atual.assinatura_id) return db.one('SELECT * FROM assinaturas WHERE id = $1', [atual.assinatura_id]);
+    const l = await db.one('SELECT * FROM leads WHERE id = $1 FOR UPDATE', [ck.lead_id]);
+    let s = await db.one('SELECT * FROM assinantes WHERE cpf = $1', [l.cpf]);
+    if (!s) {
+      s = await db.one('INSERT INTO assinantes (nome, cpf, email, whatsapp, asaas_cliente_id) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+        [l.nome, l.cpf, l.email, l.whatsapp, sub.customer || pagamento.customer || null]);
+    }
+    const e = l.endereco || {};
+    const pagoEm = pagamento.clientPaymentDate || pagamento.paymentDate || new Date().toISOString().slice(0, 10);
+    const a = await db.one(`INSERT INTO assinaturas (assinante_id, status, dia_pagamento, valor_mensal, asaas_assinatura_id, asaas_ambiente,
+        cep, rua, numero, complemento, bairro, cidade, uf, cor_diario_id, cupom_id, promocao_id, regra_comissao, origem)
+      VALUES ($1,'ativa',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
+    [s.id, Number(String(pagoEm).slice(8, 10)), ck.valor_seguintes, sub.id, ambiente,
+      e.cep, e.rua, e.numero, e.complemento, e.bairro, e.cidade, e.uf, l.cor_diario_id, ck.cupom_id, ck.promocao_id,
+      await regraComissao(db, ck.cupom_id), ck.link_id ? 'link' : 'carrinho']);
+    await db.q(`INSERT INTO membros (assinatura_id, nome, nascimento, genero, tipo, ordem)
+      SELECT $1, nome, nascimento, genero, tipo, ordem FROM membros WHERE lead_id = $2 ORDER BY ordem, id`, [a.id, l.id]);
+    await db.q('UPDATE leads SET convertido_em = now(), assinatura_id = $1, atualizado_em = now() WHERE id = $2', [a.id, l.id]);
+    await db.q('UPDATE checkouts SET pago_em = now(), assinatura_id = $1 WHERE id = $2', [a.id, ck.id]);
+    if (ck.link_id) await db.q('UPDATE links_pagamento SET pago_em = now() WHERE id = $1', [ck.link_id]);
+    return a;
+  });
+}
+
+// Primeira mensalidade com desconto só no 1º mês: as próximas passam a ter o valor cheio combinado.
+async function ajustarValorSeguinte(ck, sub, c) {
+  if (Number(ck.valor_seguintes) === Number(ck.valor_primeira)) return;
+  if (Number(sub.value) === Number(ck.valor_seguintes)) return;
+  await asaas.put(`/subscriptions/${sub.id}`, { value: Number(ck.valor_seguintes), updatePendingPayments: true }, c);
+}
+
+async function processarEvento(evento) {
+  const b = evento.payload || {};
+  const ambiente = evento.ambiente;
+  const pagamento = b.payment;
+  if (!pagamento || !pagamento.subscription) return 'ignorado';
+  const c = asaas.cfg(ambiente);
+
+  let a = await one('SELECT * FROM assinaturas WHERE asaas_assinatura_id = $1', [pagamento.subscription]);
+  if (!a && PAGO.includes(b.event)) {
+    const sub = await asaas.get(`/subscriptions/${pagamento.subscription}`, null, c);
+    const ck = sub.checkoutSession
+      ? await one('SELECT * FROM checkouts WHERE asaas_checkout_id = $1 AND ambiente = $2', [sub.checkoutSession, ambiente])
+      : null;
+    if (!ck) return 'assinatura de fora do sistema';
+    a = await converter(ck, sub, pagamento, ambiente);
+    try {
+      await ajustarValorSeguinte(ck, sub, c);
+    } catch (err) {
+      await q(`UPDATE assinaturas SET observacoes = concat_ws(E'\\n', observacoes, $1) WHERE id = $2`,
+        [`Atenção: não foi possível ajustar no Asaas o valor das próximas mensalidades para R$ ${Number(ck.valor_seguintes).toFixed(2)} (${err.message}).`, a.id]);
+      throw err;
+    }
+  }
+  if (!a) return 'assinatura de fora do sistema';
+  await puxarCobrancas(a.id);
+  return 'ok';
+}
+
+// Processa os avisos guardados que ainda não foram tratados, em ordem de chegada.
+let rodando = false;
+async function processarPendentes() {
+  if (rodando) return;
+  rodando = true;
+  try {
+    const pendentes = await many(`SELECT * FROM eventos_asaas WHERE processado_em IS NULL AND (tentativas < 5)
+      ORDER BY recebido_em LIMIT 50`);
+    for (const ev of pendentes) {
+      try {
+        const r = await processarEvento(ev);
+        await q('UPDATE eventos_asaas SET processado_em = now(), erro = NULL, resultado = $2 WHERE id = $1', [ev.id, r]);
+      } catch (err) {
+        console.error('webhook asaas:', ev.id, err.message);
+        await q('UPDATE eventos_asaas SET erro = $2, tentativas = tentativas + 1 WHERE id = $1', [ev.id, String(err.message).slice(0, 500)]);
+      }
+    }
+  } finally {
+    rodando = false;
+  }
+}
+
+module.exports = { processarPendentes, processarEvento, converter };

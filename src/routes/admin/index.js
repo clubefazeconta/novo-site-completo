@@ -50,7 +50,10 @@ router.use((req, res, next) => {
   }
 });
 
-router.get('/me', (req, res) => res.json({ ok: true }));
+router.get('/me', rota(async (req, res) => {
+  const amb = (await require('../../db').one(`SELECT valor FROM configuracoes WHERE chave = 'asaas_ambiente_cobranca'`))?.valor;
+  res.json({ ok: true, asaas_teste: amb !== 'producao' });
+}));
 
 router.use('/', require('./config'));
 router.use('/boxes', require('./boxes'));

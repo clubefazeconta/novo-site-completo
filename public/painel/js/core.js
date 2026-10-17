@@ -83,12 +83,16 @@ export function montarPagina(ativo, titulo) {
   const topo = document.createElement('div');
   topo.className = 'topo';
   topo.innerHTML = `<header class="topo-in">
-      <a class="marca" href="/painel/hoje">Faz <span>&amp;</span> Conta</a>
+      <a class="marca" href="/painel/hoje" style="display: flex; align-items: center"><span>Faz <span>&amp;</span> Conta</span><img src="/images/logo.png" alt="Faz&amp;Conta" hidden onload="this.hidden=false;this.previousElementSibling.hidden=true" style="height: 30px; width: auto; display: block"></a>
       <nav class="menu" aria-label="Menu principal">
         ${MENU.map(([id, nome, url]) => `<a href="${url}"${id === ativo ? ' aria-current="page"' : ''}>${nome}</a>`).join('')}
         <a href="#" class="sair" id="sair">Sair</a>
       </nav></header>`;
   document.body.prepend(topo);
+  api('/me').then((m) => {
+    if (!m.asaas_teste) return;
+    topo.insertAdjacentHTML('afterend', '<div style="background: #FBEFC9; color: #6B4E00; text-align: center; font-size: 13px; padding: 7px 16px">Modo teste: o carrinho cobra pelo sandbox do Asaas. Nenhuma cobrança é de verdade.</div>');
+  }).catch(() => {});
   $('#sair').addEventListener('click', async (e) => {
     e.preventDefault();
     await api('/logout', { metodo: 'POST' });
