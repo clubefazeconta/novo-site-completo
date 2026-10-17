@@ -117,6 +117,47 @@ router.get('/asaas/buscar', rota(async (req, res) => {
   res.json({ ambiente: cfg.ambiente, clientes: resultado });
 }));
 
+// ---------- Cobranças lidas do Asaas (só leitura no Asaas; grava só no nosso banco) ----------
+const SITUACAO_ASAAS = {
+  RECEIVED: 'paga', CONFIRMED: 'paga', RECEIVED_IN_CASH: 'paga', DUNNING_RECEIVED: 'paga',
+  PENDING: 'prevista', AWAITING_RISK_ANALYSIS: 'prevista',
+  OVERDUE: 'recusada', DUNNING_REQUESTED: 'recusada',
+  REFUNDED: 'estornada', REFUND_REQUESTED: 'estornada', REFUND_IN_PROGRESS: 'estornada',
+  CHARGEBACK_REQUESTED: 'estornada', CHARGEBACK_DISPUTE: 'estornada', AWAITING_CHARGEBACK_REVERSAL: 'estornada',
+};
+// Não cria envio nem muda o status da assinatura: só registra o histórico de cobranças.
+async function puxarCobrancas(assinaturaId) {
+  const a = await one('SELECT id, asaas_assinatura_id FROM assinaturas WHERE id = $1', [assinaturaId]);
+  exigir(a, 'Assinatura não encontrada.');
+  exigir(a.asaas_assinatura_id && a.asaas_assinatura_id.startsWith('sub_'), 'Essa assinatura não tem o código do Asaas (sub_…).');
+  const cfg = ambienteDeLeitura();
+  let offset = 0;
+  let total = 0;
+  for (;;) {
+    const r = await asaas.get('/payments', { subscription: a.asaas_assinatura_id, limit: 100, offset }, cfg);
+    for (const c of r.data) {
+      if (c.deleted) continue;
+      const cheio = Number(c.originalValue ?? c.value);
+      const pago = Number(c.value);
+      const situacao = SITUACAO_ASAAS[c.status] || 'prevista';
+      await q(`INSERT INTO cobrancas (assinatura_id, asaas_cobranca_id, vencimento, pago_em, valor_cheio, desconto, valor_pago, situacao, asaas_status, link_fatura, forma_pagamento)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+               ON CONFLICT (asaas_cobranca_id) DO UPDATE SET vencimento=EXCLUDED.vencimento, pago_em=EXCLUDED.pago_em, valor_cheio=EXCLUDED.valor_cheio,
+                 desconto=EXCLUDED.desconto, valor_pago=EXCLUDED.valor_pago, situacao=EXCLUDED.situacao, asaas_status=EXCLUDED.asaas_status,
+                 link_fatura=EXCLUDED.link_fatura, forma_pagamento=EXCLUDED.forma_pagamento, atualizado_em=now()`,
+      [a.id, c.id, c.dueDate || null, situacao === 'paga' ? (c.clientPaymentDate || c.paymentDate || null) : null, cheio,
+        Math.max(0, Math.round((cheio - pago) * 100) / 100), situacao === 'paga' ? pago : null, situacao, c.status, c.invoiceUrl || null, c.billingType || null]);
+      total += 1;
+    }
+    if (!r.hasMore) break;
+    offset += r.data.length;
+  }
+  return { total, ambiente: cfg.ambiente };
+}
+router.post('/assinaturas/:id/puxar-cobrancas', rota(async (req, res) => {
+  res.json(await puxarCobrancas(req.params.id));
+}));
+
 // ---------- Ficha da assinatura ----------
 router.get('/assinaturas/:id', rota(async (req, res) => {
   const a = await one(`SELECT a.*, s.nome, s.codigo AS assinante_codigo, s.asaas_cliente_id,

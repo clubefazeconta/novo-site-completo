@@ -164,6 +164,7 @@ async function cadastrarExistente() {
     const d = lerForm(j.el);
     try {
       const a = await api('/assinantes/existente', { metodo: 'POST', corpo: { ...d, membros, envios_antigos: antigos } });
+      if (String(d.asaas_assinatura_id || '').startsWith('sub_')) await api(`/assinaturas/${a.id}/puxar-cobrancas`, { metodo: 'POST' }).catch(() => {});
       j.fechar(); avisar(`Assinatura ${a.codigo} cadastrada`); location.href = `/painel/assinatura?id=${a.id}`;
     } catch (e) { avisar(e.message, true); }
   };

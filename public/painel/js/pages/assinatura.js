@@ -11,6 +11,7 @@ const COB = {
   paga: () => '<span style="color: #24704B; font-weight: 600">Pago</span>',
   recusada: () => '<span style="color: #9A3A1E; font-weight: 600">Recusada</span>',
   vencida_sem_resposta: () => '<span style="color: #7A5A00; font-weight: 600">Vencida sem resposta</span>',
+  estornada: () => '<span style="color: #55525F; font-weight: 600">Estornada</span>',
 };
 const X18 = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
 const COR_PESSOA = { feminino: 'background: #FCE4EC; color: #A23A62;', masculino: 'background: #E1EFFB; color: #2A5F8E;', nao_informado: 'background: #EDEBE6; color: #55525F;' };
@@ -71,13 +72,13 @@ async function carregar() {
           </div>
         </section>
         <section class="fc-card">
-          <h2 class="fc-h2">Pagamentos</h2>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap"><h2 class="fc-h2">Pagamentos</h2>${a.asaas_assinatura_id?.startsWith('sub_') ? '<button type="button" class="fc-lnk" id="puxar">Atualizar do Asaas</button>' : ''}</div>
           <div style="overflow-x: auto">
             <table class="fc-t" style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px">
               <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Data</th><th>Cobrança no Asaas</th><th>Valor</th><th>Desconto</th><th>Situação</th><th>Envio</th></tr></thead>
               <tbody>
-                ${a.cobrancas.map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
-                  <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao]()}</td><td>${h(c.envio || '—')}</td></tr>`).join('') || '<tr style="border-top: 1px solid #F0EBDF"><td colspan="6" style="padding: 24px; text-align: center; color: #6B7A90">Os pagamentos aparecem aqui quando o Asaas estiver conectado.</td></tr>'}
+                ${a.cobrancas.map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || '—')}${c.link_fatura ? ` <a href="${h(c.link_fatura)}" target="_blank" rel="noopener" style="font-family: 'Inter', sans-serif; font-size: 12px">fatura</a>` : ''}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
+                  <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao]()}</td><td>${h(c.envio || '—')}</td></tr>`).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="6" style="padding: 24px; text-align: center; color: #6B7A90">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Nenhuma cobrança ainda. Clique em "Atualizar do Asaas" para puxar.' : 'Sem o código da assinatura no Asaas (sub_…), não dá para puxar as cobranças.'}</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -115,6 +116,11 @@ async function carregar() {
       </div>
     </div>`;
 
+  $('#puxar')?.addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Puxando…';
+    try { const r = await api(`/assinaturas/${id}/puxar-cobrancas`, { metodo: 'POST' }); avisar(`${r.total} cobrança${r.total === 1 ? '' : 's'} lida${r.total === 1 ? '' : 's'} do Asaas${r.ambiente === 'sandbox' ? ' (sandbox)' : ''}`); carregar(); }
+    catch (err) { avisar(err.message, true); e.target.disabled = false; e.target.textContent = 'Atualizar do Asaas'; }
+  });
   const obs = $('#obs');
   let ultimo = obs.value;
   const salvarObs = async () => {
