@@ -31,12 +31,19 @@ router.get('/', rota(async (req, res) => {
       (SELECT count(*) FROM assinaturas a WHERE a.cupom_id = cu.id AND a.status <> 'cancelada')::int AS familias_ativas
     FROM parceiros p LEFT JOIN cupons cu ON cu.parceiro_id = p.id
     ORDER BY p.criado_em DESC LIMIT $1 OFFSET $2`, [limite, offset]);
+  const hoje = `(now() AT TIME ZONE 'America/Sao_Paulo')::date`;
   for (const p of itens) {
     const r = await one(`SELECT coalesce(sum(comissao), 0) AS v FROM (${COBRANCAS_COM_COMISSAO}) x
-                         WHERE mes = date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo')::date`, [p.id]);
+                         WHERE mes = date_trunc('month', ${hoje})::date`, [p.id]);
     p.comissao_mes_atual = Number(r.v);
+    const ant = await one(`SELECT coalesce(sum(comissao), 0) AS v, count(*)::int AS n,
+        (SELECT pago_em FROM comissoes_pagas cp WHERE cp.parceiro_id = $1 AND cp.mes = date_trunc('month', ${hoje} - interval '1 month')::date) AS pago_em
+      FROM (${COBRANCAS_COM_COMISSAO}) x WHERE mes = date_trunc('month', ${hoje} - interval '1 month')::date`, [p.id]);
+    p.comissao_mes_anterior = Number(ant.v);
+    p.status_mes_anterior = ant.n === 0 ? null : ant.pago_em ? 'pago' : 'pendente';
   }
-  res.json({ total, itens });
+  const mesAtual = (await one(`SELECT date_trunc('month', ${hoje})::date AS m`)).m;
+  res.json({ total, itens, mes_atual: String(mesAtual).slice(0, 10) });
 }));
 
 function parceiroDoCorpo(b) {
@@ -65,7 +72,7 @@ router.delete('/:id', rota(async (req, res) => {
 router.get('/:id', rota(async (req, res) => {
   const p = await one(`SELECT p.*, cu.codigo AS cupom, cu.id AS cupom_id FROM parceiros p LEFT JOIN cupons cu ON cu.parceiro_id = p.id WHERE p.id = $1`, [req.params.id]);
   exigir(p, 'Parceiro não encontrado.');
-  const meses = await many(`SELECT x.mes, sum(x.comissao) AS valor, count(DISTINCT x.assinatura_id)::int AS familias, count(*)::int AS pagamentos,
+  const meses = await many(`SELECT x.mes, sum(x.comissao) AS valor, count(DISTINCT x.assinatura_id)::int AS familias, count(*)::int AS pagamentos, sum(x.valor_pago) AS pago_familias,
        cp.pago_em, cp.observacao, cp.valor AS valor_pago
      FROM (${COBRANCAS_COM_COMISSAO}) x
      LEFT JOIN comissoes_pagas cp ON cp.parceiro_id = $1 AND cp.mes = x.mes
@@ -75,11 +82,14 @@ router.get('/:id', rota(async (req, res) => {
     const iso = String(m.mes).slice(0, 10);
     m.mes = iso;
     m.valor = Number(m.valor);
+    m.pago_familias = Number(m.pago_familias);
     m.status = iso === mesAtual ? 'em_andamento' : m.pago_em ? 'pago' : 'pendente';
   }
-  const familias = await many(`SELECT a.id, a.codigo, a.status, a.criado_em, a.regra_comissao, s.nome, s.codigo AS assinante_codigo
+  const familias = await many(`SELECT a.id, a.codigo, a.status, a.criado_em, a.regra_comissao, s.nome, s.codigo AS assinante_codigo,
+       (SELECT count(*) FROM cobrancas c WHERE c.assinatura_id = a.id AND c.situacao = 'paga')::int AS mensalidades_pagas
      FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id WHERE a.cupom_id = $1 ORDER BY a.criado_em DESC`, [p.cupom_id || 0]);
-  res.json({ ...p, meses, familias });
+  const regra = await one(`SELECT valor FROM configuracoes WHERE chave = $1`, ['comissao_' + p.tipo]);
+  res.json({ ...p, regra_atual: regra ? (typeof regra.valor === 'string' ? JSON.parse(regra.valor) : regra.valor) : null, meses, familias });
 }));
 
 router.get('/:id/meses/:mes', rota(async (req, res) => {
@@ -92,11 +102,21 @@ router.post('/:id/meses/:mes/pagar', rota(async (req, res) => {
   const mes = data(req.params.mes);
   const pagoEm = data(req.body.pago_em);
   exigir(mes && pagoEm, 'Informe a data do pagamento.');
-  const valor = numero(req.body.valor);
-  exigir(valor !== null && valor >= 0, 'Valor inválido.');
+  let valor = numero(req.body.valor);
+  if (valor === null) {
+    valor = Number((await one(`SELECT coalesce(sum(comissao), 0) AS v FROM (${COBRANCAS_COM_COMISSAO}) x WHERE mes = date_trunc('month', $2::date)::date`, [req.params.id, mes])).v);
+  }
+  exigir(valor >= 0, 'Valor inválido.');
   await q(`INSERT INTO comissoes_pagas (parceiro_id, mes, valor, pago_em, observacao) VALUES ($1, date_trunc('month', $2::date)::date, $3, $4, $5)
            ON CONFLICT (parceiro_id, mes) DO UPDATE SET valor = EXCLUDED.valor, pago_em = EXCLUDED.pago_em, observacao = EXCLUDED.observacao`,
   [req.params.id, mes, valor, pagoEm, texto(req.body.observacao, 500)]);
+  res.json({ ok: true });
+}));
+
+router.delete('/:id/meses/:mes/pagar', rota(async (req, res) => {
+  const mes = data(req.params.mes);
+  exigir(mes, 'Mês inválido.');
+  await q(`DELETE FROM comissoes_pagas WHERE parceiro_id = $1 AND mes = date_trunc('month', $2::date)::date`, [req.params.id, mes]);
   res.json({ ok: true });
 }));
 

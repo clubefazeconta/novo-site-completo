@@ -100,9 +100,10 @@ table.t tr.destaque td { background: #FFF6F2; }
 
 /* Formulários */
 .campos { display: flex; flex-wrap: wrap; gap: 12px; }
-.campo { display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px; min-width: 0; }
+.campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.campos > .campo { flex: 1 1 200px; }
 .campo > span, .campo > label { font-size: 12px; color: var(--texto-2); }
-.campo input, .campo select, .campo textarea, .entrada { border: 1.5px solid var(--borda-forte); border-radius: 10px; padding: 10px 12px; font: 15px var(--corpo); color: var(--texto); background: #fff; width: 100%; }
+.campo input, .campo select, .campo textarea, .entrada { border: 1.5px solid var(--borda-forte); border-radius: 10px; padding: 11px 12px; font: 15px var(--corpo); color: var(--texto); background: #fff; width: 100%; }
 .campo textarea { resize: vertical; min-height: 80px; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
 .check input { width: 17px; height: 17px; accent-color: var(--ok); margin: 0; }
@@ -115,9 +116,10 @@ table.t tr.destaque td { background: #FFF6F2; }
 
 /* Janela (modal) */
 .fundo-modal { position: fixed; inset: 0; background: rgba(30,58,95,.45); display: flex; justify-content: center; align-items: flex-start; padding: 40px 16px; overflow-y: auto; z-index: 50; }
-.modal { width: 100%; max-width: 620px; background: #fff; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 20px 50px rgba(30,58,95,.25); }
+.modal { width: 100%; max-width: 640px; background: #fff; border-radius: 16px; padding: 26px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 20px 50px rgba(30,58,95,.25); }
 .modal.largo { max-width: 760px; }
 .modal-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.modal-corpo.grupo { gap: 18px; }
 .modal-topo h2 { font-size: 22px; }
 .fechar { width: 40px; height: 40px; flex: 0 0 auto; border: 0; background: transparent; color: var(--texto-2); border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .fechar:hover { background: var(--fundo-suave); }
@@ -153,3 +155,5 @@ table.t tr.destaque td { background: #FFF6F2; }
   .topo-in, .pagina { padding-left: 16px; padding-right: 16px; }
   .busca { min-width: 0; width: 100%; }
 }
+.paginas .mini { font-size: 13px; }
+.modal-corpo input:not([type=radio]):not([type=checkbox]), .modal-corpo select, .modal-corpo textarea { width: 100%; box-sizing: border-box; min-width: 0; }

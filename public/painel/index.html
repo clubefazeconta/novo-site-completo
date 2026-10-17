@@ -6,42 +6,68 @@
 <title>Entrar · Painel Faz&amp;Conta</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/painel/css/painel.css">
 <style>
-  body { min-height: 100vh; display: flex; flex-direction: column; }
-  .centro { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 40px 16px; }
-  .caixa { width: 100%; max-width: 400px; background: #fff; border: 1px solid var(--borda); border-radius: 18px; padding: 32px 28px; display: flex; flex-direction: column; gap: 18px; }
-  .caixa .marca { color: var(--marinho); padding: 0; font-size: 26px; }
-  .caixa .marca span { color: var(--coral); }
+body{margin:0}
+a{color:#1E3A5F}a:hover{color:#C24E2E}
+input:focus-visible,button:focus-visible{outline:3px solid #8CC9F0;outline-offset:2px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<div class="centro">
-  <form class="caixa" id="f">
-    <div class="marca">Faz <span>&amp;</span> Conta</div>
-    <div>
-      <h1 style="font-size: 26px">Painel interno</h1>
-      <p class="sub" style="margin: 4px 0 0">Digite a senha para entrar.</p>
+<div style="min-height: 100vh; background: #FDF9EF; color: #1E3A5F; font-family: 'Inter', 'Segoe UI', sans-serif; display: flex; flex-wrap: wrap">
+  <section style="flex: 1 1 420px; min-width: 0; background: #1E3A5F; color: #FDF9EF; padding: 56px 56px 48px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; position: relative; overflow: hidden">
+    <div aria-hidden="true" style="position: absolute; right: -120px; bottom: -140px; width: 420px; height: 420px; border-radius: 50%; background: #8CC9F0; opacity: 0.18"></div>
+    <div aria-hidden="true" style="position: absolute; right: 90px; bottom: 170px; width: 90px; height: 90px; border-radius: 50%; background: #F5CE66; opacity: 0.9"></div>
+    <div style="font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 28px; position: relative">Faz <span style="color: #F5CE66">&amp;</span> Conta</div>
+    <div style="display: flex; flex-direction: column; gap: 12px; position: relative; max-width: 420px">
+      <span style="font-size: 13px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #F5CE66">Painel interno</span>
+      <p style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 500; font-size: 30px; line-height: 1.25">Faça momentos.<br>Conte histórias.</p>
     </div>
-    <label class="campo"><span>Senha</span><input type="password" name="senha" autocomplete="current-password" required></label>
-    <p id="erro" class="aviso pen" role="alert" hidden></p>
-    <button class="btn" type="submit" style="justify-content: center; padding: 13px">Entrar</button>
-  </form>
+  </section>
+
+  <main style="flex: 1 1 420px; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 56px 32px; box-sizing: border-box">
+    <form id="f" style="width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 32px">Entrar</h1>
+        <p style="margin: 0; font-size: 15px; color: #4A5D78">Acesso da equipe Faz&amp;Conta.</p>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <label for="senha" style="font-size: 14px; font-weight: 600">Senha</label>
+        <div style="display: flex; align-items: center; background: #FFFFFF; border: 1.5px solid #DCD3BF; border-radius: 10px; padding-right: 6px">
+          <input id="senha" name="senha" type="password" required autocomplete="current-password" style="flex: 1 1 auto; min-width: 0; border: 0; background: transparent; padding: 14px 14px; font-family: inherit; font-size: 16px; color: #1E3A5F; border-radius: 10px">
+          <button type="button" id="ver" aria-label="Mostrar senha" style="width: 44px; height: 44px; border: 0; background: transparent; color: #4A5D78; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+        </div>
+      </div>
+
+      <button type="submit" style="border: 0; background: #F47C5A; color: #1E3A5F; padding: 15px 20px; border-radius: 10px; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Entrar</button>
+
+      <p id="erro" role="alert" hidden style="margin: 0; font-size: 14px; color: #9A3A1E; background: #FDE3D9; padding: 10px 14px; border-radius: 8px"></p>
+    </form>
+  </main>
 </div>
 <script type="module">
   import { api } from '/painel/js/core.js';
   const f = document.getElementById('f');
+  const senha = document.getElementById('senha');
   const erro = document.getElementById('erro');
+  const ver = document.getElementById('ver');
   const voltar = new URLSearchParams(location.search).get('voltar');
-  api('/me').then(() => { location.href = voltar && voltar.startsWith('/painel/') ? voltar : '/painel/hoje'; }).catch(() => {});
+  const destino = voltar && voltar.startsWith('/painel/') ? voltar : '/painel/hoje';
+  api('/me').then(() => { location.href = destino; }).catch(() => {});
+  ver.addEventListener('click', () => {
+    const mostrar = senha.type === 'password';
+    senha.type = mostrar ? 'text' : 'password';
+    ver.setAttribute('aria-label', mostrar ? 'Esconder senha' : 'Mostrar senha');
+  });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     erro.hidden = true;
     try {
-      await api('/login', { metodo: 'POST', corpo: { senha: f.senha.value } });
-      location.href = voltar && voltar.startsWith('/painel/') ? voltar : '/painel/hoje';
+      await api('/login', { metodo: 'POST', corpo: { senha: senha.value } });
+      location.href = destino;
     } catch (err) {
-      erro.textContent = err.message;
+      erro.textContent = err.message === 'Senha incorreta.' ? 'Senha incorreta. Tente de novo.' : err.message;
       erro.hidden = false;
     }
   });

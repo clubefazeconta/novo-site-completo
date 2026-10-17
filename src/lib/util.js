@@ -36,7 +36,9 @@ function texto(v, max = 500) {
 
 function numero(v) {
   if (v === undefined || v === null || v === '') return null;
-  const n = Number(String(v).replace(',', '.'));
+  let s = String(v).trim().replace(/^R\$\s*/, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = Number(s);
   return Number.isFinite(n) ? n : null;
 }
 

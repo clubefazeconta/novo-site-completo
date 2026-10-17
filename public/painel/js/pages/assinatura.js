@@ -2,65 +2,137 @@ import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, dinheiro, 
 
 const main = montarPagina('assinantes', 'Ficha da assinatura');
 const { id } = params();
-const STATUS = { ativa: '<span class="tag ok">Ativa</span>', aguardando_pagamento: '<span class="tag pen">Aguardando pagamento</span>', cancelada: '<span class="tag off">Cancelada</span>' };
-const ENVIO = { pagamento_confirmado: ['Pagamento confirmado', 'az'], em_producao: ['Em produção', 'am'], embalado: ['Embalado', 'am'], enviado: ['Enviado', 'az'], entregue: ['Entregue', 'ok'] };
-const COB = { prevista: ['Próxima cobrança', 'off'], paga: ['Paga', 'ok'], recusada: ['Recusada', 'pen'], vencida_sem_resposta: ['Vencida sem resposta', 'am'] };
+const tag = (st, t, fs = 12) => `<span style="${st} padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: ${fs}px">${t}</span>`;
+const OK = 'background: #E3F2EA; color: #24704B;', PEN = 'background: #FDE3D9; color: #9A3A1E;', OFF = 'background: #EDEBE6; color: #55525F;', AM = 'background: #FFF3CF; color: #7A5A00;', AZ = 'background: #EAF5FC; color: #2A5F8E;';
+const STATUS = { ativa: ['Ativa', OK], aguardando_pagamento: ['Aguardando pagamento', PEN], cancelada: ['Cancelada', OFF] };
+const ENVIO = { pagamento_confirmado: ['Pagamento confirmado', AZ], em_producao: ['Em produção', AM], embalado: ['Embalado', AM], enviado: ['Enviado', AZ], entregue: ['Entregue', OK] };
+const COB = {
+  prevista: () => '<span style="color: #6B7A90">Próxima cobrança</span>',
+  paga: () => '<span style="color: #24704B; font-weight: 600">Pago</span>',
+  recusada: () => '<span style="color: #9A3A1E; font-weight: 600">Recusada</span>',
+  vencida_sem_resposta: () => '<span style="color: #7A5A00; font-weight: 600">Vencida sem resposta</span>',
+};
+const X18 = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
+const COR_PESSOA = { feminino: 'background: #FCE4EC; color: #A23A62;', masculino: 'background: #E1EFFB; color: #2A5F8E;', nao_informado: 'background: #EDEBE6; color: #55525F;' };
+const PESSOA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path></svg>';
+const CAMPO = 'border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 11px 12px; font-family: inherit; font-size: 15px; color: #1E3A5F; background: #FFFFFF';
+const LBL = 'font-size: 12px; color: #4A5D78';
+const BTN_SEC = 'border: 1px solid #DCD3BF; background: #FFFFFF; color: #1E3A5F; padding: 11px 18px; border-radius: 10px; font-family: inherit; font-size: 14px; cursor: pointer';
+const BTN_PRI = 'border: 0; background: #F47C5A; color: #1E3A5F; padding: 11px 20px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer';
+const campo = (rot, nome, val = '', flex = '1 1 160px', extra = '') => `<div style="flex: ${flex}; display: flex; flex-direction: column; gap: 4px"><label style="${LBL}">${rot}<input name="${nome}" value="${h(val ?? '')}" ${extra} style="${CAMPO}; display: block; width: 100%; box-sizing: border-box; margin-top: 4px"></label></div>`;
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.fc-card{background:#FFFFFF;border:1px solid #ECE6D8;border-radius:14px;padding:20px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}
+.fc-h2{margin:0;font-family:'Fredoka',sans-serif;font-weight:600;font-size:19px}
+.fc-lnk{border:0;background:transparent;color:#1E3A5F;text-decoration:underline;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:4px 0}
+.fc-btn{border:1.5px solid #1E3A5F;background:#FFFFFF;color:#1E3A5F;padding:9px 14px;border-radius:10px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.fc-t th{padding:10px 8px;font-weight:600}.fc-t td{padding:11px 8px}
+</style>`);
 
 const boxNome = (e) => (e.box_tipo === 'tematica' ? h(e.box_nome) : e.box_numero ? `Box ${e.box_numero}` : '—');
+const ddmm = (v) => (v ? dataBR(v) : '—');
 
 async function carregar() {
   const a = await api(`/assinaturas/${id}`);
   const cancelada = a.status === 'cancelada';
-  main.innerHTML = `<a class="voltar" href="/painel/assinantes?aba=assinaturas">‹ Assinantes</a>
-    <section class="card" style="flex-direction:row;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between">
-      <div class="grupo" style="gap:4px"><div style="display:flex;gap:10px;align-items:center"><h1 style="font-size:28px">${h(a.codigo)}</h1>${STATUS[a.status]}</div>
-        <span class="sub"><a href="/painel/assinante?id=${a.assinante_id}"><b>${h(a.nome)} · ${h(a.assinante_codigo)}</b></a> · desde ${dataBR(a.criado_em, true)}${a.dia_pagamento ? ` · pagamento todo dia ${a.dia_pagamento}` : ''} · ${dinheiro(a.valor_mensal)}/mês</span>
-        <span class="mini">Assinatura no Asaas: <span class="mono" style="color:#1E3A5F">${h(a.asaas_assinatura_id || 'não vinculada')}</span>${a.origem === 'existente' ? ' · cadastrada como assinante existente' : ''}</span></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${cancelada ? '<button class="btn" id="reativar">Reativar</button>' : '<button class="btn sec" id="link" title="Entra junto com a integração do Asaas" aria-disabled="true">Gerar link de pagamento</button><button class="btn sec" id="cancelar" style="border-color:#C24E2E;color:#9A3A1E">Cancelar assinatura</button>'}
-      </div></section>
-    ${cancelada ? `<div class="aviso am">Cancelada em ${dataBR(a.cancelada_em, true)}${a.motivo_cancelamento ? ` · motivo: ${h(a.motivo_cancelamento)}` : ''}. Ao reativar, a jornada e o ciclo do diário continuam de onde pararam.</div>` : ''}
-    <div class="colunas">
-      <div style="flex:1 1 640px;min-width:0" class="grupo">
-        <section class="card"><h2>Histórico de envios</h2><div class="tabela-wrap" style="border:0"><table class="t" style="min-width:680px">
-          <thead><tr><th>Envio</th><th>Box</th><th>Pagamento</th><th>Envio</th><th>Rastreio</th><th>Status</th><th>Pesquisa</th></tr></thead><tbody>
-          ${a.envios.map((e) => `<tr><td><b>${h(e.codigo)}</b></td><td>${boxNome(e)}${e.atividade ? ` · <span class="mini">${h(e.atividade)}</span>` : ''}</td><td>${dataBR(e.pago_em)}</td><td>${dataBR(e.enviado_em)}</td>
-            <td>${e.logistica === 'propria' ? h(e.entregador || 'Logística própria') : e.rastreio ? `<a href="https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(e.rastreio)}" target="_blank" rel="noopener">${h(e.rastreio)}</a>` : '—'}</td>
-            <td><span class="tag ${ENVIO[e.status][1]}">${ENVIO[e.status][0]}</span></td>
-            <td>${e.respostas ? `<button class="link" data-resp="${e.id}" data-cod="${h(e.codigo)}">Ver resposta</button>` : e.antigo ? '<span class="mini">Prazo encerrado</span>' : '<span class="mini">—</span>'}</td></tr>`).join('') || '<tr><td colspan="7" class="vazio">Nenhum envio ainda.</td></tr>'}
-          </tbody></table></div></section>
-        <section class="card"><h2>Pagamentos</h2><div class="tabela-wrap" style="border:0"><table class="t" style="min-width:620px">
-          <thead><tr><th>Data</th><th>Cobrança no Asaas</th><th>Valor</th><th>Desconto</th><th>Situação</th><th>Envio</th></tr></thead><tbody>
-          ${a.cobrancas.map((c) => `<tr><td>${dataBR(c.pago_em || c.vencimento, true)}</td><td class="mono">${h(c.asaas_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
-            <td>${Number(c.desconto) ? dinheiro(c.desconto) : '—'}</td><td><span class="tag ${COB[c.situacao][1]}">${COB[c.situacao][0]}</span></td><td>${h(c.envio || '—')}</td></tr>`).join('') || '<tr><td colspan="6" class="vazio">Os pagamentos aparecem aqui quando o Asaas estiver conectado.</td></tr>'}
-          </tbody></table></div></section>
+  const cep = String(a.cep || '').replace(/^(\d{5})(\d{3})$/, '$1-$2');
+  main.style.gap = '18px';
+  main.style.paddingTop = '24px';
+  main.innerHTML = `
+    <a href="/painel/assinantes?aba=assinaturas" style="font-size: 13px; font-weight: 500">‹ Assinantes</a>
+    <section style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; padding: 18px 20px; display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+          <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 28px">${h(a.codigo)}</h1>
+          <span style="${STATUS[a.status][1]} padding: 3px 10px; border-radius: 6px; font-weight: 600; font-size: 13px">${STATUS[a.status][0]}</span>
+        </div>
+        <span style="font-size: 14px; color: #4A5D78"><a href="/painel/assinante?id=${a.assinante_id}" style="font-weight: 600">${h(a.nome)} · ${h(a.assinante_codigo)}</a> · desde ${dataBR(a.criado_em, true)}${a.dia_pagamento ? ` · pagamento todo dia ${a.dia_pagamento}` : ''} · ${dinheiro(a.valor_mensal)}/mês<br><span style="font-size: 13px; color: #6B7A90">Assinatura no Asaas: <span style="font-family: ui-monospace, monospace; color: #1E3A5F">${h(a.asaas_assinatura_id || 'não vinculada')}</span>${a.origem === 'existente' ? ' · cadastrada como assinante existente' : ''}</span></span>
       </div>
-      <div style="flex:1 1 340px;min-width:0" class="grupo">
-        <section class="card"><div class="barra"><h2>Membros</h2>${cancelada ? '' : '<button class="link" id="addm">+ Adicionar</button>'}</div>
-          <div class="grupo" style="gap:8px">${a.membros.map((m) => `<div class="linha-membro">${pessoa(m.genero)}<span class="nome"><b>${h(m.nome)}</b>${m.nascimento ? ` · ${idade(m.nascimento)} anos` : ''} <span class="mini">${m.tipo === 'extra' ? '· extra' : m.tipo === 'crianca' ? '· criança' : '· adulto'}</span></span>
-            <button class="link" data-edm="${m.id}">Editar</button>${m.tipo === 'extra' && !cancelada ? `<button class="x" data-rmm="${m.id}" aria-label="Remover ${h(m.nome)}">${ICONE.x}</button>` : ''}</div>`).join('')}</div>
-          <span class="mini">Membro extra: + valor do membro extra a partir da próxima cobrança. Remover reduz também a partir da próxima.</span></section>
-        <section class="card"><div class="barra"><h2>Endereço</h2><button class="link" id="ende">Editar</button></div>
-          <span style="line-height:1.55">${a.rua ? `${h(a.rua)}, ${h(a.numero)}${a.complemento ? ', ' + h(a.complemento) : ''}<br>${h(a.bairro)} · ${h(a.cidade)}/${h(a.uf)} · ${h(String(a.cep || '').replace(/^(\d{5})(\d{3})$/, '$1-$2'))}` : '<span class="mini">Sem endereço</span>'}</span>
-          <span class="mini">A mudança vale para envios que ainda não foram despachados.</span></section>
-        <section class="card"><div class="barra"><h2>Cor do diário</h2><button class="link" id="cor">Trocar</button></div>
-          <div style="display:flex;gap:10px;align-items:center">${a.cor_hex ? `<span class="ponto" style="width:22px;height:22px;border-radius:6px;background:${h(a.cor_hex)}"></span>` : ''}${h(a.cor_nome || 'Não escolhida')}</div>
-          <span class="mini">Jornada: próxima é a Box ${a.proxima_box_numero} · ${a.meses_pagos} mês(es) pagos (novo diário nos meses 1, 13, 25…).</span></section>
-        <section class="card"><h2>Cupom</h2><span>${a.cupom ? `<b class="mono" style="font-size:13px;color:#1E3A5F">${h(a.cupom)}</b>${a.parceiro ? ' · ' + h(a.parceiro) : ' · interno'} · ${a.cupom_tipo === 'percentual' ? Number(a.cupom_valor) + '%' : dinheiro(a.cupom_valor)} ${a.cupom_aplica_em === 'todas' ? 'em todas' : 'no 1º mês'}` : '<span class="mini">Sem cupom</span>'}</span></section>
-        <section class="card"><h2>Observações</h2><textarea class="entrada" id="obs" rows="4" placeholder="Anotações internas sobre a família">${h(a.observacoes || '')}</textarea>
-          <button class="btn leve pq" id="salvarobs" style="align-self:flex-end">Salvar observações</button></section>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        ${cancelada ? '<button type="button" class="fc-btn" id="reativar">Reativar</button>' : '<button type="button" class="fc-btn" id="link">Gerar link de pagamento</button><button type="button" class="fc-btn" id="cancelar" style="border-color: #C24E2E; color: #9A3A1E">Cancelar assinatura</button>'}
+      </div>
+    </section>
+    <span style="font-size: 12px; color: #6B7A90; margin-top: -8px">${cancelada ? `Cancelada em ${dataBR(a.cancelada_em, true)}${a.motivo_cancelamento ? ` · motivo: ${h(a.motivo_cancelamento)}` : ''}. Ao reativar, a jornada e o ciclo do diário continuam de onde pararam.` : 'Quando a assinatura está cancelada, o botão vira "Reativar". A jornada e o ciclo do diário continuam de onde pararam.'}</span>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
+      <div style="flex: 1 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+        <section class="fc-card">
+          <h2 class="fc-h2">Histórico de envios</h2>
+          <div style="overflow-x: auto">
+            <table class="fc-t" style="width: 100%; min-width: 680px; border-collapse: collapse; font-size: 14px">
+              <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Envio</th><th>Box</th><th>Pagamento</th><th>Envio</th><th>Rastreio</th><th>Status</th><th>Pesquisa</th></tr></thead>
+              <tbody>
+                ${a.envios.map((e) => `<tr style="border-top: 1px solid #F0EBDF"><td style="font-weight: 600">${h(e.codigo)}</td><td>${boxNome(e)}${e.atividade ? ` · ${h(e.atividade)}` : ''}</td><td>${ddmm(e.pago_em)}</td><td>${ddmm(e.enviado_em)}</td>
+                  <td${!e.rastreio && e.logistica !== 'propria' ? ' style="color: #6B7A90"' : ''}>${e.logistica === 'propria' ? `<span>${h(e.entregador || 'Motoboy')}</span>` : e.rastreio ? `<a href="https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(e.rastreio)}" target="_blank" rel="noopener">${h(e.rastreio)}</a>` : '—'}</td>
+                  <td>${tag(ENVIO[e.status][1], ENVIO[e.status][0])}</td>
+                  <td${e.respostas ? '' : ' style="color: #6B7A90"'}>${e.respostas ? `<button type="button" class="fc-lnk" data-resp="${e.id}" data-cod="${h(e.codigo)}" data-box="${boxNome(e)}">Ver resposta</button>` : e.status === 'entregue' ? 'Não respondeu' : '—'}</td></tr>`).join('') || '<tr style="border-top: 1px solid #F0EBDF"><td colspan="7" style="padding: 24px; text-align: center; color: #6B7A90">Nenhum envio ainda.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="fc-card">
+          <h2 class="fc-h2">Pagamentos</h2>
+          <div style="overflow-x: auto">
+            <table class="fc-t" style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px">
+              <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Data</th><th>Cobrança no Asaas</th><th>Valor</th><th>Desconto</th><th>Situação</th><th>Envio</th></tr></thead>
+              <tbody>
+                ${a.cobrancas.map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
+                  <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao]()}</td><td>${h(c.envio || '—')}</td></tr>`).join('') || '<tr style="border-top: 1px solid #F0EBDF"><td colspan="6" style="padding: 24px; text-align: center; color: #6B7A90">Os pagamentos aparecem aqui quando o Asaas estiver conectado.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+        <section class="fc-card">
+          <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="fc-h2">Membros</h2>${cancelada ? '' : '<button type="button" class="fc-lnk" id="addm">+ Adicionar</button>'}</div>
+          <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+            ${a.membros.map((m) => `<li style="display: flex; justify-content: space-between; gap: 8px; align-items: center"><span style="display: inline-flex; align-items: center; gap: 10px"><span aria-hidden="true" style="${COR_PESSOA[m.genero] || COR_PESSOA.nao_informado} width: 28px; height: 28px; flex: 0 0 auto; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center">${PESSOA}</span><span><b>${h(m.nome)}</b>${m.nascimento ? ` · ${idade(m.nascimento)} anos` : ''}${m.tipo === 'extra' ? ' <span style="font-size: 12px; color: #6B7A90">· extra</span>' : ''}</span></span>
+              <span style="display: inline-flex; gap: 12px; align-items: center"><button type="button" class="fc-lnk" data-edm="${m.id}">Editar</button>${m.tipo === 'extra' && !cancelada ? `<button type="button" class="fc-lnk" data-rmm="${m.id}" style="color: #9A3A1E">Remover</button>` : ''}</span></li>`).join('')}
+          </ul>
+          <span style="font-size: 12px; color: #6B7A90">Membro extra: +${dinheiro(a.valor_membro_extra ?? 15)} a partir da próxima cobrança. Remover reduz também a partir da próxima.</span>
+        </section>
+        <section class="fc-card">
+          <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="fc-h2">Endereço</h2><button type="button" class="fc-lnk" id="ende">Editar</button></div>
+          <span style="font-size: 14px; line-height: 1.55">${a.rua ? `${h(a.rua)}, ${h(a.numero)}${a.complemento ? ', ' + h(a.complemento) : ''}<br>${h(a.bairro)} · ${h(a.cidade)}/${h(a.uf)} · ${h(cep)}` : '<span style="color: #6B7A90">Sem endereço</span>'}</span>
+          <span style="font-size: 12px; color: #6B7A90">A mudança vale para envios que ainda não foram despachados.</span>
+        </section>
+        <section class="fc-card">
+          <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="fc-h2">Cor do diário</h2><button type="button" class="fc-lnk" id="cor">Trocar</button></div>
+          <div style="display: flex; gap: 10px; align-items: center; font-size: 14px">${a.cor_hex ? `<span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 6px; background: ${h(a.cor_hex)}"></span>` : ''}${h(a.cor_nome || 'Não escolhida')} · próximo diário no mês ${Math.floor((a.meses_pagos || 0) / 12) * 12 + 13}</div>
+          <span style="font-size: 12px; color: #6B7A90">A cor pode ser trocada até o próximo diário. Jornada: próxima é a Box ${a.proxima_box_numero}.</span>
+        </section>
+        <section class="fc-card">
+          <h2 class="fc-h2">Cupom</h2>
+          <span style="font-size: 14px">${a.cupom ? `<b style="font-family: ui-monospace, monospace">${h(a.cupom)}</b> · ${a.parceiro ? h(a.parceiro) : 'interno'} · ${a.cupom_tipo === 'percentual' ? Number(a.cupom_valor) + '%' : dinheiro(a.cupom_valor)} ${a.cupom_aplica_em === 'todas' ? 'em todas' : 'no 1º mês'}` : '<span style="color: #6B7A90">Sem cupom</span>'}</span>
+        </section>
+        <section class="fc-card">
+          <h2 class="fc-h2">Observações</h2>
+          <textarea id="obs" aria-label="Observações" rows="4" placeholder="Anotações internas sobre a família" style="border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; color: #1E3A5F; resize: vertical">${h(a.observacoes || '')}</textarea>
+          <span id="obs-st" style="font-size: 12px; color: #6B7A90; min-height: 15px"></span>
+        </section>
       </div>
     </div>`;
 
-  $('#salvarobs').onclick = async () => { await api(`/assinaturas/${id}/observacoes`, { metodo: 'PUT', corpo: { observacoes: $('#obs').value } }); avisar('Observações salvas'); };
+  const obs = $('#obs');
+  let ultimo = obs.value;
+  const salvarObs = async () => {
+    if (obs.value === ultimo) return;
+    try { await api(`/assinaturas/${id}/observacoes`, { metodo: 'PUT', corpo: { observacoes: obs.value } }); ultimo = obs.value; $('#obs-st').textContent = 'Salvo'; } catch (e) { avisar(e.message, true); }
+  };
+  obs.addEventListener('blur', salvarObs);
+  obs.addEventListener('input', () => { $('#obs-st').textContent = ''; });
   $('#link')?.addEventListener('click', () => avisar('O link de pagamento entra junto com a integração do Asaas.'));
   $('#cancelar')?.addEventListener('click', () => {
+    const pagos = a.envios.filter((e) => e.status !== 'entregue' && e.status !== 'enviado').map((e) => e.codigo);
     const j = abrirJanela({
       titulo: `Cancelar ${a.codigo}?`,
-      conteudo: `<p style="margin:0;line-height:1.55">A recorrência é encerrada e não haverá novas cobranças. Box que já foi paga continua sendo produzida e enviada.</p>
-        <label class="campo"><span>Motivo (opcional)</span><input name="motivo"></label>`,
-      rodape: '<button class="btn leve" data-fechar>Voltar</button><button class="btn perigo" id="ok">Cancelar assinatura</button>',
+      conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55">A recorrência é encerrada no Asaas e não haverá novas cobranças.${pagos.length ? ` A box ${pagos.join(', ')}, que já foi paga, continua sendo produzida e enviada.` : ''}</p>
+        <div style="display: flex; flex-direction: column; gap: 4px"><label for="c-mot" style="${LBL}">Motivo (opcional)</label><input id="c-mot" name="motivo" style="${CAMPO}"></div>`,
+      rodape: `<button type="button" data-fechar style="${BTN_SEC}">Voltar</button><button type="button" id="ok" style="border: 0; background: #C24E2E; color: #FFFFFF; padding: 11px 20px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Cancelar assinatura</button>`,
     });
+    j.el.querySelector('.modal')?.style.setProperty('max-width', '480px');
     $('#ok', j.el).onclick = async () => { try { await api(`/assinaturas/${id}/cancelar`, { metodo: 'POST', corpo: lerForm(j.el) }); j.fechar(); avisar('Assinatura cancelada'); carregar(); } catch (e) { avisar(e.message, true); } };
   });
   $('#reativar')?.addEventListener('click', async () => {
@@ -68,14 +140,18 @@ async function carregar() {
     try { await api(`/assinaturas/${id}/reativar`, { metodo: 'POST' }); avisar('Assinatura reativada'); carregar(); } catch (e) { avisar(e.message, true); }
   });
   const janelaMembro = (m) => {
+    const extra = Number(a.valor_membro_extra ?? 15);
     const j = abrirJanela({
       titulo: m ? 'Editar membro' : 'Adicionar membro',
-      conteudo: `<label class="campo"><span>Nome</span><input name="nome" value="${h(m?.nome || '')}"></label>
-        <div class="campos"><label class="campo"><span>Data de nascimento</span><input type="date" name="nascimento" value="${h(m?.nascimento ? String(m.nascimento).slice(0, 10) : '')}"></label>
-          <label class="campo"><span>Gênero</span><select name="genero">${opcoesGenero(m?.genero)}</select></label></div>
-        ${m ? '' : `<div class="aviso am">A mensalidade passa de ${dinheiro(a.valor_mensal)} para ${dinheiro(a.valor_mensal)} + valor do membro extra, a partir da próxima cobrança.</div>`}`,
-      rodape: `<button class="btn leve" data-fechar>Cancelar</button><button class="btn" id="ok">${m ? 'Salvar' : 'Adicionar'}</button>`,
+      conteudo: `<div style="display: flex; flex-direction: column; gap: 4px"><label for="m-nome" style="${LBL}">Nome</label><input id="m-nome" name="nome" value="${h(m?.nome || '')}" style="${CAMPO}"></div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px"><label for="m-nasc" style="${LBL}">Data de nascimento</label><input id="m-nasc" type="date" name="nascimento" value="${h(m?.nascimento ? String(m.nascimento).slice(0, 10) : '')}" style="${CAMPO}"></div>
+          <div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px"><label for="m-gen" style="${LBL}">Gênero</label><select id="m-gen" name="genero" style="${CAMPO}">${opcoesGenero(m?.genero)}</select></div>
+        </div>
+        ${m ? '' : `<div style="background: #FFF3CF; color: #7A5A00; border-radius: 10px; padding: 10px 12px; font-size: 13px">A mensalidade passa de ${dinheiro(a.valor_mensal)} para ${dinheiro(Number(a.valor_mensal) + extra)} a partir da próxima cobrança.</div>`}`,
+      rodape: `<button type="button" data-fechar style="${BTN_SEC}">Cancelar</button><button type="button" id="ok" style="${BTN_PRI}">${m ? 'Salvar' : 'Adicionar'}</button>`,
     });
+    j.el.querySelector('.modal')?.style.setProperty('max-width', '480px');
     $('#ok', j.el).onclick = async () => {
       try {
         await api(m ? `/assinaturas/${id}/membros/${m.id}` : `/assinaturas/${id}/membros`, { metodo: m ? 'PUT' : 'POST', corpo: lerForm(j.el) });
@@ -92,28 +168,37 @@ async function carregar() {
   $('#ende').onclick = () => {
     const j = abrirJanela({
       titulo: 'Endereço',
-      conteudo: `<div class="campos"><label class="campo" style="flex:0 0 140px"><span>CEP</span><input name="cep" value="${h(a.cep || '')}"></label><label class="campo"><span>Rua</span><input name="rua" value="${h(a.rua || '')}"></label></div>
-        <div class="campos"><label class="campo" style="flex:0 0 110px"><span>Número</span><input name="numero" value="${h(a.numero || '')}"></label><label class="campo"><span>Complemento</span><input name="complemento" value="${h(a.complemento || '')}"></label></div>
-        <div class="campos"><label class="campo"><span>Bairro</span><input name="bairro" value="${h(a.bairro || '')}"></label><label class="campo"><span>Cidade</span><input name="cidade" value="${h(a.cidade || '')}"></label><label class="campo" style="flex:0 0 80px"><span>UF</span><input name="uf" maxlength="2" value="${h(a.uf || '')}"></label></div>`,
-      rodape: '<button class="btn leve" data-fechar>Cancelar</button><button class="btn" id="ok">Salvar</button>',
+      conteudo: `<div style="display: flex; flex-wrap: wrap; gap: 10px">${campo('CEP', 'cep', a.cep, '0 1 140px', 'inputmode="numeric"')}${campo('Rua', 'rua', a.rua, '1 1 260px')}</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px">${campo('Número', 'numero', a.numero, '0 1 110px')}${campo('Complemento', 'complemento', a.complemento, '1 1 200px')}</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px">${campo('Bairro', 'bairro', a.bairro, '1 1 180px')}${campo('Cidade', 'cidade', a.cidade, '1 1 180px')}${campo('UF', 'uf', a.uf, '0 1 80px', 'maxlength="2"')}</div>
+        <span style="font-size: 12px; color: #6B7A90">A mudança vale para envios que ainda não foram despachados.</span>`,
+      rodape: `<button type="button" data-fechar style="${BTN_SEC}">Cancelar</button><button type="button" id="ok" style="${BTN_PRI}">Salvar</button>`,
     });
     $('#ok', j.el).onclick = async () => { try { await api(`/assinaturas/${id}/endereco`, { metodo: 'PUT', corpo: lerForm(j.el) }); j.fechar(); avisar('Endereço salvo'); carregar(); } catch (e) { avisar(e.message, true); } };
   };
   $('#cor').onclick = async () => {
     const cores = await api('/config/cores');
     const j = abrirJanela({
-      titulo: 'Cor do diário', conteudo: `<label class="campo"><span>Cor</span><select name="cor_diario_id">${cores.map((c) => `<option value="${c.id}"${a.cor_diario_id == c.id ? ' selected' : ''}>${h(c.nome)}</option>`).join('')}</select></label>
-        <span class="mini">Vale para o próximo diário.</span>`,
-      rodape: '<button class="btn leve" data-fechar>Cancelar</button><button class="btn" id="ok">Salvar</button>',
+      titulo: 'Cor do diário',
+      conteudo: `<div role="radiogroup" aria-label="Cor" style="display: flex; flex-wrap: wrap; gap: 8px">${cores.map((c) => `<label style="display: flex; align-items: center; gap: 8px; border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 10px 12px; font-size: 14px; cursor: pointer"><input type="radio" name="cor_diario_id" value="${c.id}"${a.cor_diario_id == c.id ? ' checked' : ''} style="accent-color: #1E3A5F"><span aria-hidden="true" style="width: 18px; height: 18px; border-radius: 5px; background: ${h(c.hex)}"></span>${h(c.nome)}</label>`).join('')}</div>
+        <span style="font-size: 12px; color: #6B7A90">Vale para o próximo diário.</span>`,
+      rodape: `<button type="button" data-fechar style="${BTN_SEC}">Cancelar</button><button type="button" id="ok" style="${BTN_PRI}">Salvar</button>`,
     });
-    $('#ok', j.el).onclick = async () => { await api(`/assinaturas/${id}/cor`, { metodo: 'PUT', corpo: lerForm(j.el) }); j.fechar(); carregar(); };
+    $('#ok', j.el).onclick = async () => { const v = $('[name=cor_diario_id]:checked', j.el)?.value; if (!v) return avisar('Escolha uma cor.', true); await api(`/assinaturas/${id}/cor`, { metodo: 'PUT', corpo: { cor_diario_id: v } }); j.fechar(); avisar('Cor salva'); carregar(); };
   };
   $$('[data-resp]').forEach((b) => b.onclick = async () => {
     const rs = await api(`/envios/${b.dataset.resp}/respostas`);
-    abrirJanela({
-      titulo: `Pesquisa · ${b.dataset.cod}`,
-      conteudo: rs.map((r) => `<div><div class="mini">${h(r.pergunta_texto)}</div>${r.foto_id ? `<img src="/arquivos/${r.foto_id}" alt="Foto enviada" style="max-width:220px;border-radius:10px;margin-top:6px">` : `<b>${h(Array.isArray(r.resposta) ? r.resposta.join(', ') : r.resposta === true ? 'Sim' : r.resposta === false ? 'Não' : r.resposta)}</b>`}</div>`).join(''),
+    const j = abrirJanela({
+      titulo: `Pesquisa · ${b.dataset.box} (${b.dataset.cod})`,
+      conteudo: `<div style="font-size: 14px; display: flex; flex-direction: column; gap: 10px">${rs.map((r) => {
+        let v;
+        if (r.foto_id) v = `<div style="margin-top: 6px"><img src="/arquivos/${r.foto_id}" alt="Foto enviada" style="max-width: 220px; border-radius: 10px"></div>`;
+        else if (r.tipo === 'nota') v = `<br><b style="color: #C9961A; font-size: 18px">${'★'.repeat(Number(r.resposta) || 0)}${'☆'.repeat(5 - (Number(r.resposta) || 0))}</b> ${h(r.resposta)}`;
+        else v = `<br>${h(Array.isArray(r.resposta) ? r.resposta.join(', ') : r.resposta === true ? 'Sim' : r.resposta === false ? 'Não' : `"${r.resposta}"`)}`;
+        return `<div><span style="color: #4A5D78">${h(r.pergunta_texto)}</span>${v}</div>`;
+      }).join('') || '<span style="color: #6B7A90">Sem respostas.</span>'}</div>`,
     });
+    j.el.querySelector('.modal')?.style.setProperty('max-width', '520px');
   });
 }
 

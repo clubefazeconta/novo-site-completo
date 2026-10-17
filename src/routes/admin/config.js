@@ -229,6 +229,11 @@ router.post('/config/embalagem', rota(async (req, res) => {
   const ordem = (await one('SELECT coalesce(max(ordem), 0) + 1 AS o FROM checklist_embalagem')).o;
   res.json(await one('INSERT INTO checklist_embalagem (item, ordem) VALUES ($1, $2) RETURNING *', [item, ordem]));
 }));
+router.put('/config/embalagem-ordem', rota(async (req, res) => {
+  const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
+  for (let i = 0; i < ids.length; i++) await q('UPDATE checklist_embalagem SET ordem = $1 WHERE id = $2', [i + 1, ids[i]]);
+  res.json({ ok: true });
+}));
 router.delete('/config/embalagem/:id', rota(async (req, res) => {
   await q('DELETE FROM checklist_embalagem WHERE id = $1', [req.params.id]);
   res.json({ ok: true });

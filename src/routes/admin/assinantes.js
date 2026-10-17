@@ -104,6 +104,7 @@ router.get('/assinaturas/:id', rota(async (req, res) => {
     FROM envios e LEFT JOIN boxes b ON b.id = e.box_id WHERE e.assinatura_id = $1 ORDER BY e.criado_em DESC`, [a.id]);
   a.cobrancas = await many(`SELECT c.*, (SELECT codigo FROM envios e WHERE e.cobranca_id = c.id LIMIT 1) AS envio
     FROM cobrancas c WHERE c.assinatura_id = $1 ORDER BY coalesce(c.vencimento, c.pago_em) DESC`, [a.id]);
+  a.valor_membro_extra = Number((await one(`SELECT valor FROM configuracoes WHERE chave = 'valor_membro_extra'`))?.valor ?? 0);
   res.json(a);
 }));
 

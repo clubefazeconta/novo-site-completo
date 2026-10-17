@@ -2,42 +2,68 @@ import { api, h, $, $$, montarPagina, avisar, abrirJanela, paginacao, dinheiro, 
 
 const main = montarPagina('assinantes', 'Assinantes');
 const estado = { aba: new URLSearchParams(location.search).get('aba') === 'assinaturas' ? 'assinaturas' : 'assinantes', filtro: null, pagina: 1, busca: '' };
-const SIT = { ok: '<span class="tag ok">Ativo</span>', pen: '<span class="tag pen">Pagamento pendente</span>', off: '<span class="tag off">Inativo</span>' };
-const STATUS = { ativa: '<span class="tag ok">Ativa</span>', aguardando_pagamento: '<span class="tag pen">Aguardando pagamento</span>', cancelada: '<span class="tag off">Cancelada</span>' };
+const OK = 'background: #E3F2EA; color: #24704B;', PEN = 'background: #FDE3D9; color: #9A3A1E;', OFF = 'background: #EDEBE6; color: #55525F;';
+const tag = (st, t) => `<span style="${st} padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 13px">${t}</span>`;
+const SIT = { ok: tag(OK, 'Ativo'), pen: tag(PEN, 'Pagamento pendente'), off: tag(OFF, 'Inativo') };
+const STATUS = { ativa: tag(OK, 'Ativa'), aguardando_pagamento: tag(PEN, 'Aguardando pagamento'), cancelada: tag(OFF, 'Cancelada') };
+const TH = 'padding: 12px 8px; font-weight: 600';
+const TD = 'padding: 12px 8px';
+const totais = { assinantes: null, assinaturas: null };
 
-main.innerHTML = `<div class="cabeca"><h1>Assinantes</h1><button class="btn sec" id="existente">Cadastrar assinante existente</button></div>
-  <div class="barra"><div class="abas" role="tablist" id="abas"></div>
-    <label class="busca">${ICONE.busca}<input id="busca" aria-label="Buscar" placeholder="Nome, CPF, e-mail, WhatsApp, C1001 ou A1001"></label></div>
-  <div class="kpis" id="cards" role="group" aria-label="Resumo e filtro"></div>
-  <div id="filtro"></div>
-  <div id="tabela"></div><nav id="pg"></nav>`;
+main.style.gap = '18px';
+main.innerHTML = `
+  <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+    <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 30px">Assinantes</h1>
+    <button type="button" id="existente" style="border: 1.5px solid #1E3A5F; background: #FFFFFF; color: #1E3A5F; padding: 11px 18px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Cadastrar assinante existente</button>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+    <div role="tablist" aria-label="Visão" id="abas" style="display: flex; gap: 4px; background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 10px; padding: 4px"></div>
+    <label style="display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 0 12px; min-width: 300px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7A90" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input id="busca" aria-label="Buscar" placeholder="Nome, CPF, e-mail, WhatsApp, C1001 ou A1001" style="flex: 1 1 auto; border: 0; background: transparent; padding: 11px 0; font-family: inherit; font-size: 14px; color: #1E3A5F; outline: none">
+    </label>
+  </div>
+  <div role="group" aria-label="Resumo e filtro" id="cards" style="display: flex; flex-wrap: wrap; gap: 12px"></div>
+  <div id="filtro" style="display: contents"></div>
+  <div id="tabela"></div>
+  <nav id="pg"></nav>`;
 $('#busca').addEventListener('input', debounce((e) => { estado.busca = e.target.value; estado.pagina = 1; carregar(); }));
 $('#existente').onclick = cadastrarExistente;
 
 async function carregar() {
-  const r = await api(`/${estado.aba}?pagina=${estado.pagina}&busca=${encodeURIComponent(estado.busca)}${estado.filtro ? '&filtro=' + estado.filtro : ''}`);
   const ehA = estado.aba === 'assinantes';
-  $('#abas').innerHTML = `<button type="button" role="tab" data-aba="assinantes" aria-selected="${ehA}">Assinantes</button><button type="button" role="tab" data-aba="assinaturas" aria-selected="${!ehA}">Assinaturas</button>`;
+  const outra = ehA ? 'assinaturas' : 'assinantes';
+  const [r, o] = await Promise.all([
+    api(`/${estado.aba}?pagina=${estado.pagina}&busca=${encodeURIComponent(estado.busca)}${estado.filtro ? '&filtro=' + estado.filtro : ''}`),
+    totais[outra] === null ? api(`/${outra}?pagina=1`) : null,
+  ]);
+  totais[estado.aba] = r.contagens.ok + r.contagens.pen + r.contagens.off;
+  if (o) totais[outra] = o.contagens.ok + o.contagens.pen + o.contagens.off;
+  $('#abas').innerHTML = [['assinantes', 'Assinantes'], ['assinaturas', 'Assinaturas']].map(([id, n]) => `<button type="button" role="tab" data-aba="${id}" aria-selected="${estado.aba === id}" style="${estado.aba === id ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F; font-weight: 500;'} font-family: inherit; font-size: 14px; border: 0; padding: 9px 16px; border-radius: 7px; cursor: pointer">${n} · ${totais[id]}</button>`).join('');
   $$('#abas button').forEach((b) => b.onclick = () => { estado.aba = b.dataset.aba; estado.filtro = null; estado.pagina = 1; history.replaceState(null, '', `?aba=${estado.aba}`); carregar(); });
   const defs = ehA
     ? [['ok', 'Assinantes ativos', '#3E9B6B'], ['pen', 'Com pendência', '#E0603E'], ['off', 'Inativos', '#9A97A3']]
     : [['ok', 'Assinaturas ativas', '#3E9B6B'], ['pen', 'Com pendência', '#E0603E'], ['off', 'Canceladas', '#9A97A3']];
-  $('#cards').innerHTML = defs.map(([id, n, cor]) => `<button type="button" class="kpi" data-f="${id}" aria-pressed="${estado.filtro === id}"><span class="l"><span class="ponto" style="background:${cor}"></span>${n}</span><span class="n">${r.contagens[id]}</span></button>`).join('');
+  $('#cards').innerHTML = defs.map(([id, n, cor]) => `<button type="button" data-f="${id}" aria-pressed="${estado.filtro === id}" style="${estado.filtro === id ? 'border: 2px solid #1E3A5F; background: #EAF5FC;' : 'border: 1px solid #ECE6D8; background: #FFFFFF;'} flex: 1 1 220px; text-align: left; border-radius: 14px; padding: 16px 18px; font-family: inherit; color: #1E3A5F; cursor: pointer; display: flex; flex-direction: column; gap: 4px">
+      <span style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #4A5D78"><span aria-hidden="true" style="background: ${cor}; width: 10px; height: 10px; border-radius: 50%"></span>${n}</span>
+      <span style="font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 32px; line-height: 1.1">${r.contagens[id]}</span></button>`).join('');
   $$('#cards [data-f]').forEach((b) => b.onclick = () => { estado.filtro = estado.filtro === b.dataset.f ? null : b.dataset.f; estado.pagina = 1; carregar(); });
   const atual = defs.find((d) => d[0] === estado.filtro);
-  $('#filtro').innerHTML = atual ? `<div style="display:flex;gap:10px;align-items:center;margin-top:-6px">Filtrando: <b>${atual[1]}</b> <button class="link" id="limpar">Limpar filtro</button></div>` : '';
-  $('#limpar')?.addEventListener('click', () => { estado.filtro = null; carregar(); });
+  $('#filtro').innerHTML = atual ? `<div style="display: flex; gap: 10px; align-items: center; font-size: 14px; margin-top: -6px"><span>Filtrando: <b>${atual[1]}</b></span><button type="button" id="limpar" style="border: 0; background: transparent; color: #1E3A5F; text-decoration: underline; font-family: inherit; font-size: 14px; cursor: pointer; padding: 0">Limpar filtro</button></div>` : '';
+  $('#limpar')?.addEventListener('click', () => { estado.filtro = null; estado.pagina = 1; carregar(); });
 
-  $('#tabela').innerHTML = `<div class="tabela-wrap">${ehA
-    ? `<table class="t" style="min-width:900px"><thead><tr><th>Assinante</th><th>CPF</th><th>E-mail</th><th>WhatsApp</th><th>Assinaturas</th><th>Situação</th></tr></thead><tbody>
-      ${r.itens.map((s) => `<tr><td><a href="/painel/assinante?id=${s.id}"><b>${h(s.nome)}</b></a> <span class="mini">· ${h(s.codigo)}</span></td><td>${h(cpfFormatado(s.cpf))}</td>
-        <td>${h(s.email)}</td><td>${h(s.whatsapp || '—')}</td><td>${s.assinaturas}</td><td>${SIT[s.situacao]}</td></tr>`).join('') || '<tr><td colspan="6" class="vazio">Nenhum assinante.</td></tr>'}</tbody></table>`
-    : `<table class="t" style="min-width:1080px"><thead><tr><th>Assinatura</th><th>Assinante</th><th>Status</th><th>Pagamento</th><th>Valor mensal</th><th>Membros</th><th>Jornada</th><th>Cupom</th></tr></thead><tbody>
-      ${r.itens.map((a) => `<tr><td><a href="/painel/assinatura?id=${a.id}"><b>${h(a.codigo)}</b></a></td><td><a href="/painel/assinante?id=${a.assinante_id}">${h(a.nome)}</a></td>
-        <td>${STATUS[a.status]}</td><td>${a.dia_pagamento ? 'Dia ' + a.dia_pagamento : '—'}</td><td>${dinheiro(a.valor_mensal)}</td><td>${a.membros}</td>
-        <td>${a.status === 'cancelada' ? `Parou na Box ${a.proxima_box_numero - 1}` : `Próxima: Box ${a.proxima_box_numero}`}</td>
-        <td>${a.cupom ? `<span class="mono">${h(a.cupom)}</span>${a.parceiro ? ` <span class="mini">· ${h(a.parceiro)}</span>` : ''}` : '—'}</td></tr>`).join('') || '<tr><td colspan="8" class="vazio">Nenhuma assinatura.</td></tr>'}</tbody></table>`}</div>
-    ${ehA ? '<p class="mini" style="margin:10px 0 0">Ativo: tem pelo menos uma assinatura ativa. Pagamento pendente: uma cobrança falhou. Inativo: todas as assinaturas canceladas.</p>' : ''}`;
+  const cab = (cols, min) => `<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; overflow-x: auto"><table style="width: 100%; min-width: ${min}px; border-collapse: collapse; font-size: 14px"><thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF">${cols.map((c, i) => `<th style="${i === 0 ? 'padding: 12px 14px; font-weight: 600' : TH}">${c}</th>`).join('')}</tr></thead><tbody>`;
+  const vazio = (n, t) => `<tr style="border-top: 1px solid #F0EBDF"><td colspan="${n}" style="padding: 28px; text-align: center; color: #6B7A90">${t}</td></tr>`;
+  $('#tabela').innerHTML = ehA
+    ? cab(['Assinante', 'CPF', 'E-mail', 'WhatsApp', 'Assinaturas', 'Situação'], 900) + (r.itens.map((s) => `<tr style="border-top: 1px solid #F0EBDF">
+        <td style="padding: 12px 14px"><a href="/painel/assinante?id=${s.id}" style="font-weight: 600">${h(s.nome)}</a> <span style="color: #6B7A90">· ${h(s.codigo)}</span></td>
+        <td style="${TD}">${h(cpfFormatado(s.cpf))}</td><td style="${TD}">${h(s.email)}</td><td style="${TD}">${h(s.whatsapp || '—')}</td><td style="${TD}">${s.assinaturas}</td><td style="${TD}">${SIT[s.situacao]}</td></tr>`).join('') || vazio(6, 'Nenhum assinante.'))
+      + '</tbody></table></div><span style="font-size: 13px; color: #6B7A90; margin-top: 10px; display: block">Ativo: tem pelo menos uma assinatura ativa. Pagamento pendente: a cobrança falhou. Inativo: todas as assinaturas canceladas.</span>'
+    : cab(['Assinatura', 'Assinante', 'Status', 'Pagamento', 'Valor mensal', 'Membros', 'Jornada', 'Cupom'], 1080) + (r.itens.map((a) => `<tr style="border-top: 1px solid #F0EBDF">
+        <td style="padding: 12px 14px"><a href="/painel/assinatura?id=${a.id}" style="font-weight: 600">${h(a.codigo)}</a></td><td style="${TD}">${h(a.nome)}</td><td style="${TD}">${STATUS[a.status]}</td>
+        <td style="${TD}">${a.dia_pagamento ? 'Dia ' + a.dia_pagamento : '—'}</td><td style="${TD}">${dinheiro(a.valor_mensal)}</td><td style="${TD}">${a.membros}</td>
+        <td style="${TD}">${a.status === 'cancelada' ? `Parou na Box ${Math.max(0, a.proxima_box_numero - 1)}` : `Próxima: Box ${a.proxima_box_numero}`}</td>
+        <td style="${TD}">${a.cupom ? `${h(a.cupom)}${a.parceiro ? ` · ${h(a.parceiro)}` : ''}` : '—'}</td></tr>`).join('') || vazio(8, 'Nenhuma assinatura.')) + '</tbody></table></div>';
   paginacao($('#pg'), { pagina: estado.pagina, total: r.total, ir: (p) => { estado.pagina = p; carregar(); } });
 }
 
