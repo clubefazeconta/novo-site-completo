@@ -5,6 +5,9 @@ const express = require('express');
 const { q, one, many, tx } = require('../../db');
 const { rota, Erro, exigir, texto, numero, data, paginacao, soDigitos, cpfValido } = require('../../lib/util');
 
+const asaas = require('../../lib/asaas');
+const { ambienteDeLeitura } = asaas;
+
 const router = express.Router();
 
 const SITUACAO_ASSINANTE = `CASE
@@ -86,6 +89,31 @@ router.put('/assinantes/:id', rota(async (req, res) => {
     [nome, cpf, email, texto(req.body.whatsapp, 30), req.params.id]);
   exigir(r, 'Assinante não encontrado.');
   res.json(r);
+}));
+
+// ---------- Buscar no Asaas (só leitura) ----------
+router.get('/asaas/buscar', rota(async (req, res) => {
+  const termo = texto(req.query.termo, 160);
+  exigir(termo, 'Informe o CPF ou o e-mail usado no Asaas.');
+  const cfg = ambienteDeLeitura();
+  const digitos = soDigitos(termo);
+  const filtro = termo.includes('@') ? { email: termo.toLowerCase() } : { cpfCnpj: digitos };
+  exigir(filtro.email || digitos.length === 11 || digitos.length === 14, 'Digite um CPF válido ou um e-mail.');
+  const clientes = (await asaas.get('/customers', { ...filtro, limit: 10 }, cfg)).data.filter((c) => !c.deleted);
+  const resultado = [];
+  for (const c of clientes) {
+    const subs = (await asaas.get('/subscriptions', { customer: c.id, status: 'ACTIVE', limit: 20 }, cfg)).data.filter((x) => !x.deleted);
+    const ja = subs.length ? await many('SELECT asaas_assinatura_id, codigo FROM assinaturas WHERE asaas_assinatura_id = ANY($1)', [subs.map((x) => x.id)]) : [];
+    resultado.push({
+      id: c.id, nome: c.name, email: c.email, cpf: c.cpfCnpj, whatsapp: c.mobilePhone || c.phone,
+      cep: c.postalCode, rua: c.address, numero: c.addressNumber, complemento: c.complement, bairro: c.province, cidade: c.cityName, uf: c.state,
+      assinaturas: subs.map((x) => ({
+        id: x.id, valor: x.value, proximo_vencimento: x.nextDueDate, ciclo: x.cycle, forma: x.billingType, descricao: x.description,
+        ja_cadastrada: ja.find((j) => j.asaas_assinatura_id === x.id)?.codigo || null,
+      })),
+    });
+  }
+  res.json({ ambiente: cfg.ambiente, clientes: resultado });
 }));
 
 // ---------- Ficha da assinatura ----------

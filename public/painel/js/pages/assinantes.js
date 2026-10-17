@@ -74,11 +74,16 @@ async function cadastrarExistente() {
   const j = abrirJanela({
     titulo: 'Cadastrar assinante existente', subtitulo: 'Para quem já assina e paga pelo Asaas. Nada é cobrado de novo.', largo: true,
     conteudo: `<div class="grupo"><span class="titulo">1. Assinatura no Asaas</span>
+        <div style="display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap">
+          <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><label for="cad-asaas" style="font-size: 12px; color: #4A5D78">CPF ou e-mail usado no Asaas</label><input id="cad-asaas" style="border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 11px 12px; font-family: inherit; font-size: 15px; color: #1E3A5F"></div>
+          <button type="button" id="buscar-asaas" style="border: 1.5px solid #1E3A5F; background: #FFFFFF; color: #1E3A5F; padding: 11px 16px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Buscar no Asaas</button>
+        </div>
+        <div id="res-asaas"></div>
         <div class="campos"><label class="campo"><span>Código da assinatura no Asaas</span><input name="asaas_assinatura_id"></label>
           <label class="campo"><span>Código do cliente no Asaas</span><input name="asaas_cliente_id"></label></div>
         <div class="campos"><label class="campo"><span>Valor mensal que paga hoje (R$)</span><input name="valor_mensal" inputmode="decimal"></label>
           <label class="campo"><span>Dia do pagamento</span><input name="dia_pagamento" type="number" min="1" max="31"></label></div>
-        <span class="mini">A busca automática no Asaas entra junto com a integração do Asaas. Por enquanto, copie os códigos do painel do Asaas. O valor atual fica mantido.</span></div>
+        <span class="mini">A busca só lê o Asaas, não altera nada. O valor atual fica mantido.</span></div>
       <div class="grupo"><span class="titulo">2. Assinante</span>
         <div class="campos"><label class="campo"><span>Nome</span><input name="nome"></label><label class="campo"><span>CPF</span><input name="cpf" inputmode="numeric"></label></div>
         <div class="campos"><label class="campo"><span>E-mail</span><input name="email" type="email"></label><label class="campo"><span>WhatsApp</span><input name="whatsapp"></label></div></div>
@@ -118,6 +123,41 @@ async function cadastrarExistente() {
     $$('[data-rma]', j.el).forEach((b) => b.onclick = () => { antigos.splice(Number(b.dataset.rma), 1); desenhar(); });
   };
   desenhar();
+  const preencher = (nome, valor) => { const el = $(`[name="${nome}"]`, j.el); if (el && valor !== undefined && valor !== null && valor !== '') el.value = valor; };
+  const usarAssinatura = (c, x) => {
+    preencher('asaas_cliente_id', c.id);
+    for (const k of ['nome', 'email', 'cep', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf']) preencher(k, c[k]);
+    preencher('cpf', cpfFormatado(c.cpf));
+    preencher('whatsapp', c.whatsapp);
+    if (c.nome && !membros[0].nome) { membros[0].nome = c.nome.split(' ')[0]; desenhar(); }
+    if (x) {
+      preencher('asaas_assinatura_id', x.id);
+      preencher('valor_mensal', Number(x.valor).toFixed(2).replace('.', ','));
+      preencher('dia_pagamento', Number(String(x.proximo_vencimento).slice(8, 10)));
+    }
+  };
+  const FORMA = { CREDIT_CARD: 'cartão', PIX: 'Pix', BOLETO: 'boleto', UNDEFINED: 'a definir' };
+  const descAss = (x) => `${dinheiro(x.valor)}/mês · próximo vencimento ${dataBR(x.proximo_vencimento)} · ${FORMA[x.forma] || x.forma}${x.ciclo !== 'MONTHLY' ? ' · ciclo ' + x.ciclo : ''}`;
+  $('#buscar-asaas', j.el).onclick = async () => {
+    const termo = $('#cad-asaas', j.el).value.trim();
+    const res = $('#res-asaas', j.el);
+    const caixa = (cor, html) => { res.innerHTML = `<div style="${cor} border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5">${html}</div>`; };
+    const VERDE = 'background: #E3F2EA; color: #24704B;', AMAR = 'background: #FFF3CF; color: #7A5A00;', VERM = 'background: #FDE3D9; color: #9A3A1E;';
+    caixa('background: #FAF7EF; color: #4A5D78;', 'Buscando no Asaas…');
+    try {
+      const r = await api(`/asaas/buscar?termo=${encodeURIComponent(termo)}`);
+      const aviso = r.ambiente === 'sandbox' ? '<b>Buscando no sandbox</b> (a chave de produção ainda não está no Railway). ' : '';
+      if (!r.clientes.length) return caixa(AMAR, `${aviso}Nenhum cliente com esse ${termo.includes('@') ? 'e-mail' : 'CPF'} no Asaas.`);
+      const opcoes = r.clientes.flatMap((c) => c.assinaturas.map((x) => ({ c, x })));
+      if (!opcoes.length) { usarAssinatura(r.clientes[0]); return caixa(AMAR, `${aviso}Cliente encontrado (${h(r.clientes[0].nome)}), mas sem assinatura ativa no Asaas. Preenchi os dados da pessoa.`); }
+      const livres = opcoes.filter((o) => !o.x.ja_cadastrada);
+      if (!livres.length) return caixa(VERM, `${aviso}Essa assinatura já está cadastrada no sistema como ${opcoes.map((o) => h(o.x.ja_cadastrada)).join(', ')}.`);
+      if (livres.length === 1) { usarAssinatura(livres[0].c, livres[0].x); return caixa(VERDE, `${aviso}Assinatura encontrada: ${h(livres[0].c.nome)} · ${descAss(livres[0].x)}. Preenchi os campos abaixo; confira antes de cadastrar.`); }
+      caixa(AMAR, `${aviso}Essa pessoa tem ${livres.length} assinaturas ativas. Escolha qual cadastrar:<div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px">${livres.map((o, i) => `<button type="button" data-op="${i}" style="text-align: left; border: 1.5px solid #DCD3BF; background: #FFFFFF; color: #1E3A5F; padding: 9px 12px; border-radius: 8px; font-family: inherit; font-size: 13px; cursor: pointer">${h(o.x.descricao || o.x.id)} · ${descAss(o.x)}</button>`).join('')}</div>`);
+      $$('[data-op]', res).forEach((b) => b.onclick = () => { const o = livres[Number(b.dataset.op)]; usarAssinatura(o.c, o.x); caixa(VERDE, `${aviso}Assinatura escolhida: ${descAss(o.x)}. Preenchi os campos abaixo; confira antes de cadastrar.`); });
+    } catch (e) { caixa(VERM, h(e.message)); }
+  };
+  $('#cad-asaas', j.el).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#buscar-asaas', j.el).click(); } };
   $('#addm', j.el).onclick = () => { membros.push({ nome: '', nascimento: '', genero: 'nao_informado' }); desenhar(); };
   $('#adda', j.el).onclick = () => { antigos.push({}); desenhar(); };
   $('#salvar', j.el).onclick = async () => {
