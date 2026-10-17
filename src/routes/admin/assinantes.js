@@ -1,0 +1,243 @@
+// Assinantes (a pessoa, C1001) e assinaturas (A1001): listas, fichas e edições.
+// Observação: a sincronização com o Asaas (valor, cancelamento, busca da assinatura existente)
+// entra na etapa do Asaas. Por enquanto estas rotas mudam só o nosso banco.
+const express = require('express');
+const { q, one, many, tx } = require('../../db');
+const { rota, Erro, exigir, texto, numero, data, paginacao, soDigitos, cpfValido } = require('../../lib/util');
+
+const router = express.Router();
+
+const SITUACAO_ASSINANTE = `CASE
+  WHEN EXISTS (SELECT 1 FROM assinaturas a WHERE a.assinante_id = s.id AND a.status = 'aguardando_pagamento') THEN 'pen'
+  WHEN EXISTS (SELECT 1 FROM assinaturas a WHERE a.assinante_id = s.id AND a.status = 'ativa') THEN 'ok'
+  ELSE 'off' END`;
+
+function filtroBusca(busca, params, cols) {
+  if (!busca) return '';
+  params.push(`%${busca}%`, soDigitos(busca) || '-', busca.toUpperCase());
+  const n = params.length;
+  return ` AND (${cols.nome} ILIKE $${n - 2} OR ${cols.email} ILIKE $${n - 2} OR ${cols.cpf} LIKE '%' || $${n - 1} || '%'
+    OR regexp_replace(coalesce(${cols.whatsapp}, ''), '\\D', '', 'g') LIKE '%' || $${n - 1} || '%'
+    OR ${cols.codigos.map((c) => `upper(${c}) = $${n}`).join(' OR ')})`;
+}
+
+// ---------- Listas ----------
+router.get('/assinantes', rota(async (req, res) => {
+  const params = [];
+  let where = 'true';
+  if (['ok', 'pen', 'off'].includes(req.query.filtro)) { params.push(req.query.filtro); where += ` AND ${SITUACAO_ASSINANTE} = $1`; }
+  where += filtroBusca(texto(req.query.busca, 100), params, {
+    nome: 's.nome', email: 's.email', cpf: 's.cpf', whatsapp: 's.whatsapp',
+    codigos: ['s.codigo', '(SELECT string_agg(codigo, \',\') FROM assinaturas WHERE assinante_id = s.id)'],
+  });
+  const { limite, offset } = paginacao(req);
+  const total = (await one(`SELECT count(*)::int AS n FROM assinantes s WHERE ${where}`, params)).n;
+  const itens = await many(`SELECT s.*, ${SITUACAO_ASSINANTE} AS situacao,
+      (SELECT count(*) FROM assinaturas a WHERE a.assinante_id = s.id)::int AS assinaturas
+    FROM assinantes s WHERE ${where} ORDER BY s.criado_em DESC LIMIT ${limite} OFFSET ${offset}`, params);
+  const contagens = await one(`SELECT count(*) FILTER (WHERE sit = 'ok')::int AS ok, count(*) FILTER (WHERE sit = 'pen')::int AS pen,
+      count(*) FILTER (WHERE sit = 'off')::int AS off, count(*)::int AS total
+    FROM (SELECT ${SITUACAO_ASSINANTE} AS sit FROM assinantes s) x`);
+  res.json({ total, itens, contagens });
+}));
+
+router.get('/assinaturas', rota(async (req, res) => {
+  const params = [];
+  let where = 'true';
+  const mapa = { ok: 'ativa', pen: 'aguardando_pagamento', off: 'cancelada' };
+  if (mapa[req.query.filtro]) { params.push(mapa[req.query.filtro]); where += ' AND a.status = $1'; }
+  where += filtroBusca(texto(req.query.busca, 100), params, {
+    nome: 's.nome', email: 's.email', cpf: 's.cpf', whatsapp: 's.whatsapp', codigos: ['a.codigo', 's.codigo'],
+  });
+  const { limite, offset } = paginacao(req);
+  const total = (await one(`SELECT count(*)::int AS n FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id WHERE ${where}`, params)).n;
+  const itens = await many(`SELECT a.id, a.codigo, a.status, a.dia_pagamento, a.valor_mensal, a.proxima_box_numero, a.criado_em,
+      s.id AS assinante_id, s.nome, s.codigo AS assinante_codigo,
+      (SELECT count(*) FROM membros m WHERE m.assinatura_id = a.id)::int AS membros,
+      cu.codigo AS cupom, p.nome AS parceiro
+    FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id
+    LEFT JOIN cupons cu ON cu.id = a.cupom_id LEFT JOIN parceiros p ON p.id = cu.parceiro_id
+    WHERE ${where} ORDER BY a.criado_em DESC LIMIT ${limite} OFFSET ${offset}`, params);
+  const contagens = await one(`SELECT count(*) FILTER (WHERE status = 'ativa')::int AS ok, count(*) FILTER (WHERE status = 'aguardando_pagamento')::int AS pen,
+      count(*) FILTER (WHERE status = 'cancelada')::int AS off, count(*)::int AS total FROM assinaturas`);
+  res.json({ total, itens, contagens });
+}));
+
+// ---------- Ficha do assinante ----------
+router.get('/assinantes/:id', rota(async (req, res) => {
+  const s = await one(`SELECT s.*, ${SITUACAO_ASSINANTE} AS situacao FROM assinantes s WHERE s.id = $1`, [req.params.id]);
+  exigir(s, 'Assinante não encontrado.');
+  s.assinaturas = await many(`SELECT a.id, a.codigo, a.status, a.dia_pagamento, a.proxima_box_numero,
+      (SELECT count(*) FROM membros m WHERE m.assinatura_id = a.id)::int AS membros
+    FROM assinaturas a WHERE a.assinante_id = $1 ORDER BY a.criado_em`, [s.id]);
+  res.json(s);
+}));
+
+router.put('/assinantes/:id', rota(async (req, res) => {
+  const nome = texto(req.body.nome, 120);
+  const cpf = soDigitos(req.body.cpf);
+  const email = texto(req.body.email, 160);
+  exigir(nome, 'Informe o nome.');
+  exigir(cpfValido(cpf), 'CPF inválido.');
+  exigir(email && /.+@.+\..+/.test(email), 'E-mail inválido.');
+  const outro = await one('SELECT codigo FROM assinantes WHERE cpf = $1 AND id <> $2', [cpf, req.params.id]);
+  if (outro) throw new Erro(`Esse CPF já pertence ao assinante ${outro.codigo}.`);
+  const r = await one('UPDATE assinantes SET nome=$1, cpf=$2, email=$3, whatsapp=$4, atualizado_em=now() WHERE id=$5 RETURNING *',
+    [nome, cpf, email, texto(req.body.whatsapp, 30), req.params.id]);
+  exigir(r, 'Assinante não encontrado.');
+  res.json(r);
+}));
+
+// ---------- Ficha da assinatura ----------
+router.get('/assinaturas/:id', rota(async (req, res) => {
+  const a = await one(`SELECT a.*, s.nome, s.codigo AS assinante_codigo, s.asaas_cliente_id,
+      cu.codigo AS cupom, cu.tipo_desconto AS cupom_tipo, cu.valor AS cupom_valor, cu.aplica_em AS cupom_aplica_em, p.nome AS parceiro,
+      cd.nome AS cor_nome, cd.hex AS cor_hex
+    FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id
+    LEFT JOIN cupons cu ON cu.id = a.cupom_id LEFT JOIN parceiros p ON p.id = cu.parceiro_id
+    LEFT JOIN cores_diario cd ON cd.id = a.cor_diario_id
+    WHERE a.id = $1`, [req.params.id]);
+  exigir(a, 'Assinatura não encontrada.');
+  a.membros = await many('SELECT * FROM membros WHERE assinatura_id = $1 ORDER BY ordem, id', [a.id]);
+  a.envios = await many(`SELECT e.*, b.tipo AS box_tipo, b.numero AS box_numero, b.nome AS box_nome, b.atividade,
+      (SELECT count(*) FROM respostas_pesquisa r WHERE r.envio_id = e.id)::int AS respostas
+    FROM envios e LEFT JOIN boxes b ON b.id = e.box_id WHERE e.assinatura_id = $1 ORDER BY e.criado_em DESC`, [a.id]);
+  a.cobrancas = await many(`SELECT c.*, (SELECT codigo FROM envios e WHERE e.cobranca_id = c.id LIMIT 1) AS envio
+    FROM cobrancas c WHERE c.assinatura_id = $1 ORDER BY coalesce(c.vencimento, c.pago_em) DESC`, [a.id]);
+  res.json(a);
+}));
+
+router.get('/envios/:id/respostas', rota(async (req, res) => {
+  res.json(await many('SELECT * FROM respostas_pesquisa WHERE envio_id = $1 ORDER BY id', [req.params.id]));
+}));
+
+router.put('/assinaturas/:id/endereco', rota(async (req, res) => {
+  const b = req.body;
+  const cep = soDigitos(b.cep);
+  exigir(cep.length === 8, 'CEP inválido.');
+  for (const [k, msg] of [['rua', 'a rua'], ['numero', 'o número'], ['bairro', 'o bairro'], ['cidade', 'a cidade'], ['uf', 'o estado']]) {
+    exigir(texto(b[k]), `Informe ${msg}.`);
+  }
+  // Vale para os envios que ainda não foram despachados (o endereço é lido na hora da etiqueta).
+  await q(`UPDATE assinaturas SET cep=$1, rua=$2, numero=$3, complemento=$4, bairro=$5, cidade=$6, uf=$7, atualizado_em=now() WHERE id=$8`,
+    [cep, texto(b.rua, 160), texto(b.numero, 20), texto(b.complemento, 120), texto(b.bairro, 120), texto(b.cidade, 120), texto(b.uf, 2).toUpperCase(), req.params.id]);
+  res.json({ ok: true });
+}));
+
+router.put('/assinaturas/:id/cor', rota(async (req, res) => {
+  await q('UPDATE assinaturas SET cor_diario_id = $1, atualizado_em = now() WHERE id = $2', [req.body.cor_diario_id || null, req.params.id]);
+  res.json({ ok: true });
+}));
+
+router.put('/assinaturas/:id/observacoes', rota(async (req, res) => {
+  await q('UPDATE assinaturas SET observacoes = $1, atualizado_em = now() WHERE id = $2', [texto(req.body.observacoes, 4000), req.params.id]);
+  res.json({ ok: true });
+}));
+
+function membroDoCorpo(b) {
+  const nome = texto(b.nome, 120);
+  exigir(nome, 'Informe o nome do membro.');
+  return [nome, data(b.nascimento), ['feminino', 'masculino'].includes(b.genero) ? b.genero : 'nao_informado'];
+}
+
+router.post('/assinaturas/:id/membros', rota(async (req, res) => {
+  // Membro extra: a mensalidade sobe pelo valor atual do membro extra, a partir da próxima cobrança.
+  const v = membroDoCorpo(req.body);
+  const out = await tx(async (db) => {
+    const extra = Number((await db.one(`SELECT valor FROM configuracoes WHERE chave = 'valor_membro_extra'`)).valor);
+    const ordem = (await db.one('SELECT coalesce(max(ordem), 0) + 1 AS o FROM membros WHERE assinatura_id = $1', [req.params.id])).o;
+    const m = await db.one(`INSERT INTO membros (assinatura_id, nome, nascimento, genero, tipo, ordem) VALUES ($1,$2,$3,$4,'extra',$5) RETURNING *`,
+      [req.params.id, ...v, ordem]);
+    const a = await db.one('UPDATE assinaturas SET valor_mensal = valor_mensal + $1, atualizado_em = now() WHERE id = $2 RETURNING valor_mensal', [extra, req.params.id]);
+    return { membro: m, valor_mensal: a.valor_mensal };
+  });
+  res.json(out);
+}));
+
+router.put('/assinaturas/:id/membros/:mid', rota(async (req, res) => {
+  const r = await one('UPDATE membros SET nome=$1, nascimento=$2, genero=$3 WHERE id=$4 AND assinatura_id=$5 RETURNING *',
+    [...membroDoCorpo(req.body), req.params.mid, req.params.id]);
+  exigir(r, 'Membro não encontrado.');
+  res.json(r);
+}));
+
+router.delete('/assinaturas/:id/membros/:mid', rota(async (req, res) => {
+  const out = await tx(async (db) => {
+    const m = await db.one('SELECT tipo FROM membros WHERE id = $1 AND assinatura_id = $2', [req.params.mid, req.params.id]);
+    exigir(m, 'Membro não encontrado.');
+    if (m.tipo !== 'extra') throw new Erro('O adulto e a criança principais não podem ser removidos, só editados.');
+    const extra = Number((await db.one(`SELECT valor FROM configuracoes WHERE chave = 'valor_membro_extra'`)).valor);
+    await db.q('DELETE FROM membros WHERE id = $1', [req.params.mid]);
+    const a = await db.one('UPDATE assinaturas SET valor_mensal = greatest(0, valor_mensal - $1), atualizado_em = now() WHERE id = $2 RETURNING valor_mensal', [extra, req.params.id]);
+    return { valor_mensal: a.valor_mensal };
+  });
+  res.json(out);
+}));
+
+router.post('/assinaturas/:id/cancelar', rota(async (req, res) => {
+  const r = await one(`UPDATE assinaturas SET status = 'cancelada', cancelada_em = now(), motivo_cancelamento = $1, atualizado_em = now()
+                       WHERE id = $2 AND status <> 'cancelada' RETURNING id`, [texto(req.body.motivo, 500), req.params.id]);
+  exigir(r, 'Assinatura não encontrada ou já cancelada.');
+  res.json({ ok: true });
+}));
+
+router.post('/assinaturas/:id/reativar', rota(async (req, res) => {
+  // A jornada e o ciclo do diário continuam de onde pararam.
+  const r = await one(`UPDATE assinaturas SET status = 'ativa', cancelada_em = NULL, motivo_cancelamento = NULL, atualizado_em = now()
+                       WHERE id = $1 AND status = 'cancelada' RETURNING id`, [req.params.id]);
+  exigir(r, 'Só dá para reativar uma assinatura cancelada.');
+  res.json({ ok: true });
+}));
+
+// ---------- Cadastrar assinante que já existe (já assina e paga pelo Asaas) ----------
+router.post('/assinantes/existente', rota(async (req, res) => {
+  const b = req.body;
+  const nome = texto(b.nome, 120);
+  const cpf = soDigitos(b.cpf);
+  const email = texto(b.email, 160);
+  exigir(nome, 'Informe o nome.');
+  exigir(cpfValido(cpf), 'CPF inválido.');
+  exigir(email && /.+@.+\..+/.test(email), 'E-mail inválido.');
+  const valor = numero(b.valor_mensal);
+  exigir(valor > 0, 'Informe o valor mensal que ela paga hoje.');
+  const dia = parseInt(b.dia_pagamento, 10);
+  exigir(dia >= 1 && dia <= 31, 'Informe o dia do pagamento.');
+  const ultimaBox = parseInt(b.ultima_box, 10) || 0;
+  const mesesPagos = parseInt(b.meses_pagos, 10) || 0;
+  const membros = Array.isArray(b.membros) ? b.membros : [];
+  exigir(membros.length >= 2, 'Cadastre pelo menos o adulto e a criança.');
+  const cep = soDigitos(b.cep);
+  exigir(cep.length === 8, 'CEP inválido.');
+
+  const out = await tx(async (db) => {
+    let s = await db.one('SELECT * FROM assinantes WHERE cpf = $1', [cpf]);
+    if (!s) {
+      s = await db.one('INSERT INTO assinantes (nome, cpf, email, whatsapp, asaas_cliente_id) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+        [nome, cpf, email, texto(b.whatsapp, 30), texto(b.asaas_cliente_id, 60)]);
+    }
+    const a = await db.one(`INSERT INTO assinaturas (assinante_id, status, dia_pagamento, valor_mensal, asaas_assinatura_id,
+        cep, rua, numero, complemento, bairro, cidade, uf, cor_diario_id, proxima_box_numero, meses_pagos, origem, observacoes)
+      VALUES ($1,'ativa',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'existente',$15) RETURNING *`,
+    [s.id, dia, valor, texto(b.asaas_assinatura_id, 60), cep, texto(b.rua, 160), texto(b.numero, 20), texto(b.complemento, 120),
+      texto(b.bairro, 120), texto(b.cidade, 120), (texto(b.uf, 2) || '').toUpperCase(), b.cor_diario_id || null,
+      ultimaBox + 1, mesesPagos, texto(b.observacoes, 2000)]);
+    for (let i = 0; i < membros.length; i++) {
+      const m = membros[i];
+      exigir(texto(m.nome), 'Preencha o nome de todos os membros.');
+      await db.q('INSERT INTO membros (assinatura_id, nome, nascimento, genero, tipo, ordem) VALUES ($1,$2,$3,$4,$5,$6)',
+        [a.id, texto(m.nome, 120), data(m.nascimento), ['feminino', 'masculino'].includes(m.genero) ? m.genero : 'nao_informado',
+          i === 0 ? 'adulto' : i === 1 ? 'crianca' : 'extra', i]);
+    }
+    // Envios antigos: entram como Entregue, com a pesquisa encerrada.
+    for (const e of Array.isArray(b.envios_antigos) ? b.envios_antigos : []) {
+      const box = await db.one(`SELECT id FROM boxes WHERE id = $1`, [e.box_id || 0]);
+      await db.q(`INSERT INTO envios (assinatura_id, box_id, status, pago_em, valor_pago, enviado_em, entregue_em, rastreio, logistica, antigo)
+                  VALUES ($1,$2,'entregue',$3,$4,$5,$5,$6,$7,true)`,
+      [a.id, box ? box.id : null, data(e.pago_em), numero(e.valor), data(e.enviado_em), texto(e.rastreio, 60), e.rastreio ? 'melhor_envio' : 'propria']);
+    }
+    return a;
+  });
+  res.json(out);
+}));
+
+module.exports = router;

@@ -1,0 +1,253 @@
+// Configurações: preços, cores do diário, promoções, cupons, comissões, pesquisa, embalagem, e-mails.
+// Também o envio de arquivos (fotos).
+const express = require('express');
+const { q, one, many } = require('../../db');
+const { rota, Erro, exigir, texto, numero, data, paginacao } = require('../../lib/util');
+
+const router = express.Router();
+
+// ---------- Arquivos ----------
+const TIPOS_IMAGEM = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+router.post('/arquivos', rota(async (req, res) => {
+  const { nome, tipo_mime: tipo, base64 } = req.body || {};
+  exigir(TIPOS_IMAGEM.includes(tipo), 'Envie uma imagem JPG, PNG, WEBP ou GIF.');
+  const dados = Buffer.from(String(base64 || ''), 'base64');
+  exigir(dados.length > 0 && dados.length <= 8 * 1024 * 1024, 'A imagem precisa ter até 8 MB.');
+  const a = await one('INSERT INTO arquivos (nome, tipo_mime, dados) VALUES ($1, $2, $3) RETURNING id', [texto(nome, 200) || 'imagem', tipo, dados]);
+  res.json({ id: a.id, url: `/arquivos/${a.id}` });
+}));
+
+// ---------- Preços e comissões ----------
+async function lerConfig(chave) {
+  const r = await one('SELECT valor FROM configuracoes WHERE chave = $1', [chave]);
+  return r ? r.valor : null;
+}
+async function gravarConfig(chave, valor) {
+  await q(`INSERT INTO configuracoes (chave, valor, atualizado_em) VALUES ($1, $2, now())
+           ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, atualizado_em = now()`, [chave, JSON.stringify(valor)]);
+}
+
+router.get('/config/precos', rota(async (req, res) => {
+  res.json({ preco_plano: Number(await lerConfig('preco_plano')), valor_membro_extra: Number(await lerConfig('valor_membro_extra')) });
+}));
+router.put('/config/precos', rota(async (req, res) => {
+  const p = numero(req.body.preco_plano);
+  const e = numero(req.body.valor_membro_extra);
+  exigir(p !== null && p > 0, 'Informe o preço do plano.');
+  exigir(e !== null && e >= 0, 'Informe o valor do membro extra.');
+  await gravarConfig('preco_plano', p);
+  await gravarConfig('valor_membro_extra', e);
+  res.json({ ok: true });
+}));
+
+const TIPOS_PARCEIRO = ['parceiro', 'embaixador1', 'embaixador2'];
+router.get('/config/comissoes', rota(async (req, res) => {
+  const out = {};
+  for (const t of TIPOS_PARCEIRO) out[t] = await lerConfig(`comissao_${t}`);
+  res.json(out);
+}));
+router.put('/config/comissoes', rota(async (req, res) => {
+  for (const t of TIPOS_PARCEIRO) {
+    const c = req.body[t];
+    if (!c) continue;
+    const pct = numero(c.percentual);
+    exigir(pct !== null && pct >= 0 && pct <= 100, 'Percentual de comissão inválido.');
+    exigir(['primeira', 'todas'].includes(c.regra), 'Regra de comissão inválida.');
+    await gravarConfig(`comissao_${t}`, { percentual: pct, regra: c.regra });
+  }
+  res.json({ ok: true });
+}));
+
+// ---------- Cores do diário ----------
+router.get('/config/cores', rota(async (req, res) => {
+  res.json(await many(`SELECT c.*, (SELECT count(*) FROM assinaturas a WHERE a.cor_diario_id = c.id)::int AS usos
+                       FROM cores_diario c ORDER BY ordem, id`));
+}));
+function corDoCorpo(b) {
+  const nome = texto(b.nome, 60);
+  const hex = texto(b.hex, 9);
+  exigir(nome, 'Informe o nome da cor.');
+  exigir(/^#[0-9a-fA-F]{6}$/.test(hex || ''), 'Informe a cor no formato #RRGGBB.');
+  return [nome, hex.toUpperCase(), b.foto_id || null, b.ativa !== false];
+}
+router.post('/config/cores', rota(async (req, res) => {
+  const v = corDoCorpo(req.body);
+  const ordem = (await one('SELECT coalesce(max(ordem), 0) + 1 AS o FROM cores_diario')).o;
+  res.json(await one('INSERT INTO cores_diario (nome, hex, foto_id, ativa, ordem) VALUES ($1,$2,$3,$4,$5) RETURNING *', [...v, ordem]));
+}));
+router.put('/config/cores/:id', rota(async (req, res) => {
+  const v = corDoCorpo(req.body);
+  const r = await one('UPDATE cores_diario SET nome=$1, hex=$2, foto_id=$3, ativa=$4 WHERE id=$5 RETURNING *', [...v, req.params.id]);
+  exigir(r, 'Cor não encontrada.');
+  res.json(r);
+}));
+router.delete('/config/cores/:id', rota(async (req, res) => {
+  const usos = await one('SELECT count(*)::int AS n FROM assinaturas WHERE cor_diario_id = $1', [req.params.id]);
+  if (usos.n > 0) throw new Erro('Essa cor já foi escolhida por famílias. Desative em vez de excluir.');
+  await q('DELETE FROM cores_diario WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+// ---------- Promoções ----------
+const statusPromo = `CASE WHEN p.encerrada_em IS NOT NULL OR (p.fim IS NOT NULL AND p.fim < (now() AT TIME ZONE 'America/Sao_Paulo')::date) THEN 'encerrada'
+                          WHEN p.inicio > (now() AT TIME ZONE 'America/Sao_Paulo')::date THEN 'agendada' ELSE 'ativa' END`;
+router.get('/config/promocoes', rota(async (req, res) => {
+  const { limite, offset } = paginacao(req);
+  const total = (await one('SELECT count(*)::int AS n FROM promocoes')).n;
+  const itens = await many(`SELECT p.*, ${statusPromo} AS status,
+      (SELECT count(*) FROM assinaturas a WHERE a.promocao_id = p.id)::int AS usos
+    FROM promocoes p ORDER BY p.criado_em DESC LIMIT $1 OFFSET $2`, [limite, offset]);
+  res.json({ total, itens });
+}));
+function promoDoCorpo(b) {
+  const tipo = b.tipo;
+  exigir(['membro_gratis', 'desconto_valor', 'desconto_percentual', 'brinde'].includes(tipo), 'Escolha o tipo da promoção.');
+  const nome = texto(b.nome, 120);
+  exigir(nome, 'Dê um nome para a promoção.');
+  const inicio = data(b.inicio);
+  exigir(inicio, 'Informe a data de início.');
+  const fim = data(b.fim);
+  exigir(!fim || fim >= inicio, 'A data de fim precisa ser depois do início.');
+  const valor = numero(b.valor);
+  const qtd = parseInt(b.qtd_membros, 10) || null;
+  if (tipo === 'desconto_valor' || tipo === 'desconto_percentual') exigir(valor > 0, 'Informe o valor do desconto.');
+  if (tipo === 'desconto_percentual') exigir(valor <= 100, 'O desconto em % vai até 100.');
+  if (tipo === 'membro_gratis') exigir(qtd > 0, 'Informe quantos membros extras ficam grátis.');
+  if (tipo === 'brinde') exigir(texto(b.brinde_frase), 'Escreva a frase do brinde.');
+  const aplica = b.aplica_em === 'todas' ? 'todas' : 'primeiro_mes';
+  return [nome, tipo, valor, qtd, texto(b.brinde_frase, 300), b.brinde_imagem_id || null, inicio, fim, aplica];
+}
+router.post('/config/promocoes', rota(async (req, res) => {
+  res.json(await one(`INSERT INTO promocoes (nome, tipo, valor, qtd_membros, brinde_frase, brinde_imagem_id, inicio, fim, aplica_em)
+                      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`, promoDoCorpo(req.body)));
+}));
+router.put('/config/promocoes/:id', rota(async (req, res) => {
+  // Editar vale só daqui pra frente: quem já assinou guarda o desconto que tinha.
+  const r = await one(`UPDATE promocoes SET nome=$1, tipo=$2, valor=$3, qtd_membros=$4, brinde_frase=$5, brinde_imagem_id=$6,
+                       inicio=$7, fim=$8, aplica_em=$9 WHERE id=$10 RETURNING *`, [...promoDoCorpo(req.body), req.params.id]);
+  exigir(r, 'Promoção não encontrada.');
+  res.json(r);
+}));
+router.post('/config/promocoes/:id/encerrar', rota(async (req, res) => {
+  await q('UPDATE promocoes SET encerrada_em = now() WHERE id = $1 AND encerrada_em IS NULL', [req.params.id]);
+  res.json({ ok: true });
+}));
+router.delete('/config/promocoes/:id', rota(async (req, res) => {
+  const usos = await one('SELECT count(*)::int AS n FROM assinaturas WHERE promocao_id = $1', [req.params.id]);
+  if (usos.n > 0) throw new Erro('Essa promoção já foi usada. Ela só pode ser encerrada.');
+  await q('DELETE FROM promocoes WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+// ---------- Cupons ----------
+const statusCupom = `CASE WHEN c.encerrado_em IS NOT NULL OR (c.validade IS NOT NULL AND c.validade < (now() AT TIME ZONE 'America/Sao_Paulo')::date)
+                            OR (c.limite_usos IS NOT NULL AND usos.n >= c.limite_usos) THEN 'encerrado' ELSE 'ativo' END`;
+router.get('/config/cupons', rota(async (req, res) => {
+  const { limite, offset } = paginacao(req);
+  const total = (await one('SELECT count(*)::int AS n FROM cupons')).n;
+  const itens = await many(`SELECT c.*, p.nome AS parceiro_nome, usos.n AS usos, ${statusCupom} AS status
+    FROM cupons c LEFT JOIN parceiros p ON p.id = c.parceiro_id
+    CROSS JOIN LATERAL (SELECT count(*)::int AS n FROM assinaturas a WHERE a.cupom_id = c.id) usos
+    ORDER BY c.criado_em DESC LIMIT $1 OFFSET $2`, [limite, offset]);
+  res.json({ total, itens });
+}));
+function cupomDoCorpo(b) {
+  const codigo = texto(b.codigo, 40)?.toUpperCase().replace(/\s+/g, '');
+  exigir(codigo && /^[A-Z0-9_-]+$/.test(codigo), 'O código do cupom usa só letras, números, - e _.');
+  exigir(['valor', 'percentual'].includes(b.tipo_desconto), 'Escolha desconto em R$ ou em %.');
+  const valor = numero(b.valor);
+  exigir(valor > 0, 'Informe o valor do desconto.');
+  if (b.tipo_desconto === 'percentual') exigir(valor <= 100, 'O desconto em % vai até 100.');
+  const limite = b.limite_usos === '' || b.limite_usos == null ? null : parseInt(b.limite_usos, 10);
+  exigir(limite === null || limite > 0, 'Limite de usos inválido.');
+  return [codigo, b.tipo_desconto, valor, b.aplica_em === 'todas' ? 'todas' : 'primeiro_mes', limite, data(b.validade), b.parceiro_id || null];
+}
+router.post('/config/cupons', rota(async (req, res) => {
+  res.json(await one(`INSERT INTO cupons (codigo, tipo_desconto, valor, aplica_em, limite_usos, validade, parceiro_id)
+                      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`, cupomDoCorpo(req.body)));
+}));
+router.put('/config/cupons/:id', rota(async (req, res) => {
+  const r = await one(`UPDATE cupons SET codigo=$1, tipo_desconto=$2, valor=$3, aplica_em=$4, limite_usos=$5, validade=$6, parceiro_id=$7
+                       WHERE id=$8 RETURNING *`, [...cupomDoCorpo(req.body), req.params.id]);
+  exigir(r, 'Cupom não encontrado.');
+  res.json(r);
+}));
+router.post('/config/cupons/:id/encerrar', rota(async (req, res) => {
+  await q('UPDATE cupons SET encerrado_em = now() WHERE id = $1 AND encerrado_em IS NULL', [req.params.id]);
+  res.json({ ok: true });
+}));
+router.delete('/config/cupons/:id', rota(async (req, res) => {
+  const usos = await one('SELECT count(*)::int AS n FROM assinaturas WHERE cupom_id = $1', [req.params.id]);
+  if (usos.n > 0) throw new Erro('Esse cupom já foi usado. Ele só pode ser encerrado.');
+  await q('DELETE FROM cupons WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+// ---------- Perguntas da pesquisa ----------
+const TIPOS_PERGUNTA = ['nota', 'texto', 'sim_nao', 'multipla', 'unica', 'foto'];
+router.get('/config/perguntas', rota(async (req, res) => {
+  res.json(await many('SELECT * FROM perguntas_pesquisa ORDER BY ordem, id'));
+}));
+function perguntaDoCorpo(b) {
+  const textoP = texto(b.texto, 300);
+  exigir(textoP, 'Escreva a pergunta.');
+  exigir(TIPOS_PERGUNTA.includes(b.tipo), 'Escolha o tipo de resposta.');
+  let opcoes = Array.isArray(b.opcoes) ? b.opcoes.map((o) => texto(o, 120)).filter(Boolean) : [];
+  if (b.tipo === 'multipla' || b.tipo === 'unica') exigir(opcoes.length >= 2, 'Informe pelo menos 2 opções.');
+  else opcoes = [];
+  return [textoP, b.tipo, JSON.stringify(opcoes), !!b.obrigatoria, b.ativa !== false];
+}
+router.post('/config/perguntas', rota(async (req, res) => {
+  const ordem = (await one('SELECT coalesce(max(ordem), 0) + 1 AS o FROM perguntas_pesquisa')).o;
+  res.json(await one('INSERT INTO perguntas_pesquisa (texto, tipo, opcoes, obrigatoria, ativa, ordem) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
+    [...perguntaDoCorpo(req.body), ordem]));
+}));
+router.put('/config/perguntas/:id', rota(async (req, res) => {
+  // As respostas antigas guardam a pergunta como estava, então editar não muda o histórico.
+  const r = await one('UPDATE perguntas_pesquisa SET texto=$1, tipo=$2, opcoes=$3, obrigatoria=$4, ativa=$5 WHERE id=$6 RETURNING *',
+    [...perguntaDoCorpo(req.body), req.params.id]);
+  exigir(r, 'Pergunta não encontrada.');
+  res.json(r);
+}));
+router.put('/config/perguntas-ordem', rota(async (req, res) => {
+  const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
+  for (let i = 0; i < ids.length; i++) await q('UPDATE perguntas_pesquisa SET ordem = $1 WHERE id = $2', [i + 1, ids[i]]);
+  res.json({ ok: true });
+}));
+router.delete('/config/perguntas/:id', rota(async (req, res) => {
+  await q('DELETE FROM perguntas_pesquisa WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+// ---------- Checklist de embalagem ----------
+router.get('/config/embalagem', rota(async (req, res) => {
+  res.json(await many('SELECT * FROM checklist_embalagem ORDER BY ordem, id'));
+}));
+router.post('/config/embalagem', rota(async (req, res) => {
+  const item = texto(req.body.item, 120);
+  exigir(item, 'Escreva o item.');
+  const ordem = (await one('SELECT coalesce(max(ordem), 0) + 1 AS o FROM checklist_embalagem')).o;
+  res.json(await one('INSERT INTO checklist_embalagem (item, ordem) VALUES ($1, $2) RETURNING *', [item, ordem]));
+}));
+router.delete('/config/embalagem/:id', rota(async (req, res) => {
+  await q('DELETE FROM checklist_embalagem WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+// ---------- E-mails ----------
+router.get('/config/emails', rota(async (req, res) => {
+  res.json(await many('SELECT * FROM templates_email ORDER BY CASE chave WHEN \'cadastro_recebido\' THEN 1 WHEN \'pagamento_confirmado\' THEN 2 WHEN \'pedido_despachado\' THEN 3 WHEN \'entregue\' THEN 4 WHEN \'lembrete_pesquisa\' THEN 5 ELSE 6 END'));
+}));
+router.put('/config/emails/:chave', rota(async (req, res) => {
+  const assunto = texto(req.body.assunto, 200);
+  const corpo = texto(req.body.corpo, 10000);
+  exigir(assunto && corpo, 'Preencha o assunto e o texto.');
+  const ativo = req.params.chave === 'codigo_acesso' ? true : req.body.ativo !== false;
+  const r = await one('UPDATE templates_email SET assunto=$1, corpo=$2, ativo=$3, atualizado_em=now() WHERE chave=$4 RETURNING *',
+    [assunto, corpo, ativo, req.params.chave]);
+  exigir(r, 'E-mail não encontrado.');
+  res.json(r);
+}));
+
+module.exports = router;
+module.exports.lerConfig = lerConfig;

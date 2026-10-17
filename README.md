@@ -1,32 +1,33 @@
-# Faz&Conta — Ambiente Unificado
+# Sistema Faz&Conta
 
-Fase 1: fundação do projeto.
+Site de assinatura, painel do assinante e painel interno. Node/Express + Postgres, no Railway.
 
-## Passo a passo
+## Rodar localmente
 
-1. **Criar o repositório**
-   - Crie um repo novo no GitHub (ex: `faz-conta-site`) e suba esta pasta nele.
+```bash
+cp .env.example .env   # preencha DATABASE_URL, JWT_SECRET e ADMIN_PASSWORD
+npm install
+npm run migrate
+npm run dev            # http://localhost:3000/painel/
+```
 
-2. **Criar o projeto no Railway**
-   - No Railway, "New Project" → "Deploy from GitHub repo" → selecione o repositório.
-   - Adicione um plugin **PostgreSQL** ao mesmo projeto (Railway já cria a variável
-     `DATABASE_URL` automaticamente e a injeta no serviço).
+## Estrutura
 
-3. **Rodar a migration (criar as tabelas)**
-   - Localmente, copie `.env.example` para `.env` e cole o valor de `DATABASE_URL`
-     que aparece na aba "Variables" do plugin Postgres no Railway.
-   - Rode:
-     ```
-     npm install
-     npm run migrate
-     ```
-   - Isso cria as 6 tabelas da Fase 1 (`clientes`, `assinaturas`, `membros_familia`,
-     `enderecos`, `boxes_recebidas`, `codigos_login`).
+- `index.js`: servidor
+- `src/migrations/`: banco de dados (cada arquivo roda uma vez; ficam registrados na tabela `migracoes`)
+- `src/routes/admin/`: API do painel interno (`/api/admin/...`)
+- `src/lib/`: cálculo de preço e ajudantes
+- `public/painel/`: telas do painel interno
 
-4. **Conferir que subiu certo**
-   - Depois do deploy no Railway, acesse `/health` na URL do serviço — deve
-     responder `{"status":"ok","banco":"conectado"}`.
+## Atenção
 
-## Próxima fase
+A migração `001_sistema_novo.sql` apaga as tabelas do sistema antigo e cria as novas.
+Ela roda sozinha no primeiro deploy desta versão.
 
-Fase 2: login por código (endpoint de gerar código + endpoint de validar código).
+## Etapas
+
+1. Painel interno: Configurações, Boxes, Parceiros, Leads, Assinantes e fichas, Hoje (feito)
+2. Carrinho, lead e pagamento pelo Asaas; webhooks; conferência diária das cobranças
+3. Fila de produção, lotes, impressos, Melhor Envio e Envios
+4. Painel do assinante (entrar por código, Minha box, Meus dados, pesquisa)
+5. E-mails (Resend) e Relatórios

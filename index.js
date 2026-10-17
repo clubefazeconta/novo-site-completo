@@ -1,36 +1,25 @@
 require('dotenv').config();
+const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
-const pool = require('./db');
-const areaClienteRoutes = require('./routes/areaCliente');
-const authRoutes = require('./routes/auth');
-const assinaturaRoutes = require('./routes/assinatura');
-const webhookRoutes = require('./routes/webhooks');
-const adminRoutes = require('./routes/admin');
-const publicoRoutes = require('./routes/publico');
-const { exigirLogin } = require('./middleware/auth');
+const { pool } = require('./src/db');
 
 const app = express();
-app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
+app.disable('x-powered-by');
+app.use(express.json({ limit: '12mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(cookieParser());
-app.use(express.static('public'));
-app.use('/auth', authRoutes);
-app.use('/area-cliente', exigirLogin, areaClienteRoutes);
-app.use('/assinatura', exigirLogin, assinaturaRoutes);
-app.use('/webhooks', webhookRoutes);
-app.use('/admin', adminRoutes);
-app.use('/publico', publicoRoutes);
 
-// Evita que um erro solto derrube o processo inteiro no Railway
-// (mesma lição já aprendida no Painel Arello)
-process.on('unhandledRejection', (err) => console.error('unhandledRejection:', err));
-process.on('uncaughtException', (err) => console.error('uncaughtException:', err));
+// Painel interno: a página de login é aberta; as outras páginas checam a sessão pela API.
+app.use('/painel', (req, res, next) => (req.originalUrl === '/painel' ? res.redirect('/painel/') : next()));
+app.use('/painel', express.static(path.join(__dirname, 'public/painel'), { extensions: ['html'] }));
+app.use('/assets', express.static(path.join(__dirname, 'public/assets')));
+app.use('/images', express.static(path.join(__dirname, 'public/images')));
 
-app.get('/', (req, res) => {
-  res.send('Faz&Conta — ambiente unificado no ar.');
-});
+app.use('/api/admin', require('./src/routes/admin'));
+app.use('/arquivos', require('./src/routes/arquivos'));
 
-// Health check que confirma que o banco também está acessível
+app.get('/', (req, res) => res.redirect('/painel/'));
+
 app.get('/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');
@@ -40,5 +29,16 @@ app.get('/health', async (req, res) => {
   }
 });
 
+// Erros de validação viram mensagens claras; o resto vira 500 sem derrubar o processo.
+app.use((err, req, res, next) => {
+  if (err.status) return res.status(err.status).json({ erro: err.message });
+  if (err.code === '23505') return res.status(409).json({ erro: 'Já existe um registro com esse valor.' });
+  console.error(err);
+  res.status(500).json({ erro: 'Erro inesperado. Tente de novo.' });
+});
+
+process.on('unhandledRejection', (err) => console.error('unhandledRejection:', err));
+process.on('uncaughtException', (err) => console.error('uncaughtException:', err));
+
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Rodando na porta ${PORT}`));
+app.listen(PORT, () => console.log(`Faz&Conta rodando na porta ${PORT}`));

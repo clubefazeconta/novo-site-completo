@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Painel Faz&amp;Conta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/painel/css/painel.css">
+<style>
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  .centro { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 40px 16px; }
+  .caixa { width: 100%; max-width: 400px; background: #fff; border: 1px solid var(--borda); border-radius: 18px; padding: 32px 28px; display: flex; flex-direction: column; gap: 18px; }
+  .caixa .marca { color: var(--marinho); padding: 0; font-size: 26px; }
+  .caixa .marca span { color: var(--coral); }
+</style>
+</head>
+<body>
+<div class="centro">
+  <form class="caixa" id="f">
+    <div class="marca">Faz <span>&amp;</span> Conta</div>
+    <div>
+      <h1 style="font-size: 26px">Painel interno</h1>
+      <p class="sub" style="margin: 4px 0 0">Digite a senha para entrar.</p>
+    </div>
+    <label class="campo"><span>Senha</span><input type="password" name="senha" autocomplete="current-password" required></label>
+    <p id="erro" class="aviso pen" role="alert" hidden></p>
+    <button class="btn" type="submit" style="justify-content: center; padding: 13px">Entrar</button>
+  </form>
+</div>
+<script type="module">
+  import { api } from '/painel/js/core.js';
+  const f = document.getElementById('f');
+  const erro = document.getElementById('erro');
+  const voltar = new URLSearchParams(location.search).get('voltar');
+  api('/me').then(() => { location.href = voltar && voltar.startsWith('/painel/') ? voltar : '/painel/hoje'; }).catch(() => {});
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    erro.hidden = true;
+    try {
+      await api('/login', { metodo: 'POST', corpo: { senha: f.senha.value } });
+      location.href = voltar && voltar.startsWith('/painel/') ? voltar : '/painel/hoje';
+    } catch (err) {
+      erro.textContent = err.message;
+      erro.hidden = false;
+    }
+  });
+</script>
+</body>
+</html>
