@@ -121,7 +121,7 @@ router.get('/asaas/buscar', rota(async (req, res) => {
 const SITUACAO_ASAAS = {
   RECEIVED: 'paga', CONFIRMED: 'paga', RECEIVED_IN_CASH: 'paga', DUNNING_RECEIVED: 'paga',
   PENDING: 'prevista', AWAITING_RISK_ANALYSIS: 'prevista',
-  OVERDUE: 'recusada', DUNNING_REQUESTED: 'recusada',
+  OVERDUE: 'atrasada', DUNNING_REQUESTED: 'atrasada',
   REFUNDED: 'estornada', REFUND_REQUESTED: 'estornada', REFUND_IN_PROGRESS: 'estornada',
   CHARGEBACK_REQUESTED: 'estornada', CHARGEBACK_DISPUTE: 'estornada', AWAITING_CHARGEBACK_REVERSAL: 'estornada',
 };

@@ -23,7 +23,7 @@ router.get('/', rota(async (req, res) => {
   const leads = await many(`SELECT id, nome, etapa, criado_em FROM leads WHERE convertido_em IS NULL AND temperatura IS NULL ORDER BY criado_em DESC LIMIT 6`);
   const problemas = await many(`SELECT a.id, a.codigo, s.nome, c.vencimento, c.motivo
     FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id
-    LEFT JOIN LATERAL (SELECT vencimento, motivo FROM cobrancas WHERE assinatura_id = a.id AND situacao = 'recusada' ORDER BY vencimento DESC LIMIT 1) c ON true
+    LEFT JOIN LATERAL (SELECT vencimento, motivo FROM cobrancas WHERE assinatura_id = a.id AND situacao IN ('recusada', 'atrasada') ORDER BY vencimento DESC LIMIT 1) c ON true
     WHERE a.status = 'aguardando_pagamento' ORDER BY c.vencimento NULLS LAST LIMIT 6`);
   const conferir = await many(`SELECT a.id, a.codigo, s.nome, c.vencimento, c.asaas_cobranca_id, c.link_fatura
     FROM cobrancas c JOIN assinaturas a ON a.id = c.assinatura_id JOIN assinantes s ON s.id = a.assinante_id

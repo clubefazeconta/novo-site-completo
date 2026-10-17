@@ -13,6 +13,7 @@ const COB = {
   paga: () => '<span style="color: #24704B; font-weight: 600">Pago</span>',
   recusada: () => '<span style="color: #9A3A1E; font-weight: 600">Recusada</span>',
   vencida_sem_resposta: () => '<span style="color: #7A5A00; font-weight: 600">Vencida sem resposta</span>',
+  atrasada: () => '<span style="color: #B4541F; font-weight: 600">Atrasado</span>',
   estornada: () => '<span style="color: #55525F; font-weight: 600">Estornada</span>',
 };
 const X18 = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
