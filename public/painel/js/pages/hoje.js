@@ -71,7 +71,7 @@ async function carregar() {
       <div style="display: flex; flex-direction: column; gap: 18px">
         <section class="hj-panel" aria-labelledby="h-pag">
           <div class="hj-ph"><h2 id="h-pag">Problemas de pagamento${info('O Asaas tentou cobrar e o cartão foi recusado (vencido, sem limite…). A assinatura fica "Aguardando pagamento". O que fazer: falar com a família e gerar um link ou pedir para trocar o cartão.')}</h2><span class="hj-sub">assinaturas aguardando pagamento</span></div>
-          ${d.problemas.map((p) => `<div class="hj-row"><div style="flex: 1 1 180px"><a href="/painel/assinatura?id=${p.id}" style="font-weight: 600">${h(p.nome)} · ${h(p.codigo)}</a><div class="hj-sub">${p.motivo ? h(p.motivo) + ' · ' : ''}${p.vencimento ? `cobrança de ${dataBR(p.vencimento)} falhou · ${diasAtras(p.vencimento)}` : 'aguardando pagamento'}</div></div>
+          ${d.problemas.map((p) => `<div class="hj-row"><div style="flex: 1 1 180px"><a href="/painel/assinatura?id=${p.id}" style="font-weight: 600">${h(p.nome)} · ${h(p.codigo)}</a><div class="hj-sub">${p.motivo ? h(p.motivo) + ' · ' : ''}${p.vencimento ? `cobrança de ${dataBR(p.vencimento)} ${p.situacao === 'atrasada' ? 'atrasada' : 'falhou'} · ${diasAtras(p.vencimento)}` : 'aguardando pagamento'}</div></div>
             ${tag('background: #FDE3D9; color: #9A3A1E;', 'Aguardando pagamento')}<button type="button" class="hj-act" data-linkpag>Gerar link</button></div>`).join('') || '<div class="hj-vazio">Nenhum problema de pagamento.</div>'}
         </section>
         <section class="hj-panel" id="conferir" aria-labelledby="h-conf">

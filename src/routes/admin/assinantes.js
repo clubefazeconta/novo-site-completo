@@ -152,6 +152,13 @@ async function puxarCobrancas(assinaturaId) {
     if (!r.hasMore) break;
     offset += r.data.length;
   }
+  // Cobrança atrasada ou recusada sem nenhuma paga depois dela: assinatura fica "Aguardando pagamento".
+  // Quando é paga, volta para "Ativa". Muda só o nosso banco; cancelada não é tocada.
+  await q(`UPDATE assinaturas a SET status = CASE WHEN EXISTS (
+        SELECT 1 FROM cobrancas c WHERE c.assinatura_id = a.id AND c.situacao IN ('atrasada', 'recusada')
+          AND NOT EXISTS (SELECT 1 FROM cobrancas p WHERE p.assinatura_id = a.id AND p.situacao = 'paga' AND p.vencimento >= c.vencimento)
+      ) THEN 'aguardando_pagamento' ELSE 'ativa' END, atualizado_em = now()
+    WHERE a.id = $1 AND a.status IN ('ativa', 'aguardando_pagamento')`, [a.id]);
   return { total, ambiente: cfg.ambiente };
 }
 router.post('/assinaturas/:id/puxar-cobrancas', rota(async (req, res) => {
