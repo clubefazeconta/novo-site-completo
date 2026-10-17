@@ -17,6 +17,7 @@ app.use('/images', express.static(path.join(__dirname, 'public/images')));
 
 app.use('/api/admin', require('./src/routes/admin'));
 app.use('/arquivos', require('./src/routes/arquivos'));
+app.use('/api/asaas', require('./src/routes/asaas'));
 
 app.get('/', (req, res) => res.redirect('/painel/'));
 
