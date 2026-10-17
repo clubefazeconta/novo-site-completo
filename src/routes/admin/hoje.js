@@ -2,6 +2,7 @@
 const express = require('express');
 const { one, many } = require('../../db');
 const { rota } = require('../../lib/util');
+const { painelWeb } = require('../../lib/asaas');
 
 const router = express.Router();
 
@@ -24,10 +25,10 @@ router.get('/', rota(async (req, res) => {
     FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id
     LEFT JOIN LATERAL (SELECT vencimento, motivo FROM cobrancas WHERE assinatura_id = a.id AND situacao = 'recusada' ORDER BY vencimento DESC LIMIT 1) c ON true
     WHERE a.status = 'aguardando_pagamento' ORDER BY c.vencimento NULLS LAST LIMIT 6`);
-  const conferir = await many(`SELECT a.id, a.codigo, s.nome, c.vencimento
+  const conferir = await many(`SELECT a.id, a.codigo, s.nome, c.vencimento, c.asaas_cobranca_id, c.link_fatura
     FROM cobrancas c JOIN assinaturas a ON a.id = c.assinatura_id JOIN assinantes s ON s.id = a.assinante_id
     WHERE c.situacao = 'vencida_sem_resposta' ORDER BY c.vencimento LIMIT 6`);
-  res.json({ ...n, leads, problemas, conferir });
+  res.json({ ...n, leads, problemas, conferir, asaas_web: painelWeb() });
 }));
 
 module.exports = router;

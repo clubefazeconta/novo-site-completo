@@ -1,4 +1,4 @@
-import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, dinheiro, dataBR, lerForm, params, pessoa, opcoesGenero, idade, ICONE } from '/painel/js/core.js';
+import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, dinheiro, dataBR, lerForm, params, pessoa, opcoesGenero, idade, ICONE, copiar } from '/painel/js/core.js';
 
 const main = montarPagina('assinantes', 'Ficha da assinatura');
 const { id } = params();
@@ -14,6 +14,8 @@ const COB = {
   estornada: () => '<span style="color: #55525F; font-weight: 600">Estornada</span>',
 };
 const X18 = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
+const ICO_COMPARTILHAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg>';
+const ICO_ABRIR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg>';
 const COR_PESSOA = { feminino: 'background: #FCE4EC; color: #A23A62;', masculino: 'background: #E1EFFB; color: #2A5F8E;', nao_informado: 'background: #EDEBE6; color: #55525F;' };
 const PESSOA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path></svg>';
 const CAMPO = 'border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 11px 12px; font-family: inherit; font-size: 15px; color: #1E3A5F; background: #FFFFFF';
@@ -28,6 +30,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .fc-lnk{border:0;background:transparent;color:#1E3A5F;text-decoration:underline;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:4px 0}
 .fc-btn{border:1.5px solid #1E3A5F;background:#FFFFFF;color:#1E3A5F;padding:9px 14px;border-radius:10px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .fc-t th{padding:10px 8px;font-weight:600}.fc-t td{padding:11px 8px}
+.fc-ico{width:32px;height:32px;border:0;background:transparent;color:#1E3A5F;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+.fc-ico:hover{background:#EAF5FC;color:#1E3A5F}
 </style>`);
 
 const boxNome = (e) => (e.box_tipo === 'tematica' ? h(e.box_nome) : e.box_numero ? `Box ${e.box_numero}` : '—');
@@ -75,10 +79,11 @@ async function carregar() {
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap"><h2 class="fc-h2">Pagamentos</h2>${a.asaas_assinatura_id?.startsWith('sub_') ? '<button type="button" class="fc-lnk" id="puxar">Atualizar do Asaas</button>' : ''}</div>
           <div style="overflow-x: auto">
             <table class="fc-t" style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px">
-              <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Data</th><th>Cobrança no Asaas</th><th>Valor</th><th>Desconto</th><th>Situação</th><th>Envio</th></tr></thead>
+              <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Data</th><th>Cobrança no Asaas</th><th>Valor</th><th>Desconto</th><th>Situação</th><th>Envio</th><th style="text-align: right"></th></tr></thead>
               <tbody>
-                ${a.cobrancas.map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || '—')}${c.link_fatura ? ` <a href="${h(c.link_fatura)}" target="_blank" rel="noopener" style="font-family: 'Inter', sans-serif; font-size: 12px">fatura</a>` : ''}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
-                  <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao]()}</td><td>${h(c.envio || '—')}</td></tr>`).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="6" style="padding: 24px; text-align: center; color: #6B7A90">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Nenhuma cobrança ainda. Clique em "Atualizar do Asaas" para puxar.' : 'Sem o código da assinatura no Asaas (sub_…), não dá para puxar as cobranças.'}</td></tr>`}
+                ${a.cobrancas.map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
+                  <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao]()}</td><td>${h(c.envio || '—')}</td>
+                  <td style="text-align: right; white-space: nowrap">${c.link_fatura ? `<button type="button" class="fc-ico" data-copiar="${h(c.link_fatura)}" title="Copiar link da fatura para mandar à família" aria-label="Copiar link da fatura">${ICO_COMPARTILHAR}</button>` : ''}${c.asaas_cobranca_id?.startsWith('pay_') ? `<a class="fc-ico" href="${a.asaas_web}/payment/show/${encodeURIComponent(c.asaas_cobranca_id)}" target="_blank" rel="noopener" title="Ver a cobrança no Asaas" aria-label="Ver a cobrança no Asaas">${ICO_ABRIR}</a>` : ''}</td></tr>`).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="7" style="padding: 24px; text-align: center; color: #6B7A90">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Nenhuma cobrança ainda. Clique em "Atualizar do Asaas" para puxar.' : 'Sem o código da assinatura no Asaas (sub_…), não dá para puxar as cobranças.'}</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -116,6 +121,7 @@ async function carregar() {
       </div>
     </div>`;
 
+  $$('[data-copiar]').forEach((b) => b.onclick = () => copiar(b.dataset.copiar, 'Link da fatura copiado'));
   $('#puxar')?.addEventListener('click', async (e) => {
     e.target.disabled = true; e.target.textContent = 'Puxando…';
     try { const r = await api(`/assinaturas/${id}/puxar-cobrancas`, { metodo: 'POST' }); avisar(`${r.total} cobrança${r.total === 1 ? '' : 's'} lida${r.total === 1 ? '' : 's'} do Asaas${r.ambiente === 'sandbox' ? ' (sandbox)' : ''}`); carregar(); }
