@@ -1,4 +1,4 @@
-import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, dinheiro, dataBR, lerForm, params, pessoa, opcoesGenero, idade, ICONE, copiar } from '/painel/js/core.js';
+import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, dinheiro, dataBR, lerForm, params, pessoa, opcoesGenero, idade, ICONE, copiar, hojeISO } from '/painel/js/core.js';
 
 const main = montarPagina('assinantes', 'Ficha da assinatura');
 const { id } = params();
@@ -7,7 +7,9 @@ const OK = 'background: #E3F2EA; color: #24704B;', PEN = 'background: #FDE3D9; c
 const STATUS = { ativa: ['Ativa', OK], aguardando_pagamento: ['Aguardando pagamento', PEN], cancelada: ['Cancelada', OFF] };
 const ENVIO = { pagamento_confirmado: ['Pagamento confirmado', AZ], em_producao: ['Em produção', AM], embalado: ['Embalado', AM], enviado: ['Enviado', AZ], entregue: ['Entregue', OK] };
 const COB = {
-  prevista: () => '<span style="color: #6B7A90">Próxima cobrança</span>',
+  prevista: (c) => (String(c.vencimento || '').slice(0, 10) <= hojeISO()
+    ? '<span style="color: #7A5A00; font-weight: 600">Aguardando pagamento</span>'
+    : '<span style="color: #6B7A90">Próxima cobrança</span>'),
   paga: () => '<span style="color: #24704B; font-weight: 600">Pago</span>',
   recusada: () => '<span style="color: #9A3A1E; font-weight: 600">Recusada</span>',
   vencida_sem_resposta: () => '<span style="color: #7A5A00; font-weight: 600">Vencida sem resposta</span>',
@@ -82,7 +84,7 @@ async function carregar() {
               <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Data</th><th>Cobrança no Asaas</th><th>Valor</th><th>Desconto</th><th>Situação</th><th>Envio</th><th style="text-align: right"></th></tr></thead>
               <tbody>
                 ${a.cobrancas.map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
-                  <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao]()}</td><td>${h(c.envio || '—')}</td>
+                  <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao](c)}</td><td>${h(c.envio || '—')}</td>
                   <td style="text-align: right; white-space: nowrap">${c.link_fatura ? `<button type="button" class="fc-ico" data-copiar="${h(c.link_fatura)}" title="Copiar link da fatura para mandar à família" aria-label="Copiar link da fatura">${ICO_COMPARTILHAR}</button>` : ''}${c.asaas_cobranca_id?.startsWith('pay_') ? `<a class="fc-ico" href="${a.asaas_web}/payment/show/${encodeURIComponent(c.asaas_cobranca_id)}" target="_blank" rel="noopener" title="Ver a cobrança no Asaas" aria-label="Ver a cobrança no Asaas">${ICO_ABRIR}</a>` : ''}</td></tr>`).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="7" style="padding: 24px; text-align: center; color: #6B7A90">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Nenhuma cobrança ainda. Clique em "Atualizar do Asaas" para puxar.' : 'Sem o código da assinatura no Asaas (sub_…), não dá para puxar as cobranças.'}</td></tr>`}
               </tbody>
             </table>
