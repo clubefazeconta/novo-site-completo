@@ -55,12 +55,12 @@ async function carregar() {
           <span style="${STATUS[a.status][1]} padding: 3px 10px; border-radius: 6px; font-weight: 600; font-size: 13px">${STATUS[a.status][0]}</span>
         </div>
         <span style="font-size: 14px; color: #4A5D78"><a href="/painel/assinante?id=${a.assinante_id}" style="font-weight: 600">${h(a.nome)} · ${h(a.assinante_codigo)}</a> · desde ${dataBR(a.criado_em, true)}${a.dia_pagamento ? ` · pagamento todo dia ${a.dia_pagamento}` : ''} · ${dinheiro(a.valor_mensal)}/mês</span>
-        ${cancelada ? `<span style="font-size: 13px; color: #4A5D78; margin-top: 4px"><b style="color: #9A3A1E">Cancelada em ${dataBR(a.cancelada_em, true)}</b>${a.motivo_cancelamento ? ` · motivo: ${h(a.motivo_cancelamento)}` : ''}</span>
-        <span style="font-size: 12px; color: #6B7A90; max-width: 640px; line-height: 1.5">${a.asaas_assinatura_id?.startsWith('sub_') ? '<b>Reativar</b> volta a cobrar no cartão que a família já cadastrou. O <b>link de reativação</b> é para ela pagar de novo, com outro cartão ou outro valor. ' : ''}A jornada e o ciclo do diário continuam de onde pararam.</span>` : ''}
+        ${cancelada ? `<span style="font-size: 13px; color: #4A5D78; margin-top: 4px"><b style="color: #9A3A1E">Cancelada em ${dataBR(a.cancelada_em, true)}</b>${a.motivo_cancelamento ? ` · motivo: ${h(a.motivo_cancelamento)}` : ''}</span>` : ''}
       </div>
       <div style="display: flex; flex-wrap: wrap; gap: 8px">
         ${cancelada ? `<button type="button" class="fc-btn" id="reativar">Reativar</button>${a.asaas_assinatura_id?.startsWith('sub_') ? '<button type="button" class="fc-btn" id="link-reat">Gerar link de reativação</button>' : ''}` : '<button type="button" class="fc-btn" id="link">Gerar link de pagamento</button><button type="button" class="fc-btn" id="cancelar" style="border-color: #C24E2E; color: #9A3A1E">Cancelar assinatura</button>'}
       </div>
+      ${cancelada ? `<span style="font-size: 12px; color: #6B7A90; flex: 1 1 100%; margin-top: -4px; padding-top: 10px; border-top: 1px solid #F0EBDF; line-height: 1.5">${a.asaas_assinatura_id?.startsWith('sub_') ? '<b>Reativar</b> volta a cobrar no cartão que a família já cadastrou. O <b>link de reativação</b> é para ela pagar de novo, com outro cartão ou outro valor. ' : ''}A jornada e o ciclo do diário continuam de onde pararam.</span>` : ''}
     </section>
 
     <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
