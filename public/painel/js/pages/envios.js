@@ -53,7 +53,7 @@ async function carregar() {
       <table style="width: 100%; min-width: ${caminho ? 1100 : 1000}px; border-collapse: collapse; font-size: 14px">
         <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF">${cols.map((c, i) => `<th style="${TH}${i === 0 ? '; padding-left: 14px' : ''}">${c}</th>`).join('')}</tr></thead>
         <tbody>${linhas}</tbody></table></div>`;
-    $('#nota').textContent = caminho ? 'Logística própria: o rastreio é o nome escrito no lote, a previsão é o envio + 2 dias úteis, e nessa data vira Entregue e passa para o Histórico. Atrasados aparecem primeiro, em destaque.' : '';
+    $('#nota').textContent = caminho ? 'Logística própria: o rastreio é o nome escrito no lote, a previsão é 2 dias úteis contados a partir do dia útil seguinte ao envio, e nessa data vira Entregue e passa para o Histórico. Atrasados aparecem primeiro, em destaque.' : '';
     paginacao($('#pg'), { pagina: estado.pagina, total: r.total, sufixo: caminho ? 'atrasados primeiro' : 'mais recentes primeiro', ir: (n) => { estado.pagina = n; carregar(); } });
   } catch (e) { avisar(e.message, true); }
 }

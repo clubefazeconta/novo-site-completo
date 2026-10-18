@@ -133,6 +133,16 @@ async function cotarTodos(forcar = []) {
   if (pendentes.length) { const y = scrollY; desenhar(); scrollTo(0, y); }
 }
 
+// (i) ao lado de "Envio": onde levar a caixa de cada transportadora (Configurações › Envios).
+function infoPontos() {
+  const pontos = Object.entries(L.pontos_postagem || {});
+  return `<details style="display: inline-block"><summary title="Onde postar cada transportadora" aria-label="Onde postar cada transportadora" style="list-style: none; cursor: pointer; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #6B7A90; color: #6B7A90; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-family: Georgia, serif">i</summary>
+    <div style="position: absolute; z-index: 5; left: 0; top: 24px; width: 300px; max-width: 80vw; background: #FFFFFF; border: 1px solid #DCD3BF; border-radius: 10px; box-shadow: 0 8px 24px rgba(30,58,95,0.18); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45; color: #1E3A5F">
+      ${pontos.length ? pontos.map(([n, p]) => `<div><b>${h(n)}</b><br><span style="color: #4A5D78">${h(p)}</span></div>`).join('') : '<span style="color: #6B7A90">Nenhum ponto anotado ainda.</span>'}
+      <a href="/painel/config?aba=envios" style="font-size: 12px">Editar em Configurações › Envios</a>
+    </div></details>`;
+}
+
 function card(e) {
   const feito = FEITO.includes(e.status);
   const s = sel.has(e.id);
@@ -162,7 +172,7 @@ function card(e) {
       <div style="display: flex; flex-direction: column; gap: 10px"><span class="lt-lbl">Checklist atividade</span>${L.itens.atividade.map(chk).join('') || '<span style="color: #8A95A6; font-size: 13px">A box não tem checklist. Cadastre em Boxes.</span>'}</div>
       <div style="display: flex; flex-direction: column; gap: 10px"><span class="lt-lbl">Checklist embalagem</span>${L.itens.embalagem.map(chk).join('') || '<span style="color: #8A95A6; font-size: 13px">Sem itens. Cadastre em Configurações.</span>'}</div>
       <div style="display: flex; flex-direction: column; gap: 10px; background: #FAF7EF; border-radius: 12px; padding: 14px">
-        <span class="lt-lbl">Envio</span>
+        <div style="display: flex; align-items: center; gap: 6px; position: relative"><span class="lt-lbl">Envio</span>${infoPontos()}</div>
         <div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 9px; padding: 8px 10px; font-size: 13px; line-height: 1.45; display: flex; gap: 8px; align-items: flex-start">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4A5D78" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; margin-top: 2px"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
           <span><b>${h(e.endereco.rua || '')}${e.endereco.numero ? `, ${h(e.endereco.numero)}` : ''}${e.endereco.complemento ? `, ${h(e.endereco.complemento)}` : ''}</b><br>${h(e.endereco.bairro || '')} · ${h(e.endereco.cidade || '')}/${h(e.endereco.uf || '')} · <b>CEP ${cep(e.endereco.cep)}</b></span>

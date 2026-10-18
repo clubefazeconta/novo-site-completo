@@ -575,7 +575,22 @@ async function remetente() {
         ${fld('e-seguro', 'Valor do seguro (R$)', `value="${h(decimalBR(envio.seguro))}" inputmode="decimal"`, 'Valor declarado e segurado em cada envio.', '0 1 200px')}
       </div>
       <button type="button" id="salvar" style="align-self: flex-start; ${BTN_SALVAR}">Salvar</button>
+    </section>
+    <section style="${SECAO}; gap: 16px; max-width: 820px">
+      <h2 style="${H2}">Pontos de postagem</h2>
+      <span style="${DESC}">Onde levar a caixa de cada transportadora. Aparece no (i) ao lado de "Envio" no lote, para consultar na hora de escolher o frete.</span>
+      <div id="pontos" style="display: flex; flex-direction: column; gap: 12px"><span style="${NOTA}">Carregando transportadoras…</span></div>
+      <button type="button" id="salvar-pontos" style="align-self: flex-start; ${BTN_SALVAR}">Salvar pontos</button>
     </section>`;
+  api('/config/pontos-postagem').then((r) => {
+    $('#pontos').innerHTML = (r.aviso ? `<span style="${NOTA}">Não foi possível listar as transportadoras do Melhor Envio: ${h(r.aviso)}</span>` : '')
+      + (r.transportadoras.map((t, i) => `<div style="display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center"><label for="pt-${i}" style="${LBL}; flex: 0 0 160px">${h(t.nome)}</label>
+        <input id="pt-${i}" data-transp="${h(t.nome)}" value="${h(t.ponto)}" placeholder="Ex: Agência da Av. X, nº 100 · seg a sex até 17h" style="${CAMPO}; flex: 1 1 320px; min-width: 0"></div>`).join('') || `<span style="${NOTA}">Nenhuma transportadora encontrada.</span>`);
+  }).catch((e) => { $('#pontos').innerHTML = `<span style="${NOTA}">${h(e.message)}</span>`; });
+  $('#salvar-pontos').onclick = async () => {
+    const transportadoras = $$('[data-transp]').map((x) => ({ nome: x.dataset.transp, ponto: x.value }));
+    try { await api('/config/pontos-postagem', { metodo: 'PUT', corpo: { transportadoras } }); avisar('Pontos de postagem salvos'); } catch (err) { avisar(err.message, true); }
+  };
   $('#salvar').onclick = async () => {
     const g = (id) => $(`#${id}`).value;
     const corpo = {

@@ -267,6 +267,29 @@ router.put('/config/remetente', rota(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------- Pontos de postagem por transportadora (anotação para consulta no lote) ----------
+router.get('/config/pontos-postagem', rota(async (req, res) => {
+  const salvos = (await one(`SELECT valor FROM configuracoes WHERE chave = 'pontos_postagem'`))?.valor || {};
+  let nomes = [];
+  let aviso = null;
+  const me = require('../../lib/melhorenvio');
+  if (me.configurado()) {
+    try {
+      const r = await me.chamar('GET', '/shipment/services');
+      nomes = [...new Set((Array.isArray(r) ? r : []).map((x) => x.company?.name).filter(Boolean))];
+    } catch (err) { aviso = err.message; }
+  } else aviso = 'O Melhor Envio não está configurado.';
+  nomes = [...new Set([...nomes, ...Object.keys(salvos)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  res.json({ transportadoras: nomes.map((nome) => ({ nome, ponto: salvos[nome] || '' })), aviso });
+}));
+router.put('/config/pontos-postagem', rota(async (req, res) => {
+  const lista = Array.isArray(req.body.transportadoras) ? req.body.transportadoras : [];
+  const valor = {};
+  for (const t of lista) { const nome = texto(t.nome, 80); const ponto = texto(t.ponto, 500); if (nome && ponto) valor[nome] = ponto; }
+  await q(`INSERT INTO configuracoes (chave, valor) VALUES ('pontos_postagem', $1) ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor`, [valor]);
+  res.json({ ok: true });
+}));
+
 router.get('/config/emails', rota(async (req, res) => {
   res.json(await many('SELECT * FROM templates_email ORDER BY CASE chave WHEN \'cadastro_recebido\' THEN 1 WHEN \'pagamento_confirmado\' THEN 2 WHEN \'pedido_despachado\' THEN 3 WHEN \'entregue\' THEN 4 WHEN \'lembrete_pesquisa\' THEN 5 ELSE 6 END'));
 }));

@@ -7,6 +7,10 @@ const { rota, exigir, idade, texto, hojeISO, paginacao, soDigitos } = require('.
 const { maisDiasUteis } = require('../../lib/envios');
 const me = require('../../lib/melhorenvio');
 
+// Previsão de entrega: conta a partir do dia útil seguinte ao da etiqueta (gerada à noite, a postagem é no outro dia),
+// mais o prazo da transportadora em dias úteis.
+const previsaoEntrega = (hoje, dias) => maisDiasUteis(maisDiasUteis(hoje, 1), dias);
+
 const router = express.Router();
 
 const rotuloBox = (b) => (!b || !b.box_id ? 'Box a definir' : b.box_tipo === 'tematica' ? b.box_nome : `Box ${b.box_numero}`);
@@ -171,6 +175,7 @@ router.get('/lotes/:id', rota(async (req, res) => {
     itens, resumo, envios: lista,
     box_checklist: Array.isArray(l.box_checklist) ? l.box_checklist : [],
     melhor_envio: me.configurado(),
+    pontos_postagem: (await one(`SELECT valor FROM configuracoes WHERE chave = 'pontos_postagem'`))?.valor || {},
     remetente: (await one(`SELECT valor FROM configuracoes WHERE chave = 'remetente'`))?.valor || null,
   });
 }));
@@ -335,7 +340,7 @@ router.post('/envios/:id/etiqueta', rota(async (req, res) => {
     exigir(entregador, 'Escreva o nome do motoboy ou da transportadora.');
     const hoje = hojeISO();
     await db.q(`UPDATE envios SET logistica = 'propria', entregador = $1, etiqueta_gerada_em = now(), status = 'enviado',
-        enviado_em = $2, previsao_entrega = $3, atualizado_em = now() WHERE id = $4`, [entregador, hoje, maisDiasUteis(hoje, 2), e.id]);
+        enviado_em = $2, previsao_entrega = $3, atualizado_em = now() WHERE id = $4`, [entregador, hoje, previsaoEntrega(hoje, 2), e.id]);
     return { lote_fechado: await fecharLoteSePronto(db, e.lote_id) };
   });
   if (!r.melhor_envio) return res.json(r);
@@ -348,7 +353,7 @@ async function gerarMe(envioId) {
   const hoje = hojeISO();
   return tx(async (db) => {
     await db.q(`UPDATE envios SET logistica = 'melhor_envio', etiqueta_gerada_em = now(), status = 'enviado', me_status = 'gerada', me_erro = NULL,
-        enviado_em = $1, previsao_entrega = $2, atualizado_em = now() WHERE id = $3`, [hoje, maisDiasUteis(hoje, Math.max(1, Number(e.me_prazo_dias) || 5)), e.id]);
+        enviado_em = $1, previsao_entrega = $2, atualizado_em = now() WHERE id = $3`, [hoje, previsaoEntrega(hoje, Math.max(1, Number(e.me_prazo_dias) || 5)), e.id]);
     return fecharLoteSePronto(db, e.lote_id);
   });
 }
@@ -369,7 +374,7 @@ router.post('/lotes/:id/gerar-etiquetas', rota(async (req, res) => {
     } else if (e.logistica === 'propria' && (nome || e.entregador)) {
       out.lote_fechado = await tx(async (db) => {
         await db.q(`UPDATE envios SET entregador = $1, etiqueta_gerada_em = now(), status = 'enviado', enviado_em = $2, previsao_entrega = $3, atualizado_em = now()
-          WHERE id = $4 AND status = 'embalado'`, [nome || e.entregador, hoje, maisDiasUteis(hoje, 2), e.id]);
+          WHERE id = $4 AND status = 'embalado'`, [nome || e.entregador, hoje, previsaoEntrega(hoje, 2), e.id]);
         return fecharLoteSePronto(db, e.lote_id);
       }) || out.lote_fechado;
       out.geradas.push(e.id);
@@ -440,7 +445,7 @@ router.post('/lotes/:id/etiquetas', rota(async (req, res) => {
       const entregador = nome || e.entregador;
       if (!entregador) { out.puladas.push({ codigo: e.codigo, motivo: 'sem o nome do motoboy ou da transportadora' }); continue; }
       await db.q(`UPDATE envios SET logistica = 'propria', entregador = $1, etiqueta_gerada_em = now(), status = 'enviado',
-          enviado_em = $2, previsao_entrega = $3, atualizado_em = now() WHERE id = $4`, [entregador, hoje, maisDiasUteis(hoje, 2), e.id]);
+          enviado_em = $2, previsao_entrega = $3, atualizado_em = now() WHERE id = $4`, [entregador, hoje, previsaoEntrega(hoje, 2), e.id]);
       out.geradas.push(e.id);
       out.imprimir.push(e.id);
     }
