@@ -32,7 +32,7 @@ const S = Object.assign({
 }, lerLocal(CHAVE, {}));
 let CFG = null;
 let RES = null;
-let erro = { 1: '', 2: '', 3: '', 4: '' };
+let erro = { 1: '', 2: '', 3: '' };
 let cpfAviso = '';
 let ocupado = false;
 
@@ -190,36 +190,25 @@ function etapa3() {
           <div style="display: flex; flex-wrap: wrap; gap: 10px">${campo('e-cidade', 'Cidade', 'cidade', '3 1 220px')}${campo('e-uf', 'UF', 'uf', '0 1 90px', 'maxlength="2"')}</div>
         </div>
         <div id="resumo" style="background: #FAF7EF; border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px"><span style="font-size: 15px; font-weight: 600">Resumo</span>${linhasResumo()}</div>
+        <p style="margin: 0; font-size: 15px; line-height: 1.6">Pagamento com cartão de crédito, com cobrança mensal automática. Você pode cancelar quando quiser.</p>
         ${caixaErro(3)}
-        <button type="button" id="ir4" ${ocupado ? 'disabled' : ''} style="align-self: flex-end; ${BTN}">${ocupado ? 'Salvando…' : 'Ir para o pagamento'}</button>
+        <button type="button" id="pagar" ${ocupado ? 'disabled' : ''} style="align-self: stretch; border: 0; background: #F47C5A; color: #1E3A5F; padding: 15px 26px; border-radius: 12px; font-family: inherit; font-size: 17px; font-weight: 600; cursor: pointer">${ocupado ? 'Abrindo a página segura…' : 'Ir para o pagamento seguro'}</button>
+        <span style="font-size: 12px; color: #6B7A90; text-align: center; margin-top: -8px">Você vai para a página segura do Asaas para digitar o cartão. Não guardamos os dados do seu cartão.</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center">
+          <span style="display: inline-flex; align-items: center; gap: 6px; background: #E3F2EA; color: #24704B; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Pagamento seguro</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; background: #EAF5FC; color: #1E3A5F; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"></path><rect x="3" y="14" width="4" height="6" rx="1.5"></rect><rect x="17" y="14" width="4" height="6" rx="1.5"></rect></svg>Suporte garantido</span>
+          <span style="display: inline-flex; align-items: center; gap: 6px; background: #FBEFC9; color: #6B4E00; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Cancele quando quiser</span>
+        </div>
       </div>`
     : `<span style="font-size: 14px; color: #4A5D78; padding-left: 42px">Entrega em ${h(e.cidade)}/${h(e.uf)} · primeira mensalidade ${RES ? reais(RES.primeira) : ''}</span>`;
-  return `<section aria-labelledby="et3" style="${SECAO}; gap: 18px">${cabecalho(3, 'Resumo e endereço')}${corpo}</section>`;
-}
-
-// ---------- Etapa 4 ----------
-function etapa4() {
-  if (!(S.max >= 4 && S.step === 4)) return '';
-  return `<section aria-labelledby="et4" style="background: #FFFFFF; border: 2px solid #1E3A5F; border-radius: 16px; padding: 22px 24px; display: flex; flex-direction: column; gap: 16px">
-    <div style="display: flex; align-items: center; gap: 12px"><span style="background: #1E3A5F; color: #FDF9EF; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; flex: 0 0 auto">4</span><h2 id="et4" style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 21px">Pagamento</h2></div>
-    <p style="margin: 0; font-size: 15px; line-height: 1.6">Cartão de crédito, com cobrança mensal automática. Você pode cancelar quando quiser.</p>
-    <div style="border: 1.5px dashed #DCD3BF; border-radius: 12px; padding: 22px; text-align: center; color: #6B7A90; font-size: 14px; background: #FAF7EF">Ao clicar, você vai para a página segura do Asaas para digitar o cartão e volta para cá quando terminar.</div>
-    ${caixaErro(4)}
-    <button type="button" id="pagar" ${ocupado ? 'disabled' : ''} style="align-self: stretch; border: 0; background: #F47C5A; color: #1E3A5F; padding: 15px 26px; border-radius: 12px; font-family: inherit; font-size: 17px; font-weight: 600; cursor: pointer">${ocupado ? 'Abrindo a página segura…' : 'Ir para o pagamento seguro'}</button>
-    <span style="font-size: 12px; color: #6B7A90; text-align: center">Pagamento processado pelo Asaas. Não guardamos os dados do seu cartão.</span>
-    <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center">
-      <span style="display: inline-flex; align-items: center; gap: 6px; background: #E3F2EA; color: #24704B; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Pagamento seguro</span>
-      <span style="display: inline-flex; align-items: center; gap: 6px; background: #EAF5FC; color: #1E3A5F; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"></path><rect x="3" y="14" width="4" height="6" rx="1.5"></rect><rect x="17" y="14" width="4" height="6" rx="1.5"></rect></svg>Suporte garantido</span>
-      <span style="display: inline-flex; align-items: center; gap: 6px; background: #FBEFC9; color: #6B4E00; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Cancele quando quiser</span>
-    </div>
-  </section>`;
+  return `<section aria-labelledby="et3" style="${SECAO}; gap: 18px">${cabecalho(3, 'Pagamento e entrega')}${corpo}</section>`;
 }
 
 // ---------- desenhar e ligar eventos ----------
 function desenhar(foco) {
   gravarLocal(CHAVE, { ...S });
-  $('#etapa').textContent = `Etapa ${S.step} de 4`;
-  $('#etapas').innerHTML = etapa1() + etapa2() + etapa3() + etapa4();
+  $('#etapa').textContent = `Etapa ${Math.min(S.step, 3)} de 3`;
+  $('#etapas').innerHTML = etapa1() + etapa2() + etapa3();
   ligar();
   if (foco) $(foco)?.focus();
 }
@@ -237,7 +226,7 @@ function ir(n) {
 }
 
 function ligar() {
-  $$('[data-ir]').forEach((b) => b.onclick = () => { erro = { 1: '', 2: '', 3: '', 4: '' }; ir(Number(b.dataset.ir)); });
+  $$('[data-ir]').forEach((b) => b.onclick = () => { erro = { 1: '', 2: '', 3: '' }; ir(Number(b.dataset.ir)); });
   $$('[data-cor]').forEach((b) => b.onclick = () => { S.cor = Number(b.dataset.cor); desenhar(`[data-cor="${S.cor}"]`); });
   $$('[data-m]').forEach((el) => {
     const ev = el.tagName === 'SELECT' ? 'change' : 'input';
@@ -276,7 +265,6 @@ function ligar() {
   $('#cupom')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#aplicar').click(); });
   $('#aplicar')?.addEventListener('click', () => { S.cupom = (S.cupomDigitado || '').trim().toUpperCase() || null; atualizarResumo(); });
   $('#tirar-cupom')?.addEventListener('click', () => { S.cupom = null; S.cupomDigitado = ''; try { localStorage.removeItem('cupom-faz-conta'); } catch { /* */ } atualizarResumo(); });
-  $('#ir4')?.addEventListener('click', continuar3);
   $('#pagar')?.addEventListener('click', pagar);
 }
 
@@ -346,7 +334,8 @@ async function atualizarResumo() {
   if (el && S.step === 3) { el.innerHTML = `<span style="font-size: 15px; font-weight: 600">Resumo</span>${linhasResumo()}`; ligar(); } else desenhar();
 }
 
-async function continuar3() {
+// Salva o endereço e já abre a página segura do Asaas.
+async function pagar() {
   erro[3] = '';
   const e = S.end;
   const faltando = [['cep', '#e-cep', 'o CEP', soDigitos(e.cep).length === 8], ['rua', '#e-rua', 'a rua'], ['numero', '#e-num', 'o número'], ['bairro', '#e-bairro', 'o bairro'], ['cidade', '#e-cidade', 'a cidade'], ['uf', '#e-uf', 'o estado (UF)', /^[A-Za-z]{2}$/.test(e.uf)]]
@@ -355,22 +344,13 @@ async function continuar3() {
   ocupado = true; desenhar();
   try {
     await api('/endereco', { metodo: 'PUT', corpo: { ...e, cupom: S.cupom } });
-    ocupado = false;
-    ir(4);
+    const r = await api('/pagar', { metodo: 'POST', corpo: { cupom: S.cupom } });
+    location.href = r.url;
   } catch (err) {
     ocupado = false;
     if (err.status === 401) { erro[2] = err.message; S.step = 2; desenhar(); return; }
     erro[3] = err.message; desenhar();
   }
-}
-
-async function pagar() {
-  erro[4] = '';
-  ocupado = true; desenhar();
-  try {
-    const r = await api('/pagar', { metodo: 'POST', corpo: { cupom: S.cupom } });
-    location.href = r.url;
-  } catch (e) { ocupado = false; erro[4] = e.message; desenhar(); }
 }
 
 // ---------- início ----------
@@ -382,6 +362,7 @@ async function iniciar() {
     return;
   }
   $('#teste').hidden = !CFG.teste;
+  S.step = Math.min(S.step, 3); S.max = Math.min(S.max, 3);
   if (S.cor && !CFG.cores.some((c) => c.id === S.cor)) S.cor = null;
   if (!S.cor && CFG.cores.length) S.cor = CFG.cores[0].id;
 
