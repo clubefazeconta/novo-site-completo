@@ -253,19 +253,18 @@ function desenhar() {
     if (!escolhidos.length) return;
     const embalados = escolhidos.filter((e) => e.status === 'embalado');
     const viaMe = embalados.filter((e) => e.logistica === 'melhor_envio' && e.me_servico_id);
-    const propria = embalados.filter((e) => e.logistica === 'propria');
-    const semForma = embalados.filter((e) => !viaMe.includes(e) && !propria.includes(e));
+    const semNome = embalados.filter((e) => e.logistica === 'propria' && !(e.entregador || '').trim());
+    const propria = embalados.filter((e) => e.logistica === 'propria' && (e.entregador || '').trim());
+    const semForma = embalados.filter((e) => !viaMe.includes(e) && e.logistica !== 'propria');
     const faltam = escolhidos.filter((e) => e.status === 'em_producao');
     const total = viaMe.reduce((t, e) => t + Number(e.me_valor || 0), 0);
-    const semNome = propria.filter((e) => !(e.entregador || '').trim());
     const lista = (arr) => arr.map((e) => h(e.codigo)).join(', ');
     const j = abrirJanela({
       titulo: 'Gerar etiquetas',
       conteudo: `<div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5">
           ${viaMe.length ? `<span><b>${viaMe.length}</b> pelo Melhor Envio: <b>${dinheiro(total)}</b> descontados do saldo da carteira.</span>` : ''}
           ${propria.length ? `<span><b>${propria.length}</b> pela logística própria.</span>` : ''}
-          ${semNome.length ? `<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #4A5D78">Nome do motoboy ou da transportadora (para ${lista(semNome)})
-            <input id="et-nome" placeholder="Ex: João, Lalamove, Loggi" style="border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 11px 12px; font-family: inherit; font-size: 15px; color: #1E3A5F"></label>` : ''}
+          ${semNome.length ? `<span style="color: #9A3A1E">Logística própria sem o nome do motoboy: ${lista(semNome)}. Preencha no cartão do envio; ${semNome.length === 1 ? 'fica' : 'ficam'} de fora agora.</span>` : ''}
           ${semForma.length ? `<span style="color: #9A3A1E">Sem forma de envio escolhida: ${lista(semForma)}. Ficam de fora.</span>` : ''}
           ${faltam.length ? `<span style="color: #9A3A1E">Ainda não embalados: ${lista(faltam)}. Ficam de fora.</span>` : ''}
           <span style="color: #4A5D78; font-size: 13px">Os envios passam para Enviado. Depois, clique em "Imprimir etiquetas".</span>
@@ -274,11 +273,9 @@ function desenhar() {
     });
     $$('[data-fechar]', j.el).forEach((x) => x.addEventListener('click', j.fechar));
     $('#et-ok', j.el).onclick = async () => {
-      const nome = $('#et-nome', j.el)?.value.trim() || '';
-      if (semNome.length && !nome) { avisar('Escreva o nome do motoboy ou da transportadora.', true); return; }
       const bt = $('#et-ok', j.el); bt.disabled = true; bt.textContent = 'Gerando…';
       try {
-        const r = await api(`/producao/lotes/${L.id}/gerar-etiquetas`, { metodo: 'POST', corpo: { envio_ids: [...viaMe, ...propria].map((e) => e.id), entregador: nome || null } });
+        const r = await api(`/producao/lotes/${L.id}/gerar-etiquetas`, { metodo: 'POST', corpo: { envio_ids: [...viaMe, ...propria].map((e) => e.id) } });
         j.fechar();
         const msg = [`${r.geradas.length} etiqueta(s) gerada(s)`];
         if (r.erros.length) msg.push(`${r.erros.length} com erro: ${r.erros.map((x) => `${x.codigo} (${x.motivo})`).join('; ')}`);
