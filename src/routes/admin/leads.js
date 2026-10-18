@@ -49,6 +49,13 @@ router.get('/:id', rota(async (req, res) => {
   res.json(l);
 }));
 
+// Excluir lead: só quem nunca pagou (não convertido). Leva junto membros, links e checkouts do lead.
+router.delete('/:id', rota(async (req, res) => {
+  const r = await one('DELETE FROM leads WHERE id = $1 AND convertido_em IS NULL RETURNING id', [req.params.id]);
+  exigir(r, 'Só dá para excluir lead que não pagou.');
+  res.json({ ok: true });
+}));
+
 router.patch('/:id/temperatura', rota(async (req, res) => {
   const t = req.body.temperatura || null;
   exigir(t === null || TEMPERATURAS.includes(t), 'Temperatura inválida.');

@@ -78,6 +78,21 @@ router.get('/assinantes/:id', rota(async (req, res) => {
   res.json(s);
 }));
 
+// Excluir assinante de teste: só quando todas as assinaturas são do sandbox do Asaas.
+// Apaga assinaturas, membros, cobranças e envios (em cascata) e os leads que viraram essas assinaturas.
+// Não mexe em nada no Asaas.
+router.delete('/assinantes/:id', rota(async (req, res) => {
+  await tx(async (db) => {
+    const s = await db.one('SELECT id FROM assinantes WHERE id = $1 FOR UPDATE', [req.params.id]);
+    exigir(s, 'Assinante não encontrado.');
+    const fora = await db.one(`SELECT count(*)::int AS n FROM assinaturas WHERE assinante_id = $1 AND asaas_ambiente IS DISTINCT FROM 'sandbox'`, [s.id]);
+    exigir(fora.n === 0, 'Só dá para excluir assinante de teste (todas as assinaturas no sandbox do Asaas).');
+    await db.q('DELETE FROM leads WHERE assinatura_id IN (SELECT id FROM assinaturas WHERE assinante_id = $1)', [s.id]);
+    await db.q('DELETE FROM assinantes WHERE id = $1', [s.id]);
+  });
+  res.json({ ok: true });
+}));
+
 router.put('/assinantes/:id', rota(async (req, res) => {
   const nome = texto(req.body.nome, 120);
   const cpf = soDigitos(req.body.cpf);

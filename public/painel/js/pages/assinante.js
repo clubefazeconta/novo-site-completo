@@ -1,4 +1,4 @@
-import { api, h, $, montarPagina, avisar, lerForm, params, cpfFormatado } from '/painel/js/core.js';
+import { api, h, $, montarPagina, avisar, lerForm, params, cpfFormatado, confirmar } from '/painel/js/core.js';
 
 const main = montarPagina('assinantes', 'Ficha do assinante');
 const { id } = params();
@@ -16,6 +16,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 
 async function carregar() {
   const s = await api(`/assinantes/${id}`);
+  const teste = s.assinaturas.every((a) => a.asaas_ambiente === 'sandbox');
   main.style.maxWidth = '1150px';
   main.style.gap = '18px';
   main.style.paddingTop = '24px';
@@ -51,7 +52,16 @@ async function carregar() {
         <span><b>${h(a.codigo)}</b> · ${a.membros} membros${a.dia_pagamento ? ` · todo dia ${a.dia_pagamento}` : ''} · ${a.status === 'cancelada' ? `parou na Box ${Math.max(0, a.proxima_box_numero - 1)}` : `próxima: Box ${a.proxima_box_numero}`}</span>
         <span style="display: flex; gap: 10px; align-items: center"><span style="${STATUS[a.status][1]} padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 13px">${STATUS[a.status][0]}</span><span aria-hidden="true">›</span></span>
       </a>`).join('') || '<span style="color: #6B7A90; font-size: 14px">Nenhuma assinatura.</span>'}
-    </section>`;
+    </section>
+    ${teste ? `<section style="${SECAO}; gap: 10px; border-color: #F2C9BB">
+      <h2 style="${H2}">Excluir assinante de teste</h2>
+      <span style="font-size: 14px; color: #4A5D78">Todas as assinaturas deste assinante são do ambiente de teste do Asaas. Excluir apaga o assinante, as assinaturas, membros, cobranças e o lead de origem. No Asaas nada muda.</span>
+      <button type="button" id="excluir" class="btn perigo" style="align-self: flex-start">Excluir assinante</button>
+    </section>` : ''}`;
+  if (teste) $('#excluir').onclick = async () => {
+    if (!await confirmar('Excluir assinante de teste?', `<b>${h(s.nome)}</b> (${h(s.codigo)}) e ${s.assinaturas.length === 1 ? 'a assinatura' : `as ${s.assinaturas.length} assinaturas`} serão apagados de vez. Não dá para desfazer.`, 'Excluir assinante', true)) return;
+    try { await api(`/assinantes/${id}`, { metodo: 'DELETE' }); avisar('Assinante excluído'); setTimeout(() => { location.href = '/painel/assinantes'; }, 600); } catch (e) { avisar(e.message, true); }
+  };
   $('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
     try { await api(`/assinantes/${id}`, { metodo: 'PUT', corpo: lerForm(e.target) }); avisar('Dados salvos'); carregar(); } catch (err) { avisar(err.message, true); }

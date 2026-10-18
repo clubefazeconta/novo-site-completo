@@ -1,4 +1,4 @@
-import { api, h, $, $$, montarPagina, avisar, abrirJanela, paginacao, dinheiro, copiar, debounce, cpfFormatado } from '/painel/js/core.js';
+import { api, h, $, $$, montarPagina, avisar, abrirJanela, paginacao, dinheiro, copiar, debounce, cpfFormatado, confirmar } from '/painel/js/core.js';
 
 const main = montarPagina('leads', 'Leads');
 const estado = { aba: 'nao', pagina: 1, busca: '' };
@@ -123,10 +123,16 @@ async function editar(id) {
         <button type="button" id="addm" style="align-self: flex-start; border: 1px dashed #DCD3BF; background: #FAF7EF; color: #1E3A5F; padding: 9px 14px; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">+ Adicionar membro</button>
         <span style="font-size: 12px; color: #6B7A90">Membros 1 e 2 são obrigatórios. Cada extra soma ${dinheiro(precos.valor_membro_extra)} por mês.</span>
       </div>`,
-    rodape: `<button type="button" data-fechar style="border: 1px solid #DCD3BF; background: #FFFFFF; color: #1E3A5F; padding: 11px 18px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Cancelar</button>
+    rodape: `${l.convertido_em ? '' : '<button type="button" id="excluir" style="margin-right: auto; border: 0; background: transparent; color: #C24E2E; padding: 11px 4px; font-family: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer">Excluir lead</button>'}<button type="button" data-fechar style="border: 1px solid #DCD3BF; background: #FFFFFF; color: #1E3A5F; padding: 11px 18px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Cancelar</button>
       <button type="button" id="salvar" style="border: 0; background: #F47C5A; color: #1E3A5F; padding: 11px 20px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Salvar</button>`,
   });
   $$('[data-fechar]', j.el).forEach((x) => x.addEventListener('click', j.fechar));
+  const btnExcluir = $('#excluir', j.el);
+  if (btnExcluir) btnExcluir.onclick = async () => {
+    j.fechar();
+    if (!await confirmar('Excluir lead?', `O lead <b>${h(l.nome)}</b> será apagado de vez, com os membros e os links de pagamento. Não dá para desfazer.`, 'Excluir lead', true)) return editar(id);
+    try { await api(`/leads/${id}`, { metodo: 'DELETE' }); avisar('Lead excluído'); carregar(); } catch (e) { avisar(e.message, true); }
+  };
   const MINI = 'border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; color: #1E3A5F; background: #FFFFFF; display: block; width: 100%; box-sizing: border-box; margin-top: 4px';
   const desenhar = () => {
     $('#mem', j.el).innerHTML = membros.map((m, i) => (editando === i
