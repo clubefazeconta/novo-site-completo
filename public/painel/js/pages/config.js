@@ -545,7 +545,9 @@ async function remetente() {
   const { remetente: r, envio } = await api('/config/remetente');
   const v = (k) => `value="${h(r[k] || '')}"`;
   conteudo.innerHTML = `
-    <section style="${SECAO}; gap: 16px; max-width: 820px">
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+    <div style="flex: 1 1 560px; max-width: 900px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+    <section style="${SECAO}; gap: 16px">
       <h2 style="${H2}">Remetente</h2>
       <span style="${DESC}">Sai na etiqueta da logística própria e vai para o Melhor Envio ao gerar a etiqueta deles.</span>
       <div style="display: flex; flex-wrap: wrap; gap: 14px">
@@ -568,7 +570,7 @@ async function remetente() {
         ${fld('r-uf', 'UF', `${v('uf')} maxlength="2"`, '', '0 1 80px')}
       </div>
     </section>
-    <section style="${SECAO}; gap: 16px; max-width: 820px">
+    <section style="${SECAO}; gap: 16px">
       <h2 style="${H2}">Declaração de conteúdo</h2>
       <div style="display: flex; flex-wrap: wrap; gap: 14px">
         ${fld('e-item', 'Nome do item', `value="${h(envio.item)}"`, 'Como o conteúdo aparece na declaração.', '1 1 260px')}
@@ -576,16 +578,18 @@ async function remetente() {
       </div>
       <button type="button" id="salvar" style="align-self: flex-start; ${BTN_SALVAR}">Salvar</button>
     </section>
-    <section style="${SECAO}; gap: 16px; max-width: 820px">
+    </div>
+    <section style="${SECAO}; gap: 16px; flex: 1 1 360px; min-width: 0">
       <h2 style="${H2}">Pontos de postagem</h2>
       <span style="${DESC}">Onde levar a caixa de cada transportadora. Aparece no (i) ao lado de "Envio" no lote, para consultar na hora de escolher o frete.</span>
       <div id="pontos" style="display: flex; flex-direction: column; gap: 12px"><span style="${NOTA}">Carregando transportadoras…</span></div>
       <button type="button" id="salvar-pontos" style="align-self: flex-start; ${BTN_SALVAR}">Salvar pontos</button>
-    </section>`;
+    </section>
+    </div>`;
   api('/config/pontos-postagem').then((r) => {
     $('#pontos').innerHTML = (r.aviso ? `<span style="${NOTA}">Não foi possível listar as transportadoras do Melhor Envio: ${h(r.aviso)}</span>` : '')
-      + (r.transportadoras.map((t, i) => `<div style="display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center"><label for="pt-${i}" style="${LBL}; flex: 0 0 160px">${h(t.nome)}</label>
-        <input id="pt-${i}" data-transp="${h(t.nome)}" value="${h(t.ponto)}" placeholder="Ex: Agência da Av. X, nº 100 · seg a sex até 17h" style="${CAMPO}; flex: 1 1 320px; min-width: 0"></div>`).join('') || `<span style="${NOTA}">Nenhuma transportadora encontrada.</span>`);
+      + (r.transportadoras.map((t, i) => `<div style="display: flex; flex-direction: column; gap: 6px"><label for="pt-${i}" style="${LBL}">${h(t.nome)}</label>
+        <input id="pt-${i}" data-transp="${h(t.nome)}" value="${h(t.ponto)}" placeholder="Ex: Agência da Av. X, nº 100 · seg a sex até 17h" style="${CAMPO}; min-width: 0"></div>`).join('') || `<span style="${NOTA}">Nenhuma transportadora encontrada.</span>`);
   }).catch((e) => { $('#pontos').innerHTML = `<span style="${NOTA}">${h(e.message)}</span>`; });
   $('#salvar-pontos').onclick = async () => {
     const transportadoras = $$('[data-transp]').map((x) => ({ nome: x.dataset.transp, ponto: x.value }));
