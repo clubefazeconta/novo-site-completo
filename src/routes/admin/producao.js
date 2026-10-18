@@ -110,7 +110,25 @@ async function itensChecklist(box) {
   };
 }
 
-const completo = (checklist, itens) => [...itens.atividade, ...itens.embalagem].every((i) => checklist?.[i.chave]);
+// Itens do "Importante" de cada envio (aniversários, diário, brinde): também são marcados ao embalar.
+function importantes(e, ms) {
+  const pago = String(e.pago_em).slice(0, 10);
+  const out = aniversarios(ms, pago).map((a) => ({ chave: `i:aniv:${a.nome}:${a.data}`, tipo: 'aniversario', ...a }));
+  if (e.leva_diario) out.push({ chave: 'i:diario', tipo: 'diario', nome: e.cor_nome || 'cor a definir', hex: e.cor_hex || null });
+  if (e.brinde) out.push({ chave: 'i:brinde', tipo: 'brinde', frase: e.brinde.frase || null });
+  return out;
+}
+
+const completo = (checklist, itens, imp = []) => [...itens.atividade, ...itens.embalagem, ...imp].every((i) => checklist?.[i.chave]);
+
+// Envio com os dados para os itens do "Importante".
+async function envioParaChecklist(db, id) {
+  const e = await db.one(`SELECT e.*, b.checklist AS box_checklist, cd.nome AS cor_nome, cd.hex AS cor_hex FROM envios e
+    LEFT JOIN boxes b ON b.id = e.box_id LEFT JOIN cores_diario cd ON cd.id = e.cor_diario_id WHERE e.id = $1 FOR UPDATE OF e`, [id]);
+  if (!e) return null;
+  e.membros = await db.many('SELECT nome, nascimento, genero, tipo FROM membros WHERE assinatura_id = $1 ORDER BY ordem, id', [e.assinatura_id]);
+  return e;
+}
 
 router.get('/lotes/:id', rota(async (req, res) => {
   const l = await one(`SELECT l.*, b.tipo AS box_tipo, b.numero AS box_numero, b.nome AS box_nome, b.capitulo, b.atividade, b.checklist AS box_checklist
@@ -128,13 +146,13 @@ router.get('/lotes/:id', rota(async (req, res) => {
       resumo.kits[ehCrianca(m, pago) ? 'criancas' : 'adultos'] += 1;
     }
     if (e.leva_diario) resumo.diarios[e.cor_nome || 'cor a definir'] = (resumo.diarios[e.cor_nome || 'cor a definir'] || 0) + 1;
-    const aniv = aniversarios(ms, pago);
-    resumo.aniversarios += aniv.length;
+    const imp = importantes(e, ms);
+    resumo.aniversarios += imp.filter((i) => i.tipo === 'aniversario').length;
     if (e.brinde) resumo.brindes += 1;
     return {
       id: e.id, codigo: e.codigo, assinante: e.assinante, assinatura: e.assinatura_codigo, assinatura_id: e.assinatura_id, prazo: e.prazo, pago_em: e.pago_em, status: e.status,
       membros: ms.map((m) => ({ nome: m.nome, idade: idade(m.nascimento, pago), genero: m.genero, tipo: m.tipo })),
-      aniversarios: aniv, diario: e.leva_diario ? { nome: e.cor_nome || 'cor a definir', hex: e.cor_hex } : null, brinde: e.brinde,
+      importantes: imp,
       endereco: { rua: e.rua, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf, cep: e.cep },
       checklist: e.checklist || {}, logistica: e.logistica, entregador: e.entregador, rastreio: e.rastreio,
     };
@@ -146,34 +164,42 @@ router.get('/lotes/:id', rota(async (req, res) => {
   });
 }));
 
-// Marca ou desmarca um item do checklist. Com os dois checklists completos, o envio fica Embalado.
+// Marca ou desmarca um item (checklists ou "Importante"). Com tudo marcado, o envio fica Embalado.
 router.put('/envios/:id/checklist', rota(async (req, res) => {
   const chave = String(req.body.chave || '').slice(0, 200);
-  exigir(/^[ae]:/.test(chave), 'Item inválido.');
+  exigir(/^[aei]:/.test(chave), 'Item inválido.');
   const r = await tx(async (db) => {
-    const e = await db.one(`SELECT e.*, b.checklist AS box_checklist FROM envios e LEFT JOIN boxes b ON b.id = e.box_id WHERE e.id = $1 FOR UPDATE OF e`, [req.params.id]);
+    const e = await envioParaChecklist(db, req.params.id);
     exigir(e && e.lote_id, 'Envio não encontrado em um lote.');
     exigir(['em_producao', 'embalado'].includes(e.status), 'Esse envio já foi despachado.');
     const checklist = { ...(e.checklist || {}) };
     if (req.body.marcado) checklist[chave] = true; else delete checklist[chave];
-    const status = completo(checklist, await itensChecklist(e)) ? 'embalado' : 'em_producao';
+    const status = completo(checklist, await itensChecklist(e), importantes(e, e.membros)) ? 'embalado' : 'em_producao';
     await db.q('UPDATE envios SET checklist = $1, status = $2, atualizado_em = now() WHERE id = $3', [checklist, status, e.id]);
     return { status, checklist };
   });
   res.json(r);
 }));
 
-// Marcar como embalados: marca os dois checklists inteiros dos envios selecionados.
+// Marcar como embalados: marca todos os itens (checklists e "Importante") dos envios selecionados.
 router.post('/lotes/:id/embalar', rota(async (req, res) => {
   const ids = (Array.isArray(req.body.envio_ids) ? req.body.envio_ids : []).map(Number).filter(Boolean);
   exigir(ids.length, 'Selecione pelo menos um envio.');
-  const l = await one(`SELECT l.*, b.checklist AS box_checklist FROM lotes l LEFT JOIN boxes b ON b.id = l.box_id WHERE l.id = $1`, [req.params.id]);
+  const l = await one('SELECT id FROM lotes WHERE id = $1', [req.params.id]);
   exigir(l, 'Lote não encontrado.');
-  const itens = await itensChecklist(l);
-  const cheio = Object.fromEntries([...itens.atividade, ...itens.embalagem].map((i) => [i.chave, true]));
-  const r = await q(`UPDATE envios SET checklist = $1, status = 'embalado', atualizado_em = now()
-    WHERE lote_id = $2 AND id = ANY($3) AND status IN ('em_producao', 'embalado')`, [cheio, l.id, ids]);
-  res.json({ ok: true, embalados: r.rowCount });
+  const n = await tx(async (db) => {
+    let feitos = 0;
+    for (const id of ids) {
+      const e = await envioParaChecklist(db, id);
+      if (!e || e.lote_id !== l.id || !['em_producao', 'embalado'].includes(e.status)) continue;
+      const itens = await itensChecklist(e);
+      const cheio = Object.fromEntries([...itens.atividade, ...itens.embalagem, ...importantes(e, e.membros)].map((i) => [i.chave, true]));
+      await db.q(`UPDATE envios SET checklist = $1, status = 'embalado', atualizado_em = now() WHERE id = $2`, [cheio, e.id]);
+      feitos += 1;
+    }
+    return feitos;
+  });
+  res.json({ ok: true, embalados: n });
 }));
 
 // Tirar do lote: o envio volta para a fila e entra num próximo lote. Lote vazio é apagado.

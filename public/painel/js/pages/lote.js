@@ -51,12 +51,18 @@ function resumoHtml(r, box) {
   ].join('');
 }
 
-function tags(e) {
-  const t = [];
-  for (const a of e.aniversarios) t.push(`<span style="${COR_ANIV[a.genero] || COR_ANIV.nao_informado} padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600">🎂 ${h(a.nome)}, ${a.faz} ${a.faz === 1 ? 'ano' : 'anos'} em ${dm(a.data)}</span>`);
-  if (e.diario) t.push(`<span style="background: #EAF5FC; color: #1E3A5F; border: 1px solid #BFDDF2; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600">Diário ${h(e.diario.nome.toLowerCase())}</span>`);
-  if (e.brinde) t.push(`<span style="background: #FBEFC9; color: #6B4E00; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600">Brinde: ${h(e.brinde.frase || 'brinde da promoção')}</span>`);
-  return t.length ? t.join('') : '<span style="color: #8A95A6; font-size: 13px">Nada especial</span>';
+// Itens do "Importante": clicar marca (riscado) e conta para o envio ficar Embalado.
+function tags(e, travado) {
+  if (!e.importantes.length) return '<span style="color: #8A95A6; font-size: 13px">Nada especial</span>';
+  return e.importantes.map((i) => {
+    const feito = !!e.checklist[i.chave];
+    let cor, txt;
+    if (i.tipo === 'aniversario') { cor = COR_ANIV[i.genero] || COR_ANIV.nao_informado; txt = `🎂 ${h(i.nome)}, ${i.faz} ${i.faz === 1 ? 'ano' : 'anos'} em ${dm(i.data)}`; }
+    else if (i.tipo === 'diario') { cor = 'background: #EAF5FC; color: #1E3A5F; border: 1px solid #BFDDF2;'; txt = `Diário ${h(i.nome.toLowerCase())}`; }
+    else { cor = 'background: #FBEFC9; color: #6B4E00;'; txt = `Brinde: ${h(i.frase || 'brinde da promoção')}`; }
+    return `<button type="button" data-imp="${h(i.chave)}" data-envio="${e.id}" aria-pressed="${feito}" ${travado ? 'disabled' : ''} title="${feito ? 'Clique para desmarcar' : 'Clique quando separar'}"
+      style="${cor} ${feito ? 'text-decoration: line-through; opacity: 0.55;' : ''} padding: 3px 10px; border-radius: 99px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: ${travado ? 'default' : 'pointer'}; display: inline-flex; align-items: center; gap: 5px; border-width: ${i.tipo === 'diario' ? '1px' : '0'}">${feito ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>' : ''}${txt}</button>`;
+  }).join('');
 }
 
 function card(e) {
@@ -83,7 +89,7 @@ function card(e) {
             ${e.membros.map((m) => `<li style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="${COR_PESSOA[m.genero] || COR_PESSOA.nao_informado} width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center">${PESSOA}</span>${h(m.nome.split(' ')[0])}${m.idade !== null ? `, ${m.idade}` : ''}</li>`).join('')}
           </ul>
         </div>
-        <div style="display: flex; flex-direction: column; gap: 6px"><span class="lt-lbl">Importante</span><div style="display: flex; flex-wrap: wrap; gap: 6px">${tags(e)}</div></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span class="lt-lbl">Importante</span><div style="display: flex; flex-wrap: wrap; gap: 6px">${tags(e, travado)}</div></div>
       </div>
       <div style="display: flex; flex-direction: column; gap: 10px"><span class="lt-lbl">Checklist atividade</span>${L.itens.atividade.map(chk).join('') || '<span style="color: #8A95A6; font-size: 13px">A box não tem checklist. Cadastre em Boxes.</span>'}</div>
       <div style="display: flex; flex-direction: column; gap: 10px"><span class="lt-lbl">Checklist embalagem</span>${L.itens.embalagem.map(chk).join('') || '<span style="color: #8A95A6; font-size: 13px">Sem itens. Cadastre em Configurações.</span>'}</div>
@@ -136,21 +142,26 @@ function desenhar() {
         <button type="button" class="lt-btn" aria-disabled="true" title="Entra na próxima etapa">PDF das etiquetas</button>
       </div>
     </div>
-    <span style="font-size: 13px; color: #6B7A90; margin-top: -10px">Com os dois checklists completos, o envio fica Embalado. "Marcar como embalados" marca os checklists dos selecionados de uma vez. Os PDFs entram na próxima etapa.</span>
+    <span style="font-size: 13px; color: #6B7A90; margin-top: -10px">Com os checklists e os itens de "Importante" marcados, o envio fica Embalado. "Marcar como embalados" marca tudo dos selecionados de uma vez. Os PDFs entram na próxima etapa.</span>
 
     ${L.envios.map(card).join('') || '<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; padding: 32px; text-align: center; color: #6B7A90">Este lote não tem envios.</div>'}`;
 
   $('#todos').onclick = () => { if (all) sel.clear(); else L.envios.forEach((e) => sel.add(e.id)); desenhar(); };
   $$('[data-sel]').forEach((b) => b.onclick = () => { const n = Number(b.dataset.sel); if (sel.has(n)) sel.delete(n); else sel.add(n); desenhar(); });
+  const marcar = async (envioId, chave, marcado, redesenhar) => {
+    const e = L.envios.find((v) => v.id === envioId);
+    const r = await api(`/producao/envios/${e.id}/checklist`, { metodo: 'PUT', corpo: { chave, marcado } });
+    e.checklist = r.checklist;
+    const virou = r.status !== e.status;
+    e.status = r.status;
+    if (virou || redesenhar) { const y = scrollY; desenhar(); scrollTo(0, y); }
+    if (virou && r.status === 'embalado') avisar(`${e.codigo} embalado`);
+  };
   $$('[data-chk]').forEach((x) => x.onchange = async () => {
-    const e = L.envios.find((v) => v.id === Number(x.dataset.envio));
-    try {
-      const r = await api(`/producao/envios/${e.id}/checklist`, { metodo: 'PUT', corpo: { chave: x.dataset.chk, marcado: x.checked } });
-      e.checklist = r.checklist;
-      const virou = r.status !== e.status;
-      e.status = r.status;
-      if (virou) { const y = scrollY; desenhar(); scrollTo(0, y); if (r.status === 'embalado') avisar(`${e.codigo} embalado`); }
-    } catch (err) { x.checked = !x.checked; avisar(err.message, true); }
+    try { await marcar(Number(x.dataset.envio), x.dataset.chk, x.checked, false); } catch (err) { x.checked = !x.checked; avisar(err.message, true); }
+  });
+  $$('[data-imp]').forEach((b) => b.onclick = async () => {
+    try { await marcar(Number(b.dataset.envio), b.dataset.imp, b.getAttribute('aria-pressed') !== 'true', true); } catch (err) { avisar(err.message, true); }
   });
   $$('[data-tirar]').forEach((b) => b.onclick = async () => {
     const e = L.envios.find((v) => v.id === Number(b.dataset.tirar));
@@ -166,7 +177,7 @@ function desenhar() {
   $('#embalar').onclick = async () => {
     const ids = L.envios.filter((e) => sel.has(e.id)).map((e) => e.id);
     if (!ids.length) return;
-    if (!(await confirmar(`Marcar ${ids.length === 1 ? '1 envio' : `${ids.length} envios`} como embalados?`, 'Os dois checklists dos envios selecionados ficam todos marcados.', 'Marcar como embalados'))) return;
+    if (!(await confirmar(`Marcar ${ids.length === 1 ? '1 envio' : `${ids.length} envios`} como embalados?`, 'Os checklists e os itens de "Importante" dos envios selecionados ficam todos marcados.', 'Marcar como embalados'))) return;
     try { await api(`/producao/lotes/${L.id}/embalar`, { metodo: 'POST', corpo: { envio_ids: ids } }); sel.clear(); avisar('Envios embalados'); carregar(); } catch (err) { avisar(err.message, true); }
   };
 }
