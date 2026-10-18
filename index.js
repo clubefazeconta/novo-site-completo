@@ -15,7 +15,7 @@ app.use('/painel', (req, res, next) => (req.originalUrl === '/painel' ? res.redi
 app.use('/painel', express.static(path.join(__dirname, 'public/painel'), { extensions: ['html'] }));
 app.use('/assets', express.static(path.join(__dirname, 'public/assets')));
 app.use('/site', express.static(path.join(__dirname, 'public/site')));
-app.get(['/carrinho', '/carrinho/:token'], (req, res) => res.sendFile(path.join(__dirname, 'public/site/carrinho.html')));
+app.get(['/carrinho', '/carrinho/:token', '/carrinho-teste'], (req, res) => res.sendFile(path.join(__dirname, 'public/site/carrinho.html')));
 app.get('/obrigado', (req, res) => res.sendFile(path.join(__dirname, 'public/site/obrigado.html')));
 app.use('/images', express.static(path.join(__dirname, 'public/images')));
 

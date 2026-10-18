@@ -62,9 +62,11 @@ async function processarEvento(evento) {
   let a = await one('SELECT * FROM assinaturas WHERE asaas_assinatura_id = $1', [pagamento.subscription]);
   if (!a && PAGO.includes(b.event)) {
     const sub = await asaas.get(`/subscriptions/${pagamento.subscription}`, null, c);
-    const ck = sub.checkoutSession
+    let ck = sub.checkoutSession
       ? await one('SELECT * FROM checkouts WHERE asaas_checkout_id = $1 AND ambiente = $2', [sub.checkoutSession, ambiente])
       : null;
+    // Assinatura criada direto (carrinho de teste pela fatura).
+    if (!ck) ck = await one('SELECT * FROM checkouts WHERE asaas_assinatura_id = $1 AND ambiente = $2', [sub.id, ambiente]);
     if (!ck) return 'assinatura de fora do sistema';
     a = await converter(ck, sub, pagamento, ambiente);
     try {
@@ -83,8 +85,17 @@ async function processarEvento(evento) {
 // Confere direto no Asaas se um checkout foi pago (para quando o aviso do webhook não chega).
 // Acha o cliente pelo CPF, a assinatura criada por esse checkout (checkoutSession) e a cobrança paga.
 async function verificarCheckout(ck) {
-  if (ck.assinatura_id || !ck.asaas_checkout_id) return null;
+  if (ck.assinatura_id || (!ck.asaas_checkout_id && !ck.asaas_assinatura_id)) return null;
   const c = asaas.cfg(ck.ambiente);
+  if (ck.asaas_assinatura_id) {
+    const sub = await asaas.get(`/subscriptions/${ck.asaas_assinatura_id}`, null, c);
+    const pagamentos = (await asaas.get('/payments', { subscription: sub.id, limit: 20 }, c)).data || [];
+    const pago = pagamentos.find((p) => PAGO_STATUS.includes(p.status));
+    if (!pago) return null;
+    const a = await converter(ck, sub, pago, ck.ambiente);
+    await puxarCobrancas(a.id);
+    return a;
+  }
   const l = await one('SELECT cpf FROM leads WHERE id = $1', [ck.lead_id]);
   if (!l) return null;
   const clientes = (await asaas.get('/customers', { cpfCnpj: l.cpf, limit: 10 }, c)).data || [];
@@ -108,7 +119,7 @@ async function verificarCheckout(ck) {
 
 // Checkouts das últimas 48h ainda sem assinatura: confere um por um.
 async function verificarCheckoutsAbertos() {
-  const abertos = await many(`SELECT * FROM checkouts WHERE assinatura_id IS NULL AND asaas_checkout_id IS NOT NULL
+  const abertos = await many(`SELECT * FROM checkouts WHERE assinatura_id IS NULL AND (asaas_checkout_id IS NOT NULL OR asaas_assinatura_id IS NOT NULL)
     AND criado_em > now() - interval '48 hours' ORDER BY id`);
   for (const ck of abertos) {
     try { await verificarCheckout(ck); } catch (err) { console.error('verificar checkout', ck.id, err.message); }
