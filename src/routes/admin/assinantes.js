@@ -236,18 +236,39 @@ router.delete('/assinaturas/:id/membros/:mid', rota(async (req, res) => {
   res.json(out);
 }));
 
+// Cancelar: remove a assinatura no Asaas (encerra a recorrência; o Asaas apaga as cobranças pendentes e atrasadas)
+// e só depois marca como cancelada aqui. Se o Asaas recusar, nada muda.
 router.post('/assinaturas/:id/cancelar', rota(async (req, res) => {
-  const r = await one(`UPDATE assinaturas SET status = 'cancelada', cancelada_em = now(), motivo_cancelamento = $1, atualizado_em = now()
-                       WHERE id = $2 AND status <> 'cancelada' RETURNING id`, [texto(req.body.motivo, 500), req.params.id]);
-  exigir(r, 'Assinatura não encontrada ou já cancelada.');
-  res.json({ ok: true });
+  const a = await one('SELECT id, status, asaas_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [req.params.id]);
+  exigir(a && a.status !== 'cancelada', 'Assinatura não encontrada ou já cancelada.');
+  let noAsaas = false;
+  if (a.asaas_assinatura_id && a.asaas_assinatura_id.startsWith('sub_')) {
+    const c = asaas.cfg(a.asaas_ambiente || asaas.ambienteDeLeitura().ambiente);
+    try {
+      await asaas.del(`/subscriptions/${encodeURIComponent(a.asaas_assinatura_id)}`, c);
+    } catch (err) {
+      // Já removida no Asaas: segue e cancela aqui.
+      if (err.statusAsaas !== 404) throw err;
+    }
+    noAsaas = true;
+  }
+  await tx(async (db) => {
+    await db.q(`UPDATE assinaturas SET status = 'cancelada', cancelada_em = now(), motivo_cancelamento = $1, atualizado_em = now() WHERE id = $2`,
+      [texto(req.body.motivo, 500), a.id]);
+    // Espelha o Asaas: as cobranças não pagas deixam de existir lá.
+    if (noAsaas) await db.q(`DELETE FROM cobrancas WHERE assinatura_id = $1 AND situacao IN ('prevista', 'atrasada', 'recusada', 'vencida_sem_resposta')`, [a.id]);
+  });
+  res.json({ ok: true, asaas: noAsaas });
 }));
 
 router.post('/assinaturas/:id/reativar', rota(async (req, res) => {
+  // Assinatura que tinha recorrência no Asaas foi removida lá ao cancelar: volta só por um novo pagamento (link de reativação).
+  const a = await one('SELECT id, status, asaas_assinatura_id FROM assinaturas WHERE id = $1', [req.params.id]);
+  exigir(a && a.status === 'cancelada', 'Só dá para reativar uma assinatura cancelada.');
+  exigir(!(a.asaas_assinatura_id && a.asaas_assinatura_id.startsWith('sub_')),
+    'Essa assinatura foi encerrada no Asaas. Para reativar, a família precisa pagar de novo pelo link de reativação.');
   // A jornada e o ciclo do diário continuam de onde pararam.
-  const r = await one(`UPDATE assinaturas SET status = 'ativa', cancelada_em = NULL, motivo_cancelamento = NULL, atualizado_em = now()
-                       WHERE id = $1 AND status = 'cancelada' RETURNING id`, [req.params.id]);
-  exigir(r, 'Só dá para reativar uma assinatura cancelada.');
+  await q(`UPDATE assinaturas SET status = 'ativa', cancelada_em = NULL, motivo_cancelamento = NULL, atualizado_em = now() WHERE id = $1`, [a.id]);
   res.json({ ok: true });
 }));
 

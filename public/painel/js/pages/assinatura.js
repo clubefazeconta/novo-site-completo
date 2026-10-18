@@ -139,18 +139,20 @@ async function carregar() {
   obs.addEventListener('blur', salvarObs);
   obs.addEventListener('input', () => { $('#obs-st').textContent = ''; });
   $('#link')?.addEventListener('click', () => avisar('O link de pagamento entra junto com a integração do Asaas.'));
+  const noAsaas = !!a.asaas_assinatura_id?.startsWith('sub_');
   $('#cancelar')?.addEventListener('click', () => {
     const pagos = a.envios.filter((e) => e.status !== 'entregue' && e.status !== 'enviado').map((e) => e.codigo);
     const j = abrirJanela({
       titulo: `Cancelar ${a.codigo}?`,
-      conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55">A recorrência é encerrada no Asaas e não haverá novas cobranças.${pagos.length ? ` A box ${pagos.join(', ')}, que já foi paga, continua sendo produzida e enviada.` : ''}</p>
+      conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55">${noAsaas ? 'A assinatura também é <b>cancelada no Asaas</b>: a recorrência acaba e as cobranças pendentes ou atrasadas são apagadas lá. Não dá para desfazer; para voltar, a família paga de novo pelo link de reativação.' : 'Esta assinatura não está vinculada a uma assinatura do Asaas. Se houver cobrança lá, cancele também no Asaas.'}${pagos.length ? ` A box ${pagos.join(', ')}, que já foi paga, continua sendo produzida e enviada.` : ''}</p>
         <div style="display: flex; flex-direction: column; gap: 4px"><label for="c-mot" style="${LBL}">Motivo (opcional)</label><input id="c-mot" name="motivo" style="${CAMPO}"></div>`,
       rodape: `<button type="button" data-fechar style="${BTN_SEC}">Voltar</button><button type="button" id="ok" style="border: 0; background: #C24E2E; color: #FFFFFF; padding: 11px 20px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Cancelar assinatura</button>`,
     });
     j.el.querySelector('.modal')?.style.setProperty('max-width', '480px');
-    $('#ok', j.el).onclick = async () => { try { await api(`/assinaturas/${id}/cancelar`, { metodo: 'POST', corpo: lerForm(j.el) }); j.fechar(); avisar('Assinatura cancelada'); carregar(); } catch (e) { avisar(e.message, true); } };
+    $('#ok', j.el).onclick = async () => { try { await api(`/assinaturas/${id}/cancelar`, { metodo: 'POST', corpo: lerForm(j.el) }); j.fechar(); avisar(noAsaas ? 'Assinatura cancelada aqui e no Asaas' : 'Assinatura cancelada'); carregar(); } catch (e) { avisar(e.message, true); } };
   });
   $('#reativar')?.addEventListener('click', async () => {
+    if (noAsaas) return confirmar(`Reativar ${a.codigo}`, 'Essa assinatura foi encerrada no Asaas ao cancelar. Para reativar, a família precisa pagar de novo pelo <b>link de reativação</b> (em construção). A jornada e o ciclo do diário continuam de onde pararam.', 'Entendi');
     if (!(await confirmar(`Reativar ${a.codigo}?`, 'A jornada e o ciclo do diário continuam de onde pararam.', 'Reativar'))) return;
     try { await api(`/assinaturas/${id}/reativar`, { metodo: 'POST' }); avisar('Assinatura reativada'); carregar(); } catch (e) { avisar(e.message, true); }
   });

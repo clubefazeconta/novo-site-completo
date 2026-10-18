@@ -41,6 +41,7 @@ async function chamar(metodo, caminho, { params, corpo } = {}, { ambiente, chave
     const detalhe = json?.errors?.map((e) => e.description).join(' ') || `erro ${r.status}`;
     const e = new Erro(`O Asaas respondeu: ${detalhe}`, 502);
     e.asaas = json;
+    e.statusAsaas = r.status;
     throw e;
   }
   return json;
@@ -49,6 +50,7 @@ async function chamar(metodo, caminho, { params, corpo } = {}, { ambiente, chave
 const get = (caminho, params, c) => chamar('GET', caminho, { params }, c);
 const post = (caminho, corpo, c) => chamar('POST', caminho, { corpo }, c);
 const put = (caminho, corpo, c) => chamar('PUT', caminho, { corpo }, c);
+const del = (caminho, c) => chamar('DELETE', caminho, {}, c);
 
 // Endereço do painel web do Asaas. Sem ambiente, usa o mesmo da leitura.
 function painelWeb(ambiente) {
@@ -56,4 +58,4 @@ function painelWeb(ambiente) {
   return process.env.ASAAS_API_KEY ? PAINEL.producao : PAINEL.sandbox;
 }
 
-module.exports = { cfg, ambienteDeLeitura, get, post, put, painelWeb };
+module.exports = { cfg, ambienteDeLeitura, get, post, put, del, painelWeb };
