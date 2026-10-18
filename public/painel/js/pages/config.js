@@ -523,7 +523,13 @@ async function emails() {
           <span style="${NOTA}">Campos automáticos:</span>
           ${campos.map((c) => `<button type="button" data-campo="${c}" title="Inserir no texto" style="font-family: ui-monospace, monospace; font-size: 12px; background: #FAF7EF; border: 1px solid #ECE6D8; padding: 3px 8px; border-radius: 6px; color: #1E3A5F; cursor: pointer">${c}</button>`).join('')}
         </div>
-        <button type="button" id="salvar" style="align-self: flex-start; ${BTN_SALVAR}">Salvar e-mail</button>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+          <button type="button" id="salvar" style="${BTN_SALVAR}">Salvar e-mail</button>
+          <span style="flex: 1 1 auto"></span>
+          <input id="teste-para" type="email" placeholder="Seu e-mail para o teste" aria-label="E-mail para receber o teste" style="${CAMPO}; padding: 10px 12px; font-size: 14px; flex: 0 1 240px; min-width: 0">
+          <button type="button" id="teste" style="${BTN_SEC}">Enviar teste</button>
+        </div>
+        <span style="${NOTA}">O teste usa dados de exemplo (nome Mariana, rastreio fictício) e o texto salvo. Salve antes de testar.</span>
       </div>
     </section>`;
   $$('[data-em]').forEach((b) => b.onclick = () => { emailSel = b.dataset.em; emails(); });
@@ -534,6 +540,14 @@ async function emails() {
     t.focus();
     t.selectionStart = t.selectionEnd = ini + b.dataset.campo.length;
   });
+  try { $('#teste-para').value = localStorage.getItem('teste-email') || ''; } catch { /* sem armazenamento */ }
+  $('#teste').onclick = async () => {
+    const para = $('#teste-para').value.trim();
+    try { localStorage.setItem('teste-email', para); } catch { /* sem armazenamento */ }
+    const b = $('#teste'); b.disabled = true; b.textContent = 'Enviando…';
+    try { await api(`/config/emails/${e.chave}/teste`, { metodo: 'POST', corpo: { para } }); avisar(`Teste enviado para ${para}`); } catch (err) { avisar(err.message, true); }
+    b.disabled = false; b.textContent = 'Enviar teste';
+  };
   $('#salvar').onclick = async () => {
     const corpo = { assunto: $('#assunto').value, corpo: $('#corpo').value, ativo: sistema ? true : $('#em-ativo').checked };
     try { await api(`/config/emails/${e.chave}`, { metodo: 'PUT', corpo }); avisar('E-mail salvo'); emails(); } catch (err) { avisar(err.message, true); }

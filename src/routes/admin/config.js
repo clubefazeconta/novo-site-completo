@@ -290,6 +290,21 @@ router.put('/config/pontos-postagem', rota(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Envia um e-mail de teste com dados de exemplo (para conferir o texto e a aparência).
+router.post('/config/emails/:chave/teste', rota(async (req, res) => {
+  const email = require('../../lib/email');
+  exigir(email.configurado(), 'O Resend não está configurado no Railway (RESEND_API_KEY).');
+  const para = texto(req.body.para, 160);
+  exigir(para && /.+@.+\..+/.test(para), 'Informe um e-mail para receber o teste.');
+  const site = email.siteUrl();
+  const exemplo = {
+    nome: 'Mariana', resumo_cadastro: 'Membros: Mariana, Lia\nCor do diário: Rosa', link_pagamento: `${site}/carrinho`,
+    link_painel: `${site}/minha-conta`, rastreio: 'AB123456789BR', prazo_pesquisa: '20/11', link_pesquisa: `${site}/minha-conta`, codigo: '483920',
+  };
+  await email.enviar(req.params.chave, para, exemplo, null, { forcar: true });
+  res.json({ ok: true });
+}));
+
 router.get('/config/emails', rota(async (req, res) => {
   res.json(await many('SELECT * FROM templates_email ORDER BY CASE chave WHEN \'cadastro_recebido\' THEN 1 WHEN \'pagamento_confirmado\' THEN 2 WHEN \'pedido_despachado\' THEN 3 WHEN \'entregue\' THEN 4 WHEN \'lembrete_pesquisa\' THEN 5 ELSE 6 END'));
 }));

@@ -1,0 +1,72 @@
+// Quando cada e-mail automático sai. Roda a cada 5 minutos (e logo depois de pagamentos e etiquetas).
+// - Recebemos seu cadastro: 30 minutos depois de virar lead, se ainda não pagou (leads das últimas 24h).
+// - Pagamento confirmado: quando o envio do mês é criado (pagamento confirmado).
+// - Pedido despachado: logística própria na hora da etiqueta; Melhor Envio quando o rastreio aparece.
+const crypto = require('crypto');
+const { q, many } = require('../db');
+const email = require('./email');
+
+const primeiro = (nome) => String(nome || '').split(' ')[0];
+
+async function cadastrosRecebidos() {
+  const leads = await many(`SELECT l.*, cd.nome AS cor FROM leads l LEFT JOIN cores_diario cd ON cd.id = l.cor_diario_id
+    WHERE l.convertido_em IS NULL AND l.email_cadastro_enviado_em IS NULL AND coalesce(l.temperatura, '') <> 'perdido'
+      AND l.criado_em <= now() - interval '30 minutes' AND l.criado_em > now() - interval '24 hours'
+    ORDER BY l.id LIMIT 50`);
+  for (const l of leads) {
+    const membros = await many('SELECT nome FROM membros WHERE lead_id = $1 ORDER BY ordem, id', [l.id]);
+    // Link do carrinho já preenchido, válido por 7 dias (o mesmo da tela de Leads).
+    const token = 'L-' + crypto.randomBytes(6).toString('base64url');
+    await q(`INSERT INTO links_pagamento (token, tipo, lead_id, expira_em) VALUES ($1, 'primeira', $2, now() + interval '7 days')`, [token, l.id]);
+    const resumo = [`Membros: ${membros.map((m) => primeiro(m.nome)).join(', ') || '—'}`, l.cor ? `Cor do diário: ${l.cor}` : null].filter(Boolean).join('\n');
+    const r = await email.enviar('cadastro_recebido', l.email, {
+      nome: primeiro(l.nome), resumo_cadastro: resumo, link_pagamento: `${email.siteUrl()}/carrinho/${token}`,
+    }, `lead:${l.id}`);
+    if (r === 'enviado' || r === 'ja_enviado') await q('UPDATE leads SET email_cadastro_enviado_em = now() WHERE id = $1', [l.id]);
+  }
+}
+
+async function pagamentosConfirmados() {
+  const envios = await many(`SELECT e.id, s.nome, s.email FROM envios e JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id
+    WHERE NOT e.antigo AND e.cobranca_id IS NOT NULL AND e.criado_em > now() - interval '2 days'
+      AND NOT EXISTS (SELECT 1 FROM emails_enviados x WHERE x.chave = 'pagamento_confirmado' AND x.referencia = 'envio:' || e.id AND x.status = 'enviado')
+    ORDER BY e.id LIMIT 50`);
+  for (const e of envios) {
+    await email.enviar('pagamento_confirmado', e.email, { nome: primeiro(e.nome), link_painel: `${email.siteUrl()}/minha-conta` }, `envio:${e.id}`);
+  }
+}
+
+async function pedidosDespachados() {
+  const envios = await many(`SELECT e.id, e.logistica, e.rastreio, e.entregador, s.nome, s.email FROM envios e
+    JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id
+    WHERE NOT e.antigo AND e.status IN ('enviado', 'entregue') AND e.etiqueta_gerada_em > now() - interval '5 days'
+      AND (e.logistica = 'propria' OR e.rastreio IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM emails_enviados x WHERE x.chave = 'pedido_despachado' AND x.referencia = 'envio:' || e.id AND x.status = 'enviado')
+    ORDER BY e.id LIMIT 50`);
+  for (const e of envios) {
+    const rastreio = e.logistica === 'propria'
+      ? 'a entrega é feita pela nossa equipe, sem código de rastreio.'
+      : `${e.rastreio} (acompanhe em https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(e.rastreio)})`;
+    await email.enviar('pedido_despachado', e.email, { nome: primeiro(e.nome), rastreio }, `envio:${e.id}`);
+  }
+}
+
+let rodando = false;
+async function processarEmails() {
+  if (rodando || !email.configurado()) return;
+  rodando = true;
+  try {
+    await cadastrosRecebidos();
+    await pagamentosConfirmados();
+    await pedidosDespachados();
+  } catch (err) {
+    console.error('e-mails automáticos:', err.message);
+  } finally {
+    rodando = false;
+  }
+}
+
+// Dispara logo depois de um evento (pagamento, etiqueta, rastreio), sem segurar a resposta.
+const dispararEmails = () => setImmediate(() => processarEmails());
+
+module.exports = { processarEmails, dispararEmails };

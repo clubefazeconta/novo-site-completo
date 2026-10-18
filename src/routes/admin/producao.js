@@ -6,6 +6,7 @@ const { q, one, many, tx } = require('../../db');
 const { rota, exigir, idade, texto, hojeISO, paginacao, soDigitos } = require('../../lib/util');
 const { maisDiasUteis } = require('../../lib/envios');
 const me = require('../../lib/melhorenvio');
+const { dispararEmails } = require('../../lib/gatilhos-email');
 
 // Previsão de entrega: conta a partir do dia útil seguinte ao da etiqueta (gerada à noite, a postagem é no outro dia),
 // mais o prazo da transportadora em dias úteis.
@@ -343,9 +344,10 @@ router.post('/envios/:id/etiqueta', rota(async (req, res) => {
         enviado_em = $2, previsao_entrega = $3, atualizado_em = now() WHERE id = $4`, [entregador, hoje, previsaoEntrega(hoje, 2), e.id]);
     return { lote_fechado: await fecharLoteSePronto(db, e.lote_id) };
   });
-  if (!r.melhor_envio) return res.json(r);
+  if (!r.melhor_envio) { dispararEmails(); return res.json(r); }
   // Melhor Envio: fora da transação (chamadas externas). Débito no saldo da carteira.
   res.json({ lote_fechado: await gerarMe(req.params.id) });
+  dispararEmails();
 }));
 
 async function gerarMe(envioId) {
@@ -383,6 +385,7 @@ router.post('/lotes/:id/gerar-etiquetas', rota(async (req, res) => {
     }
   }
   res.json(out);
+  dispararEmails();
 }));
 
 // Link para imprimir as etiquetas do Melhor Envio (no formato deles).
@@ -418,6 +421,7 @@ async function atualizarRastreioMe() {
       n += 1;
     }
   }
+  if (n) dispararEmails();
   return n;
 }
 

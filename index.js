@@ -17,6 +17,7 @@ app.use('/assets', express.static(path.join(__dirname, 'public/assets')));
 app.use('/site', express.static(path.join(__dirname, 'public/site')));
 app.get(['/carrinho', '/carrinho/:token'], (req, res) => res.sendFile(path.join(__dirname, 'public/site/carrinho.html')));
 app.get('/reativar/:token', (req, res) => res.sendFile(path.join(__dirname, 'public/site/reativar.html')));
+app.get('/minha-conta', (req, res) => res.sendFile(path.join(__dirname, 'public/site/minha-conta.html')));
 app.get('/obrigado', (req, res) => res.sendFile(path.join(__dirname, 'public/site/obrigado.html')));
 app.use('/images', express.static(path.join(__dirname, 'public/images')));
 
@@ -55,6 +56,8 @@ setInterval(() => {
   c.verificarCheckoutsAbertos().catch((e) => console.error('verificar checkouts:', e));
   // Logística própria: na data da previsão, o envio vira Entregue.
   require('./src/routes/admin/producao').marcarEntreguesPropria().catch((e) => console.error('entregues:', e));
+  // E-mails automáticos (cadastro recebido, pagamento confirmado, pedido despachado).
+  require('./src/lib/gatilhos-email').processarEmails();
 }, 5 * 60 * 1000).unref();
 // Rastreio do Melhor Envio: a cada 2 horas, das 8h às 18h (horário de Brasília) — 8h, 10h, 12h, 14h, 16h e 18h.
 let ultimoRastreio = null;

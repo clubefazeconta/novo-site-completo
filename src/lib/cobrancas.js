@@ -46,6 +46,7 @@ async function puxarCobrancas(assinaturaId) {
     WHERE a.id = $1 AND a.status IN ('ativa', 'aguardando_pagamento')`, [a.id]);
   // Mensalidade paga sem envio: cria o envio e ele entra na fila de produção.
   const envios = await require('./envios').criarEnvios(a.id);
+  if (envios) require('./gatilhos-email').dispararEmails();
   return { total, ambiente: cfg.ambiente, envios };
 }
 
