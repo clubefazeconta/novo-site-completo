@@ -278,9 +278,14 @@ async function marcarEntreguesPropria() {
 // ---------- Tela Envios ----------
 router.get('/envios', rota(async (req, res) => {
   await marcarEntreguesPropria();
-  const aba = req.query.aba === 'historico' ? 'historico' : 'caminho';
+  const aba = ['historico', 'caminho'].includes(req.query.aba) ? req.query.aba : 'preparo';
   const params = [];
-  let where = aba === 'caminho' ? `e.status = 'enviado'` : `e.status = 'entregue' AND NOT e.antigo`;
+  const WHERE_ABA = {
+    preparo: `e.status IN ('pagamento_confirmado', 'em_producao', 'embalado')`,
+    caminho: `e.status = 'enviado'`,
+    historico: `e.status = 'entregue' AND NOT e.antigo`,
+  };
+  let where = WHERE_ABA[aba];
   const busca = texto(req.query.busca, 100);
   if (busca) {
     params.push(`%${busca}%`, busca.toUpperCase(), soDigitos(busca) ? `#${soDigitos(busca)}` : '-');
@@ -288,14 +293,16 @@ router.get('/envios', rota(async (req, res) => {
   }
   const { limite, offset } = paginacao(req);
   const total = (await one(`SELECT count(*)::int AS n FROM envios e JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id WHERE ${where}`, params)).n;
-  const ordem = aba === 'caminho' ? `(e.previsao_entrega < '${hojeISO()}') DESC, e.previsao_entrega, e.id` : 'e.entregue_em DESC, e.id DESC';
-  const itens = await many(`SELECT e.id, e.codigo, e.enviado_em, e.entregue_em, e.previsao_entrega, e.logistica, e.rastreio, e.entregador, e.me_servico,
+  const ordem = { preparo: 'e.prazo, e.id', caminho: `(e.previsao_entrega < '${hojeISO()}') DESC, e.previsao_entrega, e.id`, historico: 'e.entregue_em DESC, e.id DESC' }[aba];
+  const itens = await many(`SELECT e.id, e.codigo, e.status, e.pago_em, e.prazo, e.lote_id, lo.codigo AS lote, e.enviado_em, e.entregue_em, e.previsao_entrega, e.logistica, e.rastreio, e.entregador, e.me_servico,
       a.id AS assinatura_id, a.codigo AS assinatura, a.assinante_id, s.nome AS assinante,
       b.tipo AS box_tipo, b.numero AS box_numero, b.nome AS box_nome, e.box_id, e.jornada_numero
     FROM envios e JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id LEFT JOIN boxes b ON b.id = e.box_id
+    LEFT JOIN lotes lo ON lo.id = e.lote_id
     WHERE ${where} ORDER BY ${ordem} LIMIT ${limite} OFFSET ${offset}`, params);
-  const caminho = (await one(`SELECT count(*)::int AS n FROM envios WHERE status = 'enviado'`)).n;
-  res.json({ itens: itens.map((e) => ({ ...e, box: rotuloBox(e) })), total, caminho });
+  const cont = await one(`SELECT count(*) FILTER (WHERE status = 'enviado')::int AS caminho,
+      count(*) FILTER (WHERE status IN ('pagamento_confirmado', 'em_producao', 'embalado'))::int AS preparo FROM envios`);
+  res.json({ itens: itens.map((e) => ({ ...e, box: rotuloBox(e) })), total, caminho: cont.caminho, preparo: cont.preparo });
 }));
 
 module.exports = router;

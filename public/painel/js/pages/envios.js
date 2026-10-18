@@ -2,7 +2,7 @@
 import { api, h, $, $$, montarPagina, avisar, paginacao, debounce, hojeISO } from '/painel/js/core.js';
 
 const main = montarPagina('envios', 'Envios');
-const estado = { aba: 'caminho', pagina: 1, busca: '' };
+const estado = { aba: 'preparo', pagina: 1, busca: '' };
 const TH = 'padding: 12px 8px; font-weight: 600';
 const TD = 'padding: 12px 8px';
 const TAG = 'padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 13px';
@@ -37,8 +37,9 @@ $('#busca').addEventListener('input', debounce((ev) => { estado.busca = ev.targe
 async function carregar() {
   try {
     const r = await api(`/producao/envios?aba=${estado.aba}&pagina=${estado.pagina}&busca=${encodeURIComponent(estado.busca)}`);
-    $('#abas').innerHTML = [['caminho', `A caminho · ${r.caminho}`], ['historico', 'Histórico']].map(([id, n]) => `<button type="button" role="tab" aria-selected="${estado.aba === id}" data-aba="${id}" style="${estado.aba === id ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F; font-weight: 500;'} font-family: inherit; font-size: 14px; border: 0; padding: 9px 16px; border-radius: 7px; cursor: pointer">${n}</button>`).join('');
+    $('#abas').innerHTML = [['preparo', `Em preparação · ${r.preparo}`], ['caminho', `A caminho · ${r.caminho}`], ['historico', 'Histórico']].map(([id, n]) => `<button type="button" role="tab" aria-selected="${estado.aba === id}" data-aba="${id}" style="${estado.aba === id ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F; font-weight: 500;'} font-family: inherit; font-size: 14px; border: 0; padding: 9px 16px; border-radius: 7px; cursor: pointer">${n}</button>`).join('');
     $$('[data-aba]').forEach((b) => b.onclick = () => { estado.aba = b.dataset.aba; estado.pagina = 1; carregar(); });
+    if (estado.aba === 'preparo') return desenharPreparo(r);
     const caminho = estado.aba === 'caminho';
     const cols = caminho ? ['Envio', 'Assinante', 'Assinatura', 'Box', 'Enviado em', 'Logística', 'Rastreio', 'Previsão', 'Situação'] : ['Envio', 'Assinante', 'Assinatura', 'Box', 'Enviado em', 'Entregue em', 'Logística', 'Rastreio'];
     const linhas = r.itens.map((e) => {
@@ -55,6 +56,37 @@ async function carregar() {
     $('#nota').textContent = caminho ? 'Logística própria: o rastreio é o nome escrito no lote, a previsão é o envio + 2 dias úteis, e nessa data vira Entregue e passa para o Histórico. Atrasados aparecem primeiro, em destaque.' : '';
     paginacao($('#pg'), { pagina: estado.pagina, total: r.total, sufixo: caminho ? 'atrasados primeiro' : 'mais recentes primeiro', ir: (n) => { estado.pagina = n; carregar(); } });
   } catch (e) { avisar(e.message, true); }
+}
+
+// Em preparação: envios pagos que ainda não saíram (na fila, em produção num lote ou embalados).
+const ETAPA = {
+  pagamento_confirmado: ['Na fila', 'background: #EDEBE6; color: #55525F;'],
+  em_producao: ['Em produção', 'background: #FBEFC9; color: #6B4E00;'],
+  embalado: ['Embalado', 'background: #E3F2EA; color: #24704B;'],
+};
+function desenharPreparo(r) {
+  const cols = ['Envio', 'Assinante', 'Assinatura', 'Box', 'Pagamento', 'Prazo', 'Etapa', 'Lote'];
+  const linhas = r.itens.map((e) => {
+    const p = String(e.prazo || '').slice(0, 10);
+    const vencido = p && p < hojeISO();
+    const [et, cor] = ETAPA[e.status] || [e.status, ''];
+    return `<tr style="border-top: 1px solid #F0EBDF${vencido ? '; background: #FFF6F2' : ''}">
+      <td style="${TD}; padding-left: 14px; font-weight: 600">${h(e.codigo)}</td>
+      <td style="${TD}"><a href="/painel/assinante?id=${e.assinante_id}">${h(e.assinante)}</a></td>
+      <td style="${TD}"><a href="/painel/assinatura?id=${e.assinatura_id}" style="font-weight: 600">${h(e.assinatura)}</a></td>
+      <td style="${TD}">${e.box_id ? h(e.box) : `<span style="${TAG}; background: #FDE3D9; color: #9A3A1E">Box ${e.jornada_numero} a definir</span>`}</td>
+      <td style="${TD}">${dm(e.pago_em)}</td>
+      <td style="${TD}">${vencido ? `<span style="${TAG}; background: #FDE3D9; color: #9A3A1E">Vencido ${dm(p)}</span>` : dm(p)}</td>
+      <td style="${TD}"><span style="${TAG}; ${cor}">${et}</span></td>
+      <td style="${TD}">${e.lote_id ? `<a href="/painel/lote?id=${e.lote_id}" style="font-weight: 600">${h(e.lote)}</a>` : `<a href="/painel/fila">Fila</a>`}</td>
+    </tr>`;
+  }).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="${cols.length}" style="padding: 28px; text-align: center; color: #6B7A90">${estado.busca ? 'Nenhum envio encontrado.' : 'Nenhum envio em preparação.'}</td></tr>`;
+  $('#tabela').innerHTML = `<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; overflow-x: auto">
+    <table style="width: 100%; min-width: 1000px; border-collapse: collapse; font-size: 14px">
+      <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF">${cols.map((c, i) => `<th style="${TH}${i === 0 ? '; padding-left: 14px' : ''}">${c}</th>`).join('')}</tr></thead>
+      <tbody>${linhas}</tbody></table></div>`;
+  $('#nota').textContent = 'Envios pagos que ainda não saíram, do prazo mais curto para o mais longo. A produção é feita na Fila de produção; clique no lote para continuar.';
+  paginacao($('#pg'), { pagina: estado.pagina, total: r.total, sufixo: 'prazo mais curto primeiro', ir: (n) => { estado.pagina = n; carregar(); } });
 }
 
 carregar();
