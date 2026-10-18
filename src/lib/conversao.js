@@ -7,6 +7,7 @@ const asaas = require('./asaas');
 const { puxarCobrancas } = require('./cobrancas');
 
 const PAGO = ['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED'];
+const PAGO_STATUS = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'];
 
 async function regraComissao(db, cupomId) {
   if (!cupomId) return null;
@@ -79,6 +80,41 @@ async function processarEvento(evento) {
   return 'ok';
 }
 
+// Confere direto no Asaas se um checkout foi pago (para quando o aviso do webhook não chega).
+// Acha o cliente pelo CPF, a assinatura criada por esse checkout (checkoutSession) e a cobrança paga.
+async function verificarCheckout(ck) {
+  if (ck.assinatura_id || !ck.asaas_checkout_id) return null;
+  const c = asaas.cfg(ck.ambiente);
+  const l = await one('SELECT cpf FROM leads WHERE id = $1', [ck.lead_id]);
+  if (!l) return null;
+  const clientes = (await asaas.get('/customers', { cpfCnpj: l.cpf, limit: 10 }, c)).data || [];
+  for (const cli of clientes) {
+    const subs = (await asaas.get('/subscriptions', { customer: cli.id, limit: 20 }, c)).data || [];
+    const sub = subs.find((x) => x.checkoutSession === ck.asaas_checkout_id && !x.deleted);
+    if (!sub) continue;
+    const pagamentos = (await asaas.get('/payments', { subscription: sub.id, limit: 20 }, c)).data || [];
+    const pago = pagamentos.find((p) => PAGO_STATUS.includes(p.status));
+    if (!pago) return null;
+    const a = await converter(ck, sub, pago, ck.ambiente);
+    try { await ajustarValorSeguinte(ck, sub, c); } catch (err) {
+      await q(`UPDATE assinaturas SET observacoes = concat_ws(E'\\n', observacoes, $1) WHERE id = $2`,
+        [`Atenção: não foi possível ajustar no Asaas o valor das próximas mensalidades para R$ ${Number(ck.valor_seguintes).toFixed(2)} (${err.message}).`, a.id]);
+    }
+    await puxarCobrancas(a.id);
+    return a;
+  }
+  return null;
+}
+
+// Checkouts das últimas 48h ainda sem assinatura: confere um por um.
+async function verificarCheckoutsAbertos() {
+  const abertos = await many(`SELECT * FROM checkouts WHERE assinatura_id IS NULL AND asaas_checkout_id IS NOT NULL
+    AND criado_em > now() - interval '48 hours' ORDER BY id`);
+  for (const ck of abertos) {
+    try { await verificarCheckout(ck); } catch (err) { console.error('verificar checkout', ck.id, err.message); }
+  }
+}
+
 // Processa os avisos guardados que ainda não foram tratados, em ordem de chegada.
 let rodando = false;
 async function processarPendentes() {
@@ -101,4 +137,4 @@ async function processarPendentes() {
   }
 }
 
-module.exports = { processarPendentes, processarEvento, converter };
+module.exports = { processarPendentes, processarEvento, converter, verificarCheckout, verificarCheckoutsAbertos };

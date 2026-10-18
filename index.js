@@ -44,7 +44,13 @@ app.use((err, req, res, next) => {
 });
 
 // Reprocessa avisos do Asaas que falharam (a cada 5 minutos).
-setInterval(() => require('./src/lib/conversao').processarPendentes().catch((e) => console.error('processar avisos:', e)), 5 * 60 * 1000).unref();
+setInterval(() => {
+  const c = require('./src/lib/conversao');
+  c.processarPendentes().catch((e) => console.error('processar avisos:', e));
+  c.verificarCheckoutsAbertos().catch((e) => console.error('verificar checkouts:', e));
+}, 5 * 60 * 1000).unref();
+// Logo depois de subir, confere também (pega pagamentos cujo aviso não chegou).
+setTimeout(() => require('./src/lib/conversao').verificarCheckoutsAbertos().catch((e) => console.error('verificar checkouts:', e)), 20 * 1000).unref();
 
 process.on('unhandledRejection', (err) => console.error('unhandledRejection:', err));
 process.on('uncaughtException', (err) => console.error('uncaughtException:', err));

@@ -244,8 +244,13 @@ router.post('/pagar', rota(async (req, res) => {
 
 // Tela de Obrigado: só o primeiro nome (o pagamento é confirmado pelo aviso do Asaas, não por esta página).
 router.get('/obrigado/:id', rota(async (req, res) => {
-  const ck = await one(`SELECT c.pago_em, l.nome FROM checkouts c JOIN leads l ON l.id = c.lead_id WHERE c.id = $1`, [parseInt(req.params.id, 10) || 0]);
-  res.json(ck ? { nome: ck.nome.split(' ')[0], confirmado: !!ck.pago_em } : { nome: null, confirmado: false });
+  const ck = await one('SELECT * FROM checkouts WHERE id = $1', [parseInt(req.params.id, 10) || 0]);
+  if (!ck) return res.json({ nome: null, confirmado: false });
+  if (!ck.pago_em) {
+    try { await require('../lib/conversao').verificarCheckout(ck); } catch (err) { console.error('obrigado: verificar checkout', err.message); }
+  }
+  const atual = await one(`SELECT c.pago_em, l.nome FROM checkouts c JOIN leads l ON l.id = c.lead_id WHERE c.id = $1`, [ck.id]);
+  res.json({ nome: atual.nome.split(' ')[0], confirmado: !!atual.pago_em });
 }));
 
 module.exports = router;
