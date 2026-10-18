@@ -137,7 +137,7 @@ router.get('/lotes/:id', rota(async (req, res) => {
   const envios = await many(`SELECT ${SEL_ENVIO} ${FROM_ENVIO} WHERE e.lote_id = $1 ORDER BY e.prazo, e.id`, [l.id]);
   const membros = await membrosPorAssinatura([...new Set(envios.map((e) => e.assinatura_id))]);
   const itens = await itensChecklist(l);
-  const resumo = { atividades: envios.length, kits: { f: 0, m: 0, n: 0, adultos: 0, criancas: 0 }, diarios: {}, fotos: 0, aniversarios: 0, brindes: 0 };
+  const resumo = { atividades: envios.length, kits: { f: 0, m: 0, n: 0, adultos: 0, criancas: 0 }, diarios: {}, fotos: 0, aniversarios: 0, aniv: { f: 0, m: 0, n: 0, adultos: 0, criancas: 0 }, brindes: 0 };
   const lista = envios.map((e) => {
     const ms = membros[e.assinatura_id] || [];
     const pago = String(e.pago_em).slice(0, 10);
@@ -147,7 +147,11 @@ router.get('/lotes/:id', rota(async (req, res) => {
     }
     if (e.leva_diario) resumo.diarios[e.cor_nome || 'cor a definir'] = (resumo.diarios[e.cor_nome || 'cor a definir'] || 0) + 1;
     const imp = importantes(e, ms);
-    resumo.aniversarios += imp.filter((i) => i.tipo === 'aniversario').length;
+    for (const a of imp.filter((i) => i.tipo === 'aniversario')) {
+      resumo.aniversarios += 1;
+      resumo.aniv[a.genero === 'feminino' ? 'f' : a.genero === 'masculino' ? 'm' : 'n'] += 1;
+      resumo.aniv[a.idade_atual !== null && a.idade_atual < 14 ? 'criancas' : 'adultos'] += 1;
+    }
     if (e.brinde) resumo.brindes += 1;
     return {
       id: e.id, codigo: e.codigo, assinante: e.assinante, assinatura: e.assinatura_codigo, assinatura_id: e.assinatura_id, prazo: e.prazo, pago_em: e.pago_em, status: e.status,

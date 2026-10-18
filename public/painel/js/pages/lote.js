@@ -38,20 +38,22 @@ function resumoHtml(r, box) {
   const kits = r.kits.f + r.kits.m + r.kits.n;
   const diarios = Object.entries(r.diarios);
   const cel = (lbl, val, primeiro) => `<div style="padding: 14px 18px; display: flex; flex-direction: column; gap: 4px;${primeiro ? '' : ' border-left: 1px solid #F0EBDF;'}"><span class="lt-lbl">${lbl}</span><b style="font-size: 15px">${val}</b></div>`;
+  // Célula com o total e as etiquetas por idade (A/C) e gênero (F/M/N), alinhadas à direita.
+  const celTags = (lbl, n, sufixo, k) => {
+    const tag = ([q, l, cor, t]) => `<span title="${q} ${t}" style="${cor} padding: 1px 8px; border-radius: 6px; font-weight: 600; font-size: 12px">${q} ${l}</span>`;
+    const idades = [[k.adultos, 'A', 'background: #FBEFC9; color: #6B4E00;', 'adultos'], [k.criancas, 'C', 'background: #E3F2EA; color: #24704B;', 'crianças']];
+    const generos = [[k.f, 'F', 'background: #FCE4EC; color: #A23A62;', 'feminino'], [k.m, 'M', 'background: #E1EFFB; color: #2A5F8E;', 'masculino'], [k.n, 'N', 'background: #EDEBE6; color: #55525F;', 'prefiro não responder']];
+    return `<div style="padding: 14px 18px; display: flex; flex-direction: column; gap: 4px; border-left: 1px solid #F0EBDF"><span class="lt-lbl">${lbl}</span>
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px"><b style="font-size: 15px">${n} ${sufixo}</b>
+        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px"><span style="display: flex; gap: 4px">${idades.map(tag).join('')}</span><span style="display: flex; gap: 4px">${generos.map(tag).join('')}</span></div>
+      </div></div>`;
+  };
   return [
     cel('Atividades', `${r.atividades}× ${h(box.atividade || box.rotulo)}`, true),
-    (() => {
-      const tag = ([n, l, cor, t]) => `<span title="${n} ${t}" style="${cor} padding: 1px 8px; border-radius: 6px; font-weight: 600; font-size: 12px">${n} ${l}</span>`;
-      const idades = [[r.kits.adultos, 'A', 'background: #FBEFC9; color: #6B4E00;', 'adultos'], [r.kits.criancas, 'C', 'background: #E3F2EA; color: #24704B;', 'crianças']];
-      const generos = [[r.kits.f, 'F', 'background: #FCE4EC; color: #A23A62;', 'feminino'], [r.kits.m, 'M', 'background: #E1EFFB; color: #2A5F8E;', 'masculino'], [r.kits.n, 'N', 'background: #EDEBE6; color: #55525F;', 'prefiro não responder']];
-      return `<div style="padding: 14px 18px; display: flex; flex-direction: column; gap: 4px; border-left: 1px solid #F0EBDF"><span class="lt-lbl">Kits por membro</span>
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px"><b style="font-size: 15px">${kits} ${kits === 1 ? 'membro' : 'membros'}</b>
-          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px"><span style="display: flex; gap: 4px">${idades.map(tag).join('')}</span><span style="display: flex; gap: 4px">${generos.map(tag).join('')}</span></div>
-        </div></div>`;
-    })(),
+    celTags('Kits por membro', kits, kits === 1 ? 'membro' : 'membros', r.kits),
     cel('Diários', diarios.length ? diarios.map(([c, n]) => `${n} ${h(c.toLowerCase())}`).join(', ') : '<span style="font-weight: 500; color: #6B7A90">Nenhum</span>'),
     cel('Fotos', '<span style="font-weight: 500; color: #6B7A90">Nenhuma</span>'),
-    cel('Aniversários', r.aniversarios ? `${r.aniversarios} no mês` : '<span style="font-weight: 500; color: #6B7A90">Nenhum</span>'),
+    r.aniversarios ? celTags('Aniversários', r.aniversarios, 'no mês', r.aniv) : cel('Aniversários', '<span style="font-weight: 500; color: #6B7A90">Nenhum</span>'),
     ...(r.brindes ? [cel('Brindes', `${r.brindes}`)] : []),
   ].join('');
 }
