@@ -340,14 +340,44 @@ router.post('/envios/:id/etiqueta', rota(async (req, res) => {
   });
   if (!r.melhor_envio) return res.json(r);
   // Melhor Envio: fora da transação (chamadas externas). Débito no saldo da carteira.
-  const { e } = await etiquetaMe(req.params.id);
+  res.json({ lote_fechado: await gerarMe(req.params.id) });
+}));
+
+async function gerarMe(envioId) {
+  const { e } = await etiquetaMe(envioId);
   const hoje = hojeISO();
-  const fechado = await tx(async (db) => {
+  return tx(async (db) => {
     await db.q(`UPDATE envios SET logistica = 'melhor_envio', etiqueta_gerada_em = now(), status = 'enviado', me_status = 'gerada', me_erro = NULL,
         enviado_em = $1, previsao_entrega = $2, atualizado_em = now() WHERE id = $3`, [hoje, maisDiasUteis(hoje, Math.max(1, Number(e.me_prazo_dias) || 5)), e.id]);
     return fecharLoteSePronto(db, e.lote_id);
   });
-  res.json({ lote_fechado: fechado });
+}
+
+// Gerar etiquetas em massa: os embalados selecionados, cada um pela forma escolhida no cartão
+// (frete do Melhor Envio ou logística própria). Os que não estão prontos ficam de fora, com o motivo.
+router.post('/lotes/:id/gerar-etiquetas', rota(async (req, res) => {
+  const ids = (Array.isArray(req.body.envio_ids) ? req.body.envio_ids : []).map(Number).filter(Boolean);
+  exigir(ids.length, 'Selecione pelo menos um envio.');
+  const nome = texto(req.body.entregador, 80);
+  const envios = await many('SELECT * FROM envios WHERE lote_id = $1 AND id = ANY($2) ORDER BY prazo, id', [req.params.id, ids]);
+  const out = { geradas: [], puladas: [], erros: [], lote_fechado: false };
+  const hoje = hojeISO();
+  for (const e of envios) {
+    if (e.status !== 'embalado') { if (e.status === 'em_producao') out.puladas.push({ codigo: e.codigo, motivo: 'ainda não está embalado' }); continue; }
+    if (e.logistica === 'melhor_envio' && e.me_servico_id) {
+      try { out.lote_fechado = await gerarMe(e.id) || out.lote_fechado; out.geradas.push(e.id); } catch (err) { out.erros.push({ codigo: e.codigo, motivo: err.message }); }
+    } else if (e.logistica === 'propria' && (nome || e.entregador)) {
+      out.lote_fechado = await tx(async (db) => {
+        await db.q(`UPDATE envios SET entregador = $1, etiqueta_gerada_em = now(), status = 'enviado', enviado_em = $2, previsao_entrega = $3, atualizado_em = now()
+          WHERE id = $4 AND status = 'embalado'`, [nome || e.entregador, hoje, maisDiasUteis(hoje, 2), e.id]);
+        return fecharLoteSePronto(db, e.lote_id);
+      }) || out.lote_fechado;
+      out.geradas.push(e.id);
+    } else {
+      out.puladas.push({ codigo: e.codigo, motivo: e.logistica === 'propria' ? 'sem o nome do motoboy' : 'sem forma de envio escolhida' });
+    }
+  }
+  res.json(out);
 }));
 
 // Link para imprimir as etiquetas do Melhor Envio (no formato deles).

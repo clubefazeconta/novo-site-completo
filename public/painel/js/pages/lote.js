@@ -120,7 +120,15 @@ async function cotarTodos(forcar = []) {
   if (!L.melhor_envio) return;
   const pendentes = L.envios.filter((e) => ['em_producao', 'embalado'].includes(e.status) && (!COTACOES[e.id] || forcar.includes(e.id)));
   await Promise.all(pendentes.map(async (e) => {
-    try { COTACOES[e.id] = await api(`/producao/envios/${e.id}/cotacao`, { metodo: 'POST' }); } catch (err) { COTACOES[e.id] = { erro: err.message }; }
+    try {
+      COTACOES[e.id] = await api(`/producao/envios/${e.id}/cotacao`, { metodo: 'POST' });
+      // Sem forma escolhida: já deixa marcado o frete mais barato (dá para trocar no cartão).
+      const o = COTACOES[e.id].opcoes[0];
+      if (!e.logistica && o) {
+        await api(`/producao/envios/${e.id}/logistica`, { metodo: 'PUT', corpo: { logistica: 'melhor_envio', servico: o } });
+        Object.assign(e, { logistica: 'melhor_envio', me_servico_id: o.id, me_servico: o.nome, me_valor: o.preco, me_prazo_dias: o.prazo });
+      }
+    } catch (err) { COTACOES[e.id] = { erro: err.message }; }
   }));
   if (pendentes.length) { const y = scrollY; desenhar(); scrollTo(0, y); }
 }
@@ -200,10 +208,11 @@ function desenhar() {
         <button type="button" class="lt-btn" id="embalar" aria-disabled="${nSel === 0}">Marcar como embalados</button>
         <button type="button" class="lt-btn" id="pdf-lote" aria-disabled="${nSel === 0}">PDF do lote</button>
         <button type="button" class="lt-btn" aria-disabled="true" title="As fotos vêm da pesquisa de satisfação, que entra numa próxima etapa">PDF das fotos</button>
-        <button type="button" class="lt-btn" id="pdf-etiquetas" aria-disabled="${nSel === 0}">PDF das etiquetas</button>
+        <button type="button" class="lt-btn" id="gerar-lote" aria-disabled="${nSel === 0}">Gerar etiquetas</button>
+        <button type="button" class="lt-btn" id="imprimir-lote" aria-disabled="${nSel === 0}">Imprimir etiquetas</button>
       </div>
     </div>
-    <span style="font-size: 13px; color: #6B7A90; margin-top: -10px">Com os checklists e os itens de "Importante" marcados, o envio fica Embalado. "Marcar como embalados" marca tudo dos selecionados de uma vez. Os PDFs saem só dos selecionados, uma coisa por página; na impressão você escolhe quantas páginas por folha ou salva em PDF.</span>
+    <span style="font-size: 13px; color: #6B7A90; margin-top: -10px">Com os checklists e os itens de "Importante" marcados, o envio fica Embalado. "Marcar como embalados" marca tudo dos selecionados de uma vez. "Gerar etiquetas" gera as dos selecionados pela forma escolhida em cada cartão; depois "Imprimir etiquetas". Na impressão você escolhe quantas por folha ou salva em PDF.</span>
 
     ${L.envios.map(card).join('') || '<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; padding: 32px; text-align: center; color: #6B7A90">Este lote não tem envios.</div>'}`;
 
@@ -238,52 +247,60 @@ function desenhar() {
   const imprimir = (tipo, ids) => window.open(`/painel/imprimir?tipo=${tipo}&lote=${L.id}&envios=${ids.join(',')}`, '_blank');
   const selecionados = () => L.envios.filter((e) => sel.has(e.id)).map((e) => e.id);
   $('#pdf-lote').onclick = () => { const ids = selecionados(); if (ids.length) imprimir('lote', ids); };
-  // Etiquetas em lote: gera a etiqueta dos embalados selecionados (vira Enviado) e abre a impressão.
-  $('#pdf-etiquetas').onclick = () => {
+  // Gerar etiquetas em massa: cada envio pela forma escolhida no cartão (frete do Melhor Envio ou logística própria).
+  $('#gerar-lote').onclick = () => {
     const escolhidos = L.envios.filter((e) => sel.has(e.id));
     if (!escolhidos.length) return;
-    const prontos = escolhidos.filter((e) => e.status === 'embalado' && e.logistica !== 'melhor_envio');
-    const meFeitos = escolhidos.filter((e) => ['enviado', 'entregue'].includes(e.status) && e.logistica === 'melhor_envio');
-    const jaFeitos = escolhidos.filter((e) => ['enviado', 'entregue'].includes(e.status) && e.logistica === 'propria');
+    const embalados = escolhidos.filter((e) => e.status === 'embalado');
+    const viaMe = embalados.filter((e) => e.logistica === 'melhor_envio' && e.me_servico_id);
+    const propria = embalados.filter((e) => e.logistica === 'propria');
+    const semForma = embalados.filter((e) => !viaMe.includes(e) && !propria.includes(e));
     const faltam = escolhidos.filter((e) => e.status === 'em_producao');
-    const nomes = [...new Set(prontos.map((e) => (e.entregador || '').trim()).filter(Boolean))];
-    const semNome = prontos.filter((e) => !(e.entregador || '').trim()).length;
-    const gerarEImprimir = async (nome, j) => {
-      const janelaMe = meFeitos.length ? window.open('about:blank', '_blank') : null;
-      if (janelaMe) api('/producao/melhor-envio/imprimir', { metodo: 'POST', corpo: { envio_ids: meFeitos.map((e) => e.id) } })
-        .then((r) => { janelaMe.location.href = r.url; }).catch((err) => { janelaMe.close(); avisar(err.message, true); });
-      if (!prontos.length && !jaFeitos.length) { j?.fechar(); return; }
-      const janela = window.open('about:blank', '_blank');
-      try {
-        const r = await api(`/producao/lotes/${L.id}/etiquetas`, { metodo: 'POST', corpo: { envio_ids: escolhidos.map((e) => e.id), entregador: nome || null } });
-        j?.fechar();
-        if (r.imprimir.length && janela) janela.location.href = `/painel/imprimir?tipo=etiquetas&lote=${L.id}&envios=${r.imprimir.join(',')}`;
-        else if (janela) janela.close();
-        avisar(r.lote_fechado ? `${r.geradas.length} etiqueta(s) gerada(s). Todos os envios do ${L.codigo} foram despachados: o lote fechou.` : `${r.geradas.length} etiqueta(s) gerada(s)${r.puladas.length ? ` · ${r.puladas.length} ficaram de fora` : ''}`);
-        sel.clear();
-        carregar();
-      } catch (err) { if (janela) janela.close(); avisar(err.message, true); }
-    };
-    // Tudo pronto (embalados e com o nome do motoboy): gera e imprime direto, sem perguntar.
-    if (!faltam.length && !semNome && (prontos.length || jaFeitos.length || meFeitos.length)) { gerarEImprimir(null); return; }
+    const total = viaMe.reduce((t, e) => t + Number(e.me_valor || 0), 0);
+    const semNome = propria.filter((e) => !(e.entregador || '').trim());
+    const lista = (arr) => arr.map((e) => h(e.codigo)).join(', ');
     const j = abrirJanela({
-      titulo: 'Etiquetas da logística própria',
+      titulo: 'Gerar etiquetas',
       conteudo: `<div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5">
-          <span><b>${prontos.length}</b> embalado${prontos.length === 1 ? '' : 's'}: a etiqueta é gerada agora e ${prontos.length === 1 ? 'o envio passa' : 'os envios passam'} para <b>Enviado</b>.</span>
-          ${jaFeitos.length ? `<span style="color: #4A5D78">${jaFeitos.length} já com etiqueta: só reimprime.</span>` : ''}
-          ${faltam.length ? `<span style="color: #9A3A1E">${faltam.length} ainda não ${faltam.length === 1 ? 'está embalado' : 'estão embalados'} (${faltam.map((e) => h(e.codigo)).join(', ')}) e ${faltam.length === 1 ? 'fica' : 'ficam'} de fora.</span>` : ''}
-          ${prontos.length ? `<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #4A5D78">Nome do motoboy ou da transportadora${semNome && nomes.length ? ' (para os que estão sem nome)' : ''}
-            <input id="et-nome" value="${h(nomes.length === 1 ? nomes[0] : '')}" placeholder="Ex: João, Lalamove, Loggi" style="border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 11px 12px; font-family: inherit; font-size: 15px; color: #1E3A5F"></label>
-            ${nomes.length > 1 ? '<span style="font-size: 12px; color: #6B7A90">Deixe vazio para manter o nome que cada envio já tem.</span>' : ''}` : ''}
+          ${viaMe.length ? `<span><b>${viaMe.length}</b> pelo Melhor Envio: <b>${dinheiro(total)}</b> descontados do saldo da carteira.</span>` : ''}
+          ${propria.length ? `<span><b>${propria.length}</b> pela logística própria.</span>` : ''}
+          ${semNome.length ? `<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #4A5D78">Nome do motoboy ou da transportadora (para ${lista(semNome)})
+            <input id="et-nome" placeholder="Ex: João, Lalamove, Loggi" style="border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 11px 12px; font-family: inherit; font-size: 15px; color: #1E3A5F"></label>` : ''}
+          ${semForma.length ? `<span style="color: #9A3A1E">Sem forma de envio escolhida: ${lista(semForma)}. Ficam de fora.</span>` : ''}
+          ${faltam.length ? `<span style="color: #9A3A1E">Ainda não embalados: ${lista(faltam)}. Ficam de fora.</span>` : ''}
+          <span style="color: #4A5D78; font-size: 13px">Os envios passam para Enviado. Depois, clique em "Imprimir etiquetas".</span>
         </div>`,
-      rodape: `<button type="button" class="btn leve" data-fechar>Voltar</button><button type="button" class="btn" id="et-ok" ${prontos.length + jaFeitos.length ? '' : 'disabled'}>${prontos.length ? `Gerar e imprimir ${prontos.length + jaFeitos.length}` : `Imprimir ${jaFeitos.length}`}</button>`,
+      rodape: `<button type="button" class="btn leve" data-fechar>Voltar</button><button type="button" class="btn" id="et-ok" ${viaMe.length + propria.length ? '' : 'disabled'}>Gerar ${viaMe.length + propria.length}</button>`,
     });
     $$('[data-fechar]', j.el).forEach((x) => x.addEventListener('click', j.fechar));
-    $('#et-ok', j.el).onclick = () => {
+    $('#et-ok', j.el).onclick = async () => {
       const nome = $('#et-nome', j.el)?.value.trim() || '';
-      if (semNome && !nome && prontos.length) { avisar('Escreva o nome do motoboy ou da transportadora.', true); return; }
-      gerarEImprimir(nome, j);
+      if (semNome.length && !nome) { avisar('Escreva o nome do motoboy ou da transportadora.', true); return; }
+      const bt = $('#et-ok', j.el); bt.disabled = true; bt.textContent = 'Gerando…';
+      try {
+        const r = await api(`/producao/lotes/${L.id}/gerar-etiquetas`, { metodo: 'POST', corpo: { envio_ids: [...viaMe, ...propria].map((e) => e.id), entregador: nome || null } });
+        j.fechar();
+        const msg = [`${r.geradas.length} etiqueta(s) gerada(s)`];
+        if (r.erros.length) msg.push(`${r.erros.length} com erro: ${r.erros.map((x) => `${x.codigo} (${x.motivo})`).join('; ')}`);
+        if (r.lote_fechado) msg.push(`todos os envios do ${L.codigo} foram despachados e o lote fechou`);
+        avisar(msg.join(' · '), r.erros.length > 0);
+        carregar();
+      } catch (err) { bt.disabled = false; bt.textContent = 'Tentar de novo'; avisar(err.message, true); }
     };
+  };
+  // Imprimir etiquetas: as já geradas entre os selecionados. Logística própria no nosso modelo; Melhor Envio no formato deles.
+  $('#imprimir-lote').onclick = () => {
+    const escolhidos = L.envios.filter((e) => sel.has(e.id) && ['enviado', 'entregue'].includes(e.status));
+    const proprias = escolhidos.filter((e) => e.logistica === 'propria').map((e) => e.id);
+    const viaMe = escolhidos.filter((e) => e.logistica === 'melhor_envio').map((e) => e.id);
+    if (!sel.size) return;
+    if (!proprias.length && !viaMe.length) { avisar('Nenhum dos selecionados tem etiqueta gerada. Use "Gerar etiquetas" antes.', true); return; }
+    if (proprias.length) imprimir('etiquetas', proprias);
+    if (viaMe.length) {
+      const janela = window.open('about:blank', '_blank');
+      api('/producao/melhor-envio/imprimir', { metodo: 'POST', corpo: { envio_ids: viaMe } })
+        .then((r) => { if (janela) janela.location.href = r.url; }).catch((err) => { if (janela) janela.close(); avisar(err.message, true); });
+    }
   };
   $$('[data-imprimir]').forEach((b) => b.onclick = () => imprimir('etiquetas', [Number(b.dataset.imprimir)]));
   $$('[data-propria]').forEach((b) => b.onclick = async () => {
