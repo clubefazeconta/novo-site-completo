@@ -3,7 +3,7 @@ import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, paginacao,
 const main = montarPagina('config', 'Configurações');
 const ABAS = [
   ['precos', 'Preços'], ['cores', 'Cores do diário'], ['promocoes', 'Promoções'], ['cupons', 'Cupons'],
-  ['comissoes', 'Comissões'], ['pesquisa', 'Pesquisa'], ['embalagem', 'Embalagem'], ['remetente', 'Remetente'], ['emails', 'E-mails'],
+  ['comissoes', 'Comissões'], ['pesquisa', 'Pesquisa'], ['embalagem', 'Embalagem'], ['envios', 'Envios'], ['emails', 'E-mails'],
 ];
 let aba = new URLSearchParams(location.search).get('aba') || 'precos';
 if (!ABAS.some(([id]) => id === aba)) aba = 'precos';
@@ -64,7 +64,7 @@ function render() {
   $('#abas').innerHTML = ABAS.map(([id, n]) => `<button type="button" role="tab" data-aba="${id}" aria-selected="${aba === id}" style="${aba === id ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F; font-weight: 500;'} font-family: inherit; font-size: 14px; border: 0; padding: 9px 14px; border-radius: 7px; cursor: pointer">${n}</button>`).join('');
   $$('#abas [data-aba]').forEach((b) => b.onclick = () => { aba = b.dataset.aba; history.replaceState(null, '', `?aba=${aba}`); render(); });
   conteudo.innerHTML = '';
-  ({ precos, cores, promocoes, cupons, comissoes, pesquisa, embalagem, remetente, emails })[aba]().catch((e) => avisar(e.message, true));
+  ({ precos, cores, promocoes, cupons, comissoes, pesquisa, embalagem, envios: remetente, emails })[aba]().catch((e) => avisar(e.message, true));
 }
 
 // ---------- Preços ----------
