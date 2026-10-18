@@ -3,7 +3,8 @@
 // Lote: envios da mesma box produzidos juntos; o progresso (checklists) fica salvo.
 const express = require('express');
 const { q, one, many, tx } = require('../../db');
-const { rota, exigir, idade } = require('../../lib/util');
+const { rota, exigir, idade, texto, hojeISO, paginacao, soDigitos } = require('../../lib/util');
+const { maisDiasUteis } = require('../../lib/envios');
 
 const router = express.Router();
 
@@ -159,12 +160,15 @@ router.get('/lotes/:id', rota(async (req, res) => {
       importantes: imp,
       endereco: { rua: e.rua, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf, cep: e.cep },
       checklist: e.checklist || {}, logistica: e.logistica, entregador: e.entregador, rastreio: e.rastreio,
+      whatsapp: e.whatsapp, etiqueta_gerada_em: e.etiqueta_gerada_em, enviado_em: e.enviado_em, previsao_entrega: e.previsao_entrega,
     };
   });
   res.json({
     id: l.id, codigo: l.codigo, criado_em: l.criado_em, fechado_em: l.fechado_em,
     box: { rotulo: rotuloBox(l), capitulo: l.capitulo, atividade: l.atividade },
     itens, resumo, envios: lista,
+    box_checklist: Array.isArray(l.box_checklist) ? l.box_checklist : [],
+    remetente: (await one(`SELECT valor FROM configuracoes WHERE chave = 'remetente'`))?.valor || null,
   });
 }));
 
@@ -220,4 +224,79 @@ router.post('/envios/:id/tirar', rota(async (req, res) => {
   res.json(r);
 }));
 
+// ---------- Envio (logística própria) ----------
+// Escolha da logística, guardada antes de gerar a etiqueta.
+router.put('/envios/:id/logistica', rota(async (req, res) => {
+  const logistica = req.body.logistica === 'propria' ? 'propria' : null;
+  const r = await one(`UPDATE envios SET logistica = $1, entregador = $2, atualizado_em = now()
+    WHERE id = $3 AND status IN ('em_producao', 'embalado') RETURNING id`, [logistica, texto(req.body.entregador, 80), req.params.id]);
+  exigir(r, 'Esse envio já foi despachado.');
+  res.json({ ok: true });
+}));
+
+// Fecha o lote quando todos os envios já têm etiqueta (enviados ou entregues).
+async function fecharLoteSePronto(db, loteId) {
+  const r = await db.one(`SELECT count(*) FILTER (WHERE status NOT IN ('enviado', 'entregue'))::int AS abertos, count(*)::int AS total FROM envios WHERE lote_id = $1`, [loteId]);
+  if (r.total && !r.abertos) await db.q('UPDATE lotes SET fechado_em = now() WHERE id = $1 AND fechado_em IS NULL', [loteId]);
+  return r.total && !r.abertos;
+}
+
+// Gerar etiqueta: o envio passa a Enviado. Logística própria: previsão = envio + 2 dias úteis.
+router.post('/envios/:id/etiqueta', rota(async (req, res) => {
+  const r = await tx(async (db) => {
+    const e = await db.one('SELECT * FROM envios WHERE id = $1 FOR UPDATE', [req.params.id]);
+    exigir(e && e.lote_id, 'Envio não encontrado em um lote.');
+    exigir(e.status === 'embalado', e.status === 'em_producao' ? 'Termine os checklists antes de gerar a etiqueta.' : 'A etiqueta desse envio já foi gerada.');
+    const entregador = texto(req.body.entregador, 80) || e.entregador;
+    exigir(req.body.logistica === 'propria', 'Escolha a forma de envio.');
+    exigir(entregador, 'Escreva o nome do motoboy ou da transportadora.');
+    const hoje = hojeISO();
+    await db.q(`UPDATE envios SET logistica = 'propria', entregador = $1, etiqueta_gerada_em = now(), status = 'enviado',
+        enviado_em = $2, previsao_entrega = $3, atualizado_em = now() WHERE id = $4`, [entregador, hoje, maisDiasUteis(hoje, 2), e.id]);
+    return { lote_fechado: await fecharLoteSePronto(db, e.lote_id) };
+  });
+  res.json(r);
+}));
+
+// Desfazer a etiqueta (gerada por engano): o envio volta a Embalado e o lote reabre.
+router.post('/envios/:id/desfazer-etiqueta', rota(async (req, res) => {
+  await tx(async (db) => {
+    const e = await db.one('SELECT * FROM envios WHERE id = $1 FOR UPDATE', [req.params.id]);
+    exigir(e && e.status === 'enviado' && e.logistica === 'propria', 'Só dá para desfazer a etiqueta de um envio da logística própria ainda não entregue.');
+    await db.q(`UPDATE envios SET status = 'embalado', etiqueta_gerada_em = NULL, enviado_em = NULL, previsao_entrega = NULL, atualizado_em = now() WHERE id = $1`, [e.id]);
+    if (e.lote_id) await db.q('UPDATE lotes SET fechado_em = NULL WHERE id = $1', [e.lote_id]);
+  });
+  res.json({ ok: true });
+}));
+
+// Logística própria: na data da previsão, vira Entregue.
+async function marcarEntreguesPropria() {
+  await q(`UPDATE envios SET status = 'entregue', entregue_em = previsao_entrega, atualizado_em = now()
+    WHERE status = 'enviado' AND logistica = 'propria' AND previsao_entrega <= $1`, [hojeISO()]);
+}
+
+// ---------- Tela Envios ----------
+router.get('/envios', rota(async (req, res) => {
+  await marcarEntreguesPropria();
+  const aba = req.query.aba === 'historico' ? 'historico' : 'caminho';
+  const params = [];
+  let where = aba === 'caminho' ? `e.status = 'enviado'` : `e.status = 'entregue' AND NOT e.antigo`;
+  const busca = texto(req.query.busca, 100);
+  if (busca) {
+    params.push(`%${busca}%`, busca.toUpperCase(), soDigitos(busca) ? `#${soDigitos(busca)}` : '-');
+    where += ` AND (s.nome ILIKE $1 OR upper(e.rastreio) = $2 OR upper(a.codigo) = $2 OR e.codigo = $3 OR upper(e.codigo) = $2 OR e.entregador ILIKE $1)`;
+  }
+  const { limite, offset } = paginacao(req);
+  const total = (await one(`SELECT count(*)::int AS n FROM envios e JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id WHERE ${where}`, params)).n;
+  const ordem = aba === 'caminho' ? `(e.previsao_entrega < '${hojeISO()}') DESC, e.previsao_entrega, e.id` : 'e.entregue_em DESC, e.id DESC';
+  const itens = await many(`SELECT e.id, e.codigo, e.enviado_em, e.entregue_em, e.previsao_entrega, e.logistica, e.rastreio, e.entregador, e.me_servico,
+      a.id AS assinatura_id, a.codigo AS assinatura, a.assinante_id, s.nome AS assinante,
+      b.tipo AS box_tipo, b.numero AS box_numero, b.nome AS box_nome, e.box_id, e.jornada_numero
+    FROM envios e JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id LEFT JOIN boxes b ON b.id = e.box_id
+    WHERE ${where} ORDER BY ${ordem} LIMIT ${limite} OFFSET ${offset}`, params);
+  const caminho = (await one(`SELECT count(*)::int AS n FROM envios WHERE status = 'enviado'`)).n;
+  res.json({ itens: itens.map((e) => ({ ...e, box: rotuloBox(e) })), total, caminho });
+}));
+
 module.exports = router;
+module.exports.marcarEntreguesPropria = marcarEntreguesPropria;

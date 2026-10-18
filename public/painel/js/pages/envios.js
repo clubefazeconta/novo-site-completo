@@ -1,5 +1,60 @@
-import { montarPagina } from '/painel/js/core.js';
+// Envios: a caminho (atrasados primeiro) e histórico de entregues.
+import { api, h, $, $$, montarPagina, avisar, paginacao, debounce, hojeISO } from '/painel/js/core.js';
+
 const main = montarPagina('envios', 'Envios');
-main.innerHTML = `<h1>Envios</h1>
-  <div class="card" style="max-width: 640px"><span class="tag am" style="align-self:flex-start">Próxima etapa</span>
-  <p style="margin:0">Esta tela depende dos pagamentos do Asaas e entra na próxima etapa da programação.</p></div>`;
+const estado = { aba: 'caminho', pagina: 1, busca: '' };
+const TH = 'padding: 12px 8px; font-weight: 600';
+const TD = 'padding: 12px 8px';
+const TAG = 'padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 13px';
+const dm = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : '—');
+const logistica = (e) => (e.logistica === 'propria' ? 'Logística própria' : e.me_servico || 'Melhor Envio');
+const rastreio = (e) => (e.logistica === 'propria' ? h(e.entregador || '—')
+  : e.rastreio ? `<a href="https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(e.rastreio)}" target="_blank" rel="noopener">${h(e.rastreio)}</a>` : '—');
+function situacao(e) {
+  const prev = String(e.previsao_entrega || '').slice(0, 10);
+  if (prev && prev < hojeISO()) {
+    const dias = Math.round((new Date(`${hojeISO()}T12:00:00Z`) - new Date(`${prev}T12:00:00Z`)) / 864e5);
+    return `<span style="${TAG}; background: #FDE3D9; color: #9A3A1E">Atrasado ${dias} dia${dias > 1 ? 's' : ''}</span>`;
+  }
+  return `<span style="${TAG}; background: #E1EFFB; color: #2A5F8E">Em trânsito</span>`;
+}
+
+main.style.gap = '18px';
+main.innerHTML = `
+  <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 30px">Envios</h1>
+  <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+    <div role="tablist" aria-label="Envios" id="abas" style="display: flex; gap: 4px; background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 10px; padding: 4px"></div>
+    <label style="display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 0 12px; min-width: 300px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7A90" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input id="busca" aria-label="Buscar envio" placeholder="Nome, #1031, A1001 ou rastreio" style="flex: 1 1 auto; border: 0; background: transparent; padding: 11px 0; font-family: inherit; font-size: 14px; color: #1E3A5F; outline: none">
+    </label>
+  </div>
+  <div id="tabela"></div>
+  <span id="nota" style="font-size: 13px; color: #6B7A90; margin-top: -8px"></span>
+  <nav id="pg"></nav>`;
+$('#busca').addEventListener('input', debounce((ev) => { estado.busca = ev.target.value; estado.pagina = 1; carregar(); }));
+
+async function carregar() {
+  try {
+    const r = await api(`/producao/envios?aba=${estado.aba}&pagina=${estado.pagina}&busca=${encodeURIComponent(estado.busca)}`);
+    $('#abas').innerHTML = [['caminho', `A caminho · ${r.caminho}`], ['historico', 'Histórico']].map(([id, n]) => `<button type="button" role="tab" aria-selected="${estado.aba === id}" data-aba="${id}" style="${estado.aba === id ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F; font-weight: 500;'} font-family: inherit; font-size: 14px; border: 0; padding: 9px 16px; border-radius: 7px; cursor: pointer">${n}</button>`).join('');
+    $$('[data-aba]').forEach((b) => b.onclick = () => { estado.aba = b.dataset.aba; estado.pagina = 1; carregar(); });
+    const caminho = estado.aba === 'caminho';
+    const cols = caminho ? ['Envio', 'Assinante', 'Assinatura', 'Box', 'Enviado em', 'Logística', 'Rastreio', 'Previsão', 'Situação'] : ['Envio', 'Assinante', 'Assinatura', 'Box', 'Enviado em', 'Entregue em', 'Logística', 'Rastreio'];
+    const linhas = r.itens.map((e) => {
+      const atrasado = caminho && e.previsao_entrega && String(e.previsao_entrega).slice(0, 10) < hojeISO();
+      const base = `<td style="${TD}; padding-left: 14px; font-weight: 600">${h(e.codigo)}</td><td style="${TD}"><a href="/painel/assinante?id=${e.assinante_id}">${h(e.assinante)}</a></td><td style="${TD}"><a href="/painel/assinatura?id=${e.assinatura_id}" style="font-weight: 600">${h(e.assinatura)}</a></td><td style="${TD}">${h(e.box)}</td><td style="${TD}">${dm(e.enviado_em)}</td>`;
+      return `<tr style="border-top: 1px solid #F0EBDF${atrasado ? '; background: #FFF6F2' : ''}">${base}${caminho
+        ? `<td style="${TD}">${logistica(e)}</td><td style="${TD}">${rastreio(e)}</td><td style="${TD}">${dm(e.previsao_entrega)}</td><td style="${TD}">${situacao(e)}</td>`
+        : `<td style="${TD}">${dm(e.entregue_em)}</td><td style="${TD}">${logistica(e)}</td><td style="${TD}">${rastreio(e)}</td>`}</tr>`;
+    }).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="${cols.length}" style="padding: 28px; text-align: center; color: #6B7A90">${estado.busca ? 'Nenhum envio encontrado.' : caminho ? 'Nenhum envio a caminho.' : 'Nenhum envio entregue ainda.'}</td></tr>`;
+    $('#tabela').innerHTML = `<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; overflow-x: auto">
+      <table style="width: 100%; min-width: ${caminho ? 1100 : 1000}px; border-collapse: collapse; font-size: 14px">
+        <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF">${cols.map((c, i) => `<th style="${TH}${i === 0 ? '; padding-left: 14px' : ''}">${c}</th>`).join('')}</tr></thead>
+        <tbody>${linhas}</tbody></table></div>`;
+    $('#nota').textContent = caminho ? 'Logística própria: o rastreio é o nome escrito no lote, a previsão é o envio + 2 dias úteis, e nessa data vira Entregue e passa para o Histórico. Atrasados aparecem primeiro, em destaque.' : '';
+    paginacao($('#pg'), { pagina: estado.pagina, total: r.total, sufixo: caminho ? 'atrasados primeiro' : 'mais recentes primeiro', ir: (n) => { estado.pagina = n; carregar(); } });
+  } catch (e) { avisar(e.message, true); }
+}
+
+carregar();

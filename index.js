@@ -53,6 +53,8 @@ setInterval(() => {
   const c = require('./src/lib/conversao');
   c.processarPendentes().catch((e) => console.error('processar avisos:', e));
   c.verificarCheckoutsAbertos().catch((e) => console.error('verificar checkouts:', e));
+  // Logística própria: na data da previsão, o envio vira Entregue.
+  require('./src/routes/admin/producao').marcarEntreguesPropria().catch((e) => console.error('entregues:', e));
 }, 5 * 60 * 1000).unref();
 // Logo depois de subir, confere também (pega pagamentos cujo aviso não chegou).
 setTimeout(() => require('./src/lib/conversao').verificarCheckoutsAbertos().catch((e) => console.error('verificar checkouts:', e)), 20 * 1000).unref();
