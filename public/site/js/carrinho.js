@@ -76,6 +76,8 @@ function idadeDe(nasc) {
   if (hoje.getMonth() < n.getMonth() || (hoje.getMonth() === n.getMonth() && hoje.getDate() < n.getDate())) a -= 1;
   return a;
 }
+// Criança: avisa abaixo de 3 ou acima de 8 anos. Membro extra: só abaixo de 3 (extra pode ser adulto).
+const avisoIdade = (i, id) => id !== null && id >= 0 && (i === 1 ? (id < 3 || id > 8) : i >= 2 && id < 3);
 const corAtual = () => CFG.cores.find((c) => c.id === S.cor) || null;
 
 // ---------- Etapa 1 ----------
@@ -105,7 +107,7 @@ function etapa1() {
         ${S.membros.map((m, i) => {
     const titulo = i === 0 ? 'Adulto' : i === 1 ? 'Criança' : `Membro extra ${i - 1}`;
     const id = idadeDe(m.nasc);
-    const aviso = i === 1 && id !== null && (id < 3 || id > 8);
+    const aviso = avisoIdade(i, id);
     return `<div style="border: 1px solid #ECE6D8; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #FDFCF8">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><b style="font-size: 14px">${titulo}</b>
               ${i >= 2 ? `<span style="display: flex; align-items: center; gap: 8px"><span style="font-size: 12px; color: #6B7A90">+ ${reais(CFG.precos.extra)}/mês</span><button type="button" data-rm="${i}" aria-label="Remover ${titulo}" style="width: 32px; height: 32px; border: 0; background: transparent; color: #9A3A1E; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center">${X14}</button></span>` : ''}</div>
@@ -245,10 +247,7 @@ function ligar() {
       S.membros[i][el.dataset.f] = el.value;
       el.classList.remove('erro-campo');
       if (erro[1]) { erro[1] = ''; el.closest('section')?.querySelector('[role=alert]')?.remove(); }
-      if (i === 1 && el.dataset.f === 'nasc') {
-        const id = idadeDe(el.value);
-        $('[data-aviso="1"]').hidden = !(id !== null && (id < 3 || id > 8));
-      }
+      if (el.dataset.f === 'nasc') $(`[data-aviso="${i}"]`).hidden = !avisoIdade(i, idadeDe(el.value));
       gravarLocal(CHAVE, { ...S });
     });
   });
