@@ -136,10 +136,10 @@ async function cotarTodos(forcar = []) {
 // (i) ao lado de "Envio": onde levar a caixa de cada transportadora (Configurações › Envios).
 function infoPontos() {
   const pontos = Object.entries(L.pontos_postagem || {});
-  return `<details style="display: inline-block"><summary title="Onde postar cada transportadora" aria-label="Onde postar cada transportadora" style="list-style: none; cursor: pointer; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #6B7A90; color: #6B7A90; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-family: Georgia, serif">i</summary>
-    <div style="position: absolute; z-index: 5; left: 0; top: 24px; width: 300px; max-width: 80vw; background: #FFFFFF; border: 1px solid #DCD3BF; border-radius: 10px; box-shadow: 0 8px 24px rgba(30,58,95,0.18); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45; color: #1E3A5F">
-      ${pontos.length ? pontos.map(([n, p]) => `<div><b>${h(n)}</b><br><span style="color: #4A5D78">${h(p)}</span></div>`).join('') : '<span style="color: #6B7A90">Nenhum ponto anotado ainda.</span>'}
-      <a href="/painel/config?aba=envios" style="font-size: 12px">Editar em Configurações › Envios</a>
+  return `<details style="display: inline-block"><summary title="Onde postar cada transportadora" aria-label="Onde postar cada transportadora" style="list-style: none; cursor: pointer; width: 15px; height: 15px; box-sizing: border-box; border-radius: 50%; border: 1px solid #B8C0CC; color: #8A95A6; background: #FFFFFF; font-size: 10px; font-weight: 700; font-style: italic; font-family: Georgia, serif; display: inline-flex; align-items: center; justify-content: center">i</summary>
+    <div style="position: absolute; z-index: 5; left: 0; top: 22px; width: 280px; max-width: 80vw; background: #1E3A5F; color: #FDF9EF; border-radius: 10px; box-shadow: 0 8px 24px rgba(30,58,95,0.25); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45">
+      ${pontos.length ? pontos.map(([n, p]) => `<div><b>${h(n)}</b><br><span style="color: #D7E2EE">${h(p)}</span></div>`).join('') : '<span style="color: #D7E2EE">Nenhum ponto anotado ainda.</span>'}
+      <a href="/painel/config?aba=envios" style="font-size: 12px; color: #F5CE66">Editar em Configurações › Envios</a>
     </div></details>`;
 }
 
