@@ -189,7 +189,7 @@ async function gerarLink(id) {
       </div>
       <div data-v="avulso" hidden style="display: flex; flex-direction: column; gap: 12px">
         <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
-          <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 160px"><label for="lk-valor" style="font-size: 14px; font-weight: 600">Valor do desconto</label><input id="lk-valor" name="valor" inputmode="decimal" style="border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 12px 14px; font-family: inherit; font-size: 15px; color: #1E3A5F"></div>
+          <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 160px"><label for="lk-valor" id="lk-valor-lbl" style="font-size: 14px; font-weight: 600">Valor do desconto</label><input id="lk-valor" name="valor" inputmode="decimal" style="border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 12px 14px; font-family: inherit; font-size: 15px; color: #1E3A5F"></div>
           <div role="group" aria-label="Unidade" id="unid" style="display: flex; background: #FAF7EF; border: 1px solid #ECE6D8; border-radius: 10px; padding: 4px"></div>
         </div>
         <div role="radiogroup" aria-label="Vale para" style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px"><label style="display: flex; align-items: center; gap: 8px"><input type="radio" name="aplica_em" value="primeiro_mes" checked style="width: 18px; height: 18px; accent-color: #1E3A5F">Só o primeiro mês</label><label style="display: flex; align-items: center; gap: 8px"><input type="radio" name="aplica_em" value="todas" style="width: 18px; height: 18px; accent-color: #1E3A5F">Todas as mensalidades</label></div>
@@ -215,7 +215,9 @@ async function gerarLink(id) {
   const desenhar = () => {
     $('#descs', j.el).innerHTML = DESC.map(([v, n]) => `<button type="button" role="radio" aria-checked="${modo === v}" data-d="${v}" style="${modo === v ? 'border: 2px solid #1E3A5F; background: #EAF5FC; color: #1E3A5F;' : 'border: 1.5px solid #DCD3BF; background: #FFFFFF; color: #1E3A5F;'} flex: 1 1 140px; border-radius: 10px; padding: 11px 14px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">${n}</button>`).join('');
     $('#unid', j.el).innerHTML = [['percentual', '%'], ['valor', 'R$']].map(([v, n]) => `<button type="button" data-u="${v}" aria-pressed="${unidade === v}" style="border: 0; ${unidade === v ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F;'} padding: 9px 16px; border-radius: 7px; font-family: inherit; font-size: 14px; cursor: pointer">${n}</button>`).join('');
-    $$('[data-v]', j.el).forEach((el) => { el.hidden = el.dataset.v !== modo; });
+    $$('[data-v]', j.el).forEach((el) => { el.hidden = !(el.dataset.v === modo || (el.dataset.v === 'avulso' && modo === 'cupom')); });
+    $('#lk-valor-lbl', j.el).textContent = modo === 'cupom' ? 'Desconto a mais (opcional)' : 'Valor do desconto';
+    $('#lk-valor', j.el).placeholder = modo === 'cupom' ? 'Deixe vazio para só o cupom' : '';
     $$('[data-d]', j.el).forEach((b) => b.onclick = () => { modo = b.dataset.d; desenhar(); previa(); });
     $$('[data-u]', j.el).forEach((b) => b.onclick = () => { unidade = b.dataset.u; desenhar(); previa(); });
   };

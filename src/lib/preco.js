@@ -31,7 +31,7 @@ function descontoDe(tipo, valor, base) {
 }
 
 // totalMembros: quantidade total de membros (2 inclusos).
-// desconto: { tipo: 'valor'|'percentual', valor, aplica_em } — cupom ou desconto avulso.
+// desconto: { tipo: 'valor'|'percentual', valor, aplica_em, extra? } — cupom ou desconto avulso; extra = desconto a mais junto com o cupom.
 function calcular({ plano, extra }, totalMembros, promocao, desconto) {
   const extras = Math.max(0, totalMembros - 2);
   const cheio = r2(plano + extras * extra);
@@ -45,9 +45,14 @@ function calcular({ plano, extra }, totalMembros, promocao, desconto) {
     }
     v = r2(v - promo);
     let cup = 0;
-    if (desconto && (primeiro || desconto.aplica_em === 'todas')) cup = descontoDe(desconto.tipo, Number(desconto.valor), v);
+    if (desconto && desconto.tipo && (primeiro || desconto.aplica_em === 'todas')) cup = descontoDe(desconto.tipo, Number(desconto.valor), v);
     v = r2(v - cup);
-    return { valor: v, promocao: r2(promo), desconto: r2(cup) };
+    // Desconto a mais (dado pela equipe junto com o cupom): vale sobre o resultado depois do cupom.
+    const ex = desconto && desconto.extra;
+    let aMais = 0;
+    if (ex && (primeiro || ex.aplica_em === 'todas')) aMais = descontoDe(ex.tipo, Number(ex.valor), v);
+    v = r2(v - aMais);
+    return { valor: v, promocao: r2(promo), desconto: r2(cup + aMais) };
   };
   return { cheio, extras, primeira: mes(true), seguintes: mes(false) };
 }

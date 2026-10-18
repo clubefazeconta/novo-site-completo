@@ -112,6 +112,13 @@ async function previa(leadId, b) {
   if (b.desconto === 'cupom' && b.cupom_id) {
     const c = await one('SELECT * FROM cupons WHERE id = $1', [b.cupom_id]);
     if (c) desconto = { tipo: c.tipo_desconto, valor: c.valor, aplica_em: c.aplica_em, cupom_id: c.id };
+    // Desconto a mais junto com o cupom (opcional).
+    const v = numero(b.valor);
+    if (desconto && v > 0) {
+      const tipo = b.tipo === 'valor' ? 'valor' : 'percentual';
+      if (tipo === 'percentual') exigir(v <= 100, 'O desconto em % vai até 100.');
+      desconto.extra = { tipo, valor: v, aplica_em: b.aplica_em === 'todas' ? 'todas' : 'primeiro_mes' };
+    }
   } else if (b.desconto === 'avulso') {
     const v = numero(b.valor);
     exigir(v > 0, 'Informe o valor do desconto.');
@@ -132,10 +139,11 @@ router.post('/:id/link', rota(async (req, res) => {
   exigir(lead, 'Lead não encontrado ou já convertido.');
   const { calc, desconto } = await previa(lead.id, req.body);
   const token = 'L-' + crypto.randomBytes(6).toString('base64url');
+  // Com cupom, os campos de desconto guardam o desconto a mais (se houver); sem cupom, o desconto avulso.
+  const avulso = desconto && (desconto.cupom_id ? desconto.extra : desconto);
   await q(`INSERT INTO links_pagamento (token, tipo, lead_id, cupom_id, desconto_tipo, desconto_valor, desconto_aplica_em, expira_em)
            VALUES ($1, 'primeira', $2, $3, $4, $5, $6, now() + interval '7 days')`,
-  [token, lead.id, desconto?.cupom_id || null, desconto && !desconto.cupom_id ? desconto.tipo : null,
-    desconto && !desconto.cupom_id ? desconto.valor : null, desconto ? desconto.aplica_em : null]);
+  [token, lead.id, desconto?.cupom_id || null, avulso ? avulso.tipo : null, avulso ? avulso.valor : null, avulso ? avulso.aplica_em : null]);
   const base = `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
   const url = `${base}/carrinho/${token}`;
   const primeiroNome = lead.nome.split(' ')[0];

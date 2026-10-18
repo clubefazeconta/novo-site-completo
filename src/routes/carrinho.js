@@ -63,7 +63,12 @@ async function descontoPara(link, codigoCupom) {
   if (link) {
     if (link.cupom_id) {
       const c = await one('SELECT * FROM cupons WHERE id = $1', [link.cupom_id]);
-      if (c) return { desconto: { tipo: c.tipo_desconto, valor: c.valor, aplica_em: c.aplica_em }, cupom: c, rotulo: `Cupom ${c.codigo}` };
+      if (c) {
+        const desconto = { tipo: c.tipo_desconto, valor: c.valor, aplica_em: c.aplica_em };
+        // Desconto a mais dado pela equipe junto com o cupom.
+        if (link.desconto_tipo) desconto.extra = { tipo: link.desconto_tipo, valor: link.desconto_valor, aplica_em: link.desconto_aplica_em };
+        return { desconto, cupom: c, rotulo: `Cupom ${c.codigo}` };
+      }
     }
     if (link.desconto_tipo) {
       return { desconto: { tipo: link.desconto_tipo, valor: link.desconto_valor, aplica_em: link.desconto_aplica_em }, cupom: null, rotulo: 'Desconto especial' };
@@ -75,7 +80,8 @@ async function descontoPara(link, codigoCupom) {
   return { desconto: { tipo: c.tipo_desconto, valor: c.valor, aplica_em: c.aplica_em }, cupom: c, rotulo: `Cupom ${c.codigo}` };
 }
 
-const descTexto = (d) => `${d.tipo === 'percentual' ? `${Number(d.valor)}%` : `R$ ${Number(d.valor).toFixed(2).replace('.', ',')}`}${d.aplica_em === 'todas' ? ', todo mês' : ', só no 1º mês'}`;
+const descUm = (d) => `${d.tipo === 'percentual' ? `${Number(d.valor)}%` : `R$ ${Number(d.valor).toFixed(2).replace('.', ',')}`}${d.aplica_em === 'todas' ? ', todo mês' : ', só no 1º mês'}`;
+const descTexto = (d) => descUm(d) + (d.extra ? ` + desconto especial ${descUm(d.extra)}` : '');
 
 async function resumo(totalMembros, link, codigoCupom) {
   const [precos, promo, desc] = await Promise.all([precosAtuais(), promocaoAtiva(), descontoPara(link, codigoCupom)]);
