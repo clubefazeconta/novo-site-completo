@@ -236,7 +236,9 @@ router.post('/pagar', rota(async (req, res) => {
     res.json({ url: destino });
   } catch (err) {
     await q('UPDATE checkouts SET erro = $1 WHERE id = $2', [String(err.message).slice(0, 500), nosso.id]);
-    throw err;
+    console.error('checkout asaas:', err.message);
+    // A família vê uma mensagem simples; o detalhe do Asaas fica guardado no checkout.
+    throw new Erro('Não foi possível abrir a página de pagamento agora. Tente de novo em alguns minutos ou fale com a gente pelo WhatsApp.', 502);
   }
 }));
 
