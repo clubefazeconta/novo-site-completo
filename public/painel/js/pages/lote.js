@@ -40,7 +40,10 @@ function resumoHtml(r, box) {
   const cel = (lbl, val, primeiro) => `<div style="padding: 14px 18px; display: flex; flex-direction: column; gap: 4px;${primeiro ? '' : ' border-left: 1px solid #F0EBDF;'}"><span class="lt-lbl">${lbl}</span><b style="font-size: 15px">${val}</b></div>`;
   return [
     cel('Atividades', `${r.atividades}× ${h(box.atividade || box.rotulo)}`, true),
-    cel('Kits por membro', `${kits} <span style="font-weight: 500; color: #4A5D78">· ${r.kits.f} F · ${r.kits.m} M · ${r.kits.n} N</span>`),
+    cel('Kits por membro', `${kits} ${kits === 1 ? 'membro' : 'membros'}<span style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; font-size: 12px">${[
+      [r.kits.f, 'F', 'background: #FCE4EC; color: #A23A62;', 'feminino'], [r.kits.m, 'M', 'background: #E1EFFB; color: #2A5F8E;', 'masculino'], [r.kits.n, 'N', 'background: #EDEBE6; color: #55525F;', 'prefiro não responder'],
+      [r.kits.adultos, 'A', 'background: #FBEFC9; color: #6B4E00;', 'adultos'], [r.kits.criancas, 'C', 'background: #E3F2EA; color: #24704B;', 'crianças'],
+    ].map(([n, l, cor, t], i) => `<span title="${n} ${t}" style="${cor} padding: 1px 8px; border-radius: 6px; font-weight: 600;${i === 3 ? ' margin-left: 6px;' : ''}">${n} ${l}</span>`).join('')}</span>`),
     cel('Diários', diarios.length ? diarios.map(([c, n]) => `${n} ${h(c.toLowerCase())}`).join(', ') : '<span style="font-weight: 500; color: #6B7A90">Nenhum</span>'),
     cel('Fotos', '<span style="font-weight: 500; color: #6B7A90">Nenhuma</span>'),
     cel('Aniversários', r.aniversarios ? `${r.aniversarios} no mês` : '<span style="font-weight: 500; color: #6B7A90">Nenhum</span>'),
