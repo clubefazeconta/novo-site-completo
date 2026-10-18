@@ -1,4 +1,4 @@
-import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, dinheiro, dataBR, lerForm, params, pessoa, opcoesGenero, idade, ICONE, copiar, hojeISO } from '/painel/js/core.js';
+import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, dinheiro, dataBR, lerForm, params, pessoa, opcoesGenero, idade, ICONE, copiar, hojeISO, debounce } from '/painel/js/core.js';
 
 const main = montarPagina('assinantes', 'Ficha da assinatura');
 const { id } = params();
@@ -57,10 +57,10 @@ async function carregar() {
         <span style="font-size: 14px; color: #4A5D78"><a href="/painel/assinante?id=${a.assinante_id}" style="font-weight: 600">${h(a.nome)} · ${h(a.assinante_codigo)}</a> · desde ${dataBR(a.criado_em, true)}${a.dia_pagamento ? ` · pagamento todo dia ${a.dia_pagamento}` : ''} · ${dinheiro(a.valor_mensal)}/mês<br><span style="font-size: 13px; color: #6B7A90">Assinatura no Asaas: <span style="font-family: ui-monospace, monospace; color: #1E3A5F">${h(a.asaas_assinatura_id || 'não vinculada')}</span>${a.asaas_assinatura_id?.startsWith('sub_') ? ` <a href="${a.asaas_web}/subscription/show/${encodeURIComponent(a.asaas_assinatura_id)}" target="_blank" rel="noopener" style="font-size: 12px">abrir no Asaas</a>` : ''}${a.origem === 'existente' ? ' · cadastrada como assinante existente' : ''}</span></span>
       </div>
       <div style="display: flex; flex-wrap: wrap; gap: 8px">
-        ${cancelada ? '<button type="button" class="fc-btn" id="reativar">Reativar</button>' : '<button type="button" class="fc-btn" id="link">Gerar link de pagamento</button><button type="button" class="fc-btn" id="cancelar" style="border-color: #C24E2E; color: #9A3A1E">Cancelar assinatura</button>'}
+        ${cancelada ? `<button type="button" class="fc-btn" id="reativar">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Gerar link de reativação' : 'Reativar'}</button>` : '<button type="button" class="fc-btn" id="link">Gerar link de pagamento</button><button type="button" class="fc-btn" id="cancelar" style="border-color: #C24E2E; color: #9A3A1E">Cancelar assinatura</button>'}
       </div>
     </section>
-    <span style="font-size: 12px; color: #6B7A90; margin-top: -8px">${cancelada ? `Cancelada em ${dataBR(a.cancelada_em, true)}${a.motivo_cancelamento ? ` · motivo: ${h(a.motivo_cancelamento)}` : ''}. Ao reativar, a jornada e o ciclo do diário continuam de onde pararam.` : 'Quando a assinatura está cancelada, o botão vira "Reativar". A jornada e o ciclo do diário continuam de onde pararam.'}</span>
+    <span style="font-size: 12px; color: #6B7A90; margin-top: -8px">${cancelada ? `Cancelada em ${dataBR(a.cancelada_em, true)}${a.motivo_cancelamento ? ` · motivo: ${h(a.motivo_cancelamento)}` : ''}. ${a.asaas_assinatura_id?.startsWith('sub_') ? ' Para reativar, gere o link: a família paga de novo e a assinatura volta sozinha.' : ''} Ao reativar, a jornada e o ciclo do diário continuam de onde pararam.` : 'Quando a assinatura está cancelada, o botão vira "Reativar". A jornada e o ciclo do diário continuam de onde pararam.'}</span>
 
     <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
       <div style="flex: 1 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
@@ -152,7 +152,7 @@ async function carregar() {
     $('#ok', j.el).onclick = async () => { try { await api(`/assinaturas/${id}/cancelar`, { metodo: 'POST', corpo: lerForm(j.el) }); j.fechar(); avisar(noAsaas ? 'Assinatura cancelada aqui e no Asaas' : 'Assinatura cancelada'); carregar(); } catch (e) { avisar(e.message, true); } };
   });
   $('#reativar')?.addEventListener('click', async () => {
-    if (noAsaas) return confirmar(`Reativar ${a.codigo}`, 'Essa assinatura foi encerrada no Asaas ao cancelar. Para reativar, a família precisa pagar de novo pelo <b>link de reativação</b> (em construção). A jornada e o ciclo do diário continuam de onde pararam.', 'Entendi');
+    if (noAsaas) return linkReativacao(a);
     if (!(await confirmar(`Reativar ${a.codigo}?`, 'A jornada e o ciclo do diário continuam de onde pararam.', 'Reativar'))) return;
     try { await api(`/assinaturas/${id}/reativar`, { metodo: 'POST' }); avisar('Assinatura reativada'); carregar(); } catch (e) { avisar(e.message, true); }
   });
@@ -217,6 +217,79 @@ async function carregar() {
     });
     j.el.querySelector('.modal')?.style.setProperty('max-width', '520px');
   });
+}
+
+// Link de reativação: a família paga de novo pela página segura do Asaas e a mesma assinatura volta a ficar ativa.
+async function linkReativacao(a) {
+  const cuponsR = await api('/config/cupons?pagina=1');
+  const cupons = cuponsR.itens.filter((c) => c.status === 'ativo');
+  let modo = 'nenhum';
+  let unidade = 'percentual';
+  const DESC = [['nenhum', 'Preço atual, sem desconto'], ['cupom', 'Cupom cadastrado'], ['avulso', 'Desconto avulso'], ['manter', `Manter valor anterior (${dinheiro(a.valor_mensal)})`]];
+  const CAMPO_L = 'border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 12px 14px; font-family: inherit; font-size: 15px; color: #1E3A5F; background: #FFFFFF';
+  const j = abrirJanela({
+    titulo: `Reativar ${a.codigo}`,
+    subtitulo: `${h(a.nome)} · ${a.membros.length} membros`,
+    conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A5D78">A família paga de novo pela página segura do Asaas e a assinatura volta a ficar ativa, com a jornada e o diário de onde pararam. Confira membros, endereço e cor do diário antes de gerar.</p>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span id="rv-desc" style="font-size: 14px; font-weight: 600">Valor</span>
+        <div role="radiogroup" aria-labelledby="rv-desc" id="descs" style="display: flex; flex-wrap: wrap; gap: 8px"></div>
+      </div>
+      <div data-v="cupom" hidden style="display: flex; flex-direction: column; gap: 6px">
+        <label for="rv-cupom" style="font-size: 14px; font-weight: 600">Cupom</label>
+        <select id="rv-cupom" name="cupom_id" style="${CAMPO_L}">${cupons.map((c) => `<option value="${c.id}">${h(c.codigo)} · ${c.tipo_desconto === 'percentual' ? Number(c.valor) + '%' : dinheiro(c.valor)} ${c.aplica_em === 'todas' ? 'em todas' : 'no 1º mês'}</option>`).join('') || '<option value="">Nenhum cupom ativo</option>'}</select>
+      </div>
+      <div data-v="avulso" hidden style="display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+          <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 160px"><label for="rv-valor" style="font-size: 14px; font-weight: 600">Valor do desconto</label><input id="rv-valor" name="valor" inputmode="decimal" style="${CAMPO_L}"></div>
+          <div role="group" aria-label="Unidade" id="unid" style="display: flex; background: #FAF7EF; border: 1px solid #ECE6D8; border-radius: 10px; padding: 4px"></div>
+        </div>
+        <div role="radiogroup" aria-label="Vale para" style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px"><label style="display: flex; align-items: center; gap: 8px"><input type="radio" name="aplica_em" value="primeiro_mes" checked style="width: 18px; height: 18px; accent-color: #1E3A5F">Só o primeiro mês</label><label style="display: flex; align-items: center; gap: 8px"><input type="radio" name="aplica_em" value="todas" style="width: 18px; height: 18px; accent-color: #1E3A5F">Todas as mensalidades</label></div>
+      </div>
+      <div id="valores" style="background: #FAF7EF; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 14px"></div>
+      <div id="pronto" hidden style="display: flex; flex-direction: column; gap: 8px"></div>`,
+    rodape: `<button type="button" data-fechar style="border: 1px solid #DCD3BF; background: #FFFFFF; color: #1E3A5F; padding: 11px 18px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Fechar</button>
+      <button type="button" id="gerar" style="border: 0; background: #F47C5A; color: #1E3A5F; padding: 11px 20px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Gerar link</button>`,
+  });
+  $$('[data-fechar]', j.el).forEach((x) => x.addEventListener('click', j.fechar));
+  const corpo = () => {
+    const d = { desconto: modo, tipo: unidade };
+    $$('[name]', j.el).forEach((el) => { if (el.type === 'radio') { if (el.checked) d[el.name] = el.value; } else d[el.name] = el.value; });
+    return d;
+  };
+  const previa = debounce(async () => {
+    try {
+      const c = await api(`/assinaturas/${a.id}/reativacao/previa`, { metodo: 'POST', corpo: corpo() });
+      $('#valores', j.el).innerHTML = `<div style="display: flex; justify-content: space-between"><span>Primeira mensalidade</span><b>${dinheiro(c.primeira.valor)}</b></div>
+        <div style="display: flex; justify-content: space-between; color: #4A5D78"><span>Depois, todo mês</span><span>${dinheiro(c.seguintes.valor)}</span></div>
+        <div style="display: flex; justify-content: space-between; color: #6B7A90; font-size: 13px"><span>Antes de cancelar pagava</span><span>${dinheiro(c.valor_anterior)}</span></div>`;
+    } catch (e) { $('#valores', j.el).innerHTML = `<span style="color: #6B7A90">${h(e.message)}</span>`; }
+  }, 250);
+  const desenhar = () => {
+    $('#descs', j.el).innerHTML = DESC.map(([v, n]) => `<button type="button" role="radio" aria-checked="${modo === v}" data-d="${v}" style="${modo === v ? 'border: 2px solid #1E3A5F; background: #EAF5FC; color: #1E3A5F;' : 'border: 1.5px solid #DCD3BF; background: #FFFFFF; color: #1E3A5F;'} flex: 1 1 180px; border-radius: 10px; padding: 11px 14px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">${n}</button>`).join('');
+    $('#unid', j.el).innerHTML = [['percentual', '%'], ['valor', 'R$']].map(([v, n]) => `<button type="button" data-u="${v}" aria-pressed="${unidade === v}" style="border: 0; ${unidade === v ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F;'} padding: 9px 16px; border-radius: 7px; font-family: inherit; font-size: 14px; cursor: pointer">${n}</button>`).join('');
+    $$('[data-v]', j.el).forEach((el) => { el.hidden = el.dataset.v !== modo; });
+    $$('[data-d]', j.el).forEach((b) => b.onclick = () => { modo = b.dataset.d; desenhar(); previa(); });
+    $$('[data-u]', j.el).forEach((b) => b.onclick = () => { unidade = b.dataset.u; desenhar(); previa(); });
+  };
+  desenhar();
+  j.el.addEventListener('input', previa);
+  j.el.addEventListener('change', previa);
+  previa();
+  $('#gerar', j.el).onclick = async () => {
+    try {
+      const r = await api(`/assinaturas/${a.id}/reativacao/link`, { metodo: 'POST', corpo: corpo() });
+      const p = $('#pronto', j.el);
+      p.hidden = false;
+      p.innerHTML = `<span style="font-size: 14px; font-weight: 600">Link gerado · vale 7 dias</span>
+        <div style="display: flex; gap: 8px"><input aria-label="Link de reativação" readonly value="${h(r.url)}" style="flex: 1 1 auto; min-width: 0; border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 11px 12px; font-family: ui-monospace, monospace; font-size: 13px; color: #1E3A5F; background: #FAF7EF"><button type="button" id="cl" style="border: 1.5px solid #1E3A5F; background: #FFFFFF; color: #1E3A5F; padding: 10px 14px; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Copiar link</button></div>
+        <button type="button" id="cw" style="align-self: flex-start; border: 0; background: #1E3A5F; color: #FDF9EF; padding: 10px 16px; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Copiar mensagem para o WhatsApp</button>
+        <span style="font-size: 12px; color: #6B7A90">Quando a família pagar, a assinatura volta para Ativa sozinha.</span>`;
+      $('#cl', j.el).onclick = () => copiar(r.url, 'Link copiado');
+      $('#cw', j.el).onclick = () => copiar(r.mensagem, 'Mensagem copiada');
+      $('#gerar', j.el).hidden = true;
+    } catch (e) { avisar(e.message, true); }
+  };
 }
 
 carregar().catch((e) => avisar(e.message, true));

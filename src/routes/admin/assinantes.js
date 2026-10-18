@@ -1,6 +1,6 @@
 // Assinantes (a pessoa, C1001) e assinaturas (A1001): listas, fichas e edições.
-// Observação: a sincronização com o Asaas (valor, cancelamento, busca da assinatura existente)
-// entra na etapa do Asaas. Por enquanto estas rotas mudam só o nosso banco.
+// Cancelar também cancela no Asaas; reativar uma assinatura encerrada lá é pelo link de reativação.
+const crypto = require('crypto');
 const express = require('express');
 const { q, one, many, tx } = require('../../db');
 const { rota, Erro, exigir, texto, numero, data, paginacao, soDigitos, cpfValido } = require('../../lib/util');
@@ -8,6 +8,7 @@ const { rota, Erro, exigir, texto, numero, data, paginacao, soDigitos, cpfValido
 const asaas = require('../../lib/asaas');
 const { ambienteDeLeitura, painelWeb } = asaas;
 const { puxarCobrancas } = require('../../lib/cobrancas');
+const { precosAtuais, promocaoAtiva, calcular } = require('../../lib/preco');
 
 const router = express.Router();
 
@@ -143,8 +144,8 @@ router.get('/asaas/diagnostico', rota(async (req, res) => {
       payload->'payment'->>'id' AS cobranca, payload->'payment'->>'subscription' AS assinatura_asaas, payload->'payment'->>'status' AS status,
       payload->'checkout'->>'id' AS checkout
     FROM eventos_asaas ORDER BY id DESC LIMIT 30`);
-  const checkouts = await many(`SELECT c.id, c.modo, c.asaas_checkout_id, c.asaas_assinatura_id, c.ambiente, c.criado_em, c.pago_em, c.assinatura_id, c.erro, l.nome
-    FROM checkouts c JOIN leads l ON l.id = c.lead_id ORDER BY c.id DESC LIMIT 10`);
+  const checkouts = await many(`SELECT c.id, c.modo, c.asaas_checkout_id, c.asaas_assinatura_id, c.ambiente, c.criado_em, c.pago_em, c.assinatura_id, c.reativa_assinatura_id, c.erro, l.nome
+    FROM checkouts c LEFT JOIN leads l ON l.id = c.lead_id ORDER BY c.id DESC LIMIT 10`);
   res.json({ eventos, checkouts });
 }));
 
@@ -270,6 +271,56 @@ router.post('/assinaturas/:id/reativar', rota(async (req, res) => {
   // A jornada e o ciclo do diário continuam de onde pararam.
   await q(`UPDATE assinaturas SET status = 'ativa', cancelada_em = NULL, motivo_cancelamento = NULL, atualizado_em = now() WHERE id = $1`, [a.id]);
   res.json({ ok: true });
+}));
+
+// ---------- Link de reativação ----------
+// Preço atual (como assinatura nova) com cupom ou desconto avulso, ou "manter valor anterior".
+async function previaReativacao(a, b) {
+  const totalMembros = (await one('SELECT count(*)::int AS n FROM membros WHERE assinatura_id = $1', [a.id])).n;
+  if (b.desconto === 'manter') {
+    const v = Number(a.valor_mensal);
+    return { calc: { cheio: v, extras: Math.max(0, totalMembros - 2), primeira: { valor: v, promocao: 0, desconto: 0 }, seguintes: { valor: v, promocao: 0, desconto: 0 } }, desconto: null, manter: true, promo: null };
+  }
+  let desconto = null;
+  if (b.desconto === 'cupom' && b.cupom_id) {
+    const c = await one('SELECT * FROM cupons WHERE id = $1', [b.cupom_id]);
+    if (c) desconto = { tipo: c.tipo_desconto, valor: c.valor, aplica_em: c.aplica_em, cupom_id: c.id };
+  } else if (b.desconto === 'avulso') {
+    const v = numero(b.valor);
+    exigir(v > 0, 'Informe o valor do desconto.');
+    const tipo = b.tipo === 'valor' ? 'valor' : 'percentual';
+    if (tipo === 'percentual') exigir(v <= 100, 'O desconto em % vai até 100.');
+    desconto = { tipo, valor: v, aplica_em: b.aplica_em === 'todas' ? 'todas' : 'primeiro_mes' };
+  }
+  const promo = await promocaoAtiva();
+  return { calc: calcular(await precosAtuais(), Math.max(2, totalMembros), promo, desconto), desconto, manter: false, promo };
+}
+
+async function assinaturaParaReativar(id) {
+  const a = await one(`SELECT a.*, s.nome FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id WHERE a.id = $1`, [id]);
+  exigir(a, 'Assinatura não encontrada.');
+  exigir(a.status === 'cancelada', 'Só dá para gerar link de reativação de uma assinatura cancelada.');
+  return a;
+}
+
+router.post('/assinaturas/:id/reativacao/previa', rota(async (req, res) => {
+  const a = await assinaturaParaReativar(req.params.id);
+  res.json({ ...(await previaReativacao(a, req.body || {})).calc, valor_anterior: Number(a.valor_mensal) });
+}));
+
+router.post('/assinaturas/:id/reativacao/link', rota(async (req, res) => {
+  const a = await assinaturaParaReativar(req.params.id);
+  exigir(a.cep && a.rua, 'Preencha o endereço da assinatura antes de gerar o link.');
+  const { calc, desconto, manter } = await previaReativacao(a, req.body || {});
+  exigir(calc.primeira.valor > 0, 'O valor da mensalidade ficou zerado.');
+  const token = 'R-' + crypto.randomBytes(6).toString('base64url');
+  await q(`INSERT INTO links_pagamento (token, tipo, assinatura_id, cupom_id, desconto_tipo, desconto_valor, desconto_aplica_em, valor_fixo, expira_em)
+           VALUES ($1, 'reativacao', $2, $3, $4, $5, $6, $7, now() + interval '7 days')`,
+  [token, a.id, desconto?.cupom_id || null, desconto && !desconto.cupom_id ? desconto.tipo : null,
+    desconto && !desconto.cupom_id ? desconto.valor : null, desconto ? desconto.aplica_em : null, manter ? a.valor_mensal : null]);
+  const base = `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
+  const url = `${base}/reativar/${token}`;
+  res.json({ url, calc, mensagem: `Oi, ${a.nome.split(' ')[0]}! Seu link para reativar a assinatura da Faz&Conta: ${url}` });
 }));
 
 // ---------- Cadastrar assinante que já existe (já assina e paga pelo Asaas) ----------

@@ -16,6 +16,7 @@ app.use('/painel', express.static(path.join(__dirname, 'public/painel'), { exten
 app.use('/assets', express.static(path.join(__dirname, 'public/assets')));
 app.use('/site', express.static(path.join(__dirname, 'public/site')));
 app.get(['/carrinho', '/carrinho/:token'], (req, res) => res.sendFile(path.join(__dirname, 'public/site/carrinho.html')));
+app.get('/reativar/:token', (req, res) => res.sendFile(path.join(__dirname, 'public/site/reativar.html')));
 app.get('/obrigado', (req, res) => res.sendFile(path.join(__dirname, 'public/site/obrigado.html')));
 app.use('/images', express.static(path.join(__dirname, 'public/images')));
 

@@ -45,6 +45,35 @@ async function converter(ck, sub, pagamento, ambiente) {
   });
 }
 
+// Reativação: a mesma assinatura volta a ficar ativa com a nova assinatura do Asaas.
+// A jornada e o ciclo do diário continuam de onde pararam (proxima_box_numero e meses_pagos não mudam).
+async function reativar(ck, sub, pagamento, ambiente) {
+  return tx(async (db) => {
+    const atual = await db.one('SELECT * FROM checkouts WHERE id = $1 FOR UPDATE', [ck.id]);
+    if (atual.assinatura_id) return db.one('SELECT * FROM assinaturas WHERE id = $1', [atual.assinatura_id]);
+    const link = ck.link_id ? await db.one('SELECT * FROM links_pagamento WHERE id = $1', [ck.link_id]) : null;
+    const pagoEm = pagamento.clientPaymentDate || pagamento.paymentDate || new Date().toISOString().slice(0, 10);
+    const manter = !!link?.valor_fixo;
+    const a = await db.one(`UPDATE assinaturas SET status = 'ativa', cancelada_em = NULL, motivo_cancelamento = NULL,
+        asaas_assinatura_id = $2, asaas_ambiente = $3, dia_pagamento = $4, valor_mensal = $5,
+        cupom_id = CASE WHEN $6 THEN cupom_id ELSE $7 END,
+        promocao_id = CASE WHEN $6 THEN promocao_id ELSE $8 END,
+        regra_comissao = CASE WHEN $6 THEN regra_comissao ELSE $9::jsonb END,
+        observacoes = concat_ws(E'\n', observacoes, $10::text), atualizado_em = now()
+      WHERE id = $1 RETURNING *`,
+    [ck.reativa_assinatura_id, sub.id, ambiente, Number(String(pagoEm).slice(8, 10)), ck.valor_seguintes,
+      manter, ck.cupom_id, ck.promocao_id, await regraComissao(db, ck.cupom_id),
+      `Reativada em ${String(pagoEm).split('-').reverse().join('/')} pelo link de reativação${manter ? ' (valor anterior mantido)' : ''}.`]);
+    if (sub.customer) await db.q('UPDATE assinantes SET asaas_cliente_id = $1, atualizado_em = now() WHERE id = $2', [sub.customer, a.assinante_id]);
+    await db.q('UPDATE checkouts SET pago_em = now(), assinatura_id = $1 WHERE id = $2', [a.id, ck.id]);
+    if (ck.link_id) await db.q('UPDATE links_pagamento SET pago_em = now() WHERE id = $1', [ck.link_id]);
+    return a;
+  });
+}
+
+const concluir = (ck, sub, pagamento, ambiente) => (ck.reativa_assinatura_id
+  ? reativar(ck, sub, pagamento, ambiente) : converter(ck, sub, pagamento, ambiente));
+
 // Primeira mensalidade com desconto só no 1º mês: as próximas passam a ter o valor cheio combinado.
 async function ajustarValorSeguinte(ck, sub, c) {
   if (Number(ck.valor_seguintes) === Number(ck.valor_primeira)) return;
@@ -68,7 +97,7 @@ async function processarEvento(evento) {
     // Assinatura criada direto (carrinho de teste pela fatura).
     if (!ck) ck = await one('SELECT * FROM checkouts WHERE asaas_assinatura_id = $1 AND ambiente = $2', [sub.id, ambiente]);
     if (!ck) return 'assinatura de fora do sistema';
-    a = await converter(ck, sub, pagamento, ambiente);
+    a = await concluir(ck, sub, pagamento, ambiente);
     try {
       await ajustarValorSeguinte(ck, sub, c);
     } catch (err) {
@@ -92,11 +121,13 @@ async function verificarCheckout(ck) {
     const pagamentos = (await asaas.get('/payments', { subscription: sub.id, limit: 20 }, c)).data || [];
     const pago = pagamentos.find((p) => PAGO_STATUS.includes(p.status));
     if (!pago) return null;
-    const a = await converter(ck, sub, pago, ck.ambiente);
+    const a = await concluir(ck, sub, pago, ck.ambiente);
     await puxarCobrancas(a.id);
     return a;
   }
-  const l = await one('SELECT cpf FROM leads WHERE id = $1', [ck.lead_id]);
+  const l = ck.lead_id
+    ? await one('SELECT cpf FROM leads WHERE id = $1', [ck.lead_id])
+    : await one('SELECT s.cpf FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id WHERE a.id = $1', [ck.reativa_assinatura_id]);
   if (!l) return null;
   const clientes = (await asaas.get('/customers', { cpfCnpj: l.cpf, limit: 10 }, c)).data || [];
   for (const cli of clientes) {
@@ -106,7 +137,7 @@ async function verificarCheckout(ck) {
     const pagamentos = (await asaas.get('/payments', { subscription: sub.id, limit: 20 }, c)).data || [];
     const pago = pagamentos.find((p) => PAGO_STATUS.includes(p.status));
     if (!pago) return null;
-    const a = await converter(ck, sub, pago, ck.ambiente);
+    const a = await concluir(ck, sub, pago, ck.ambiente);
     try { await ajustarValorSeguinte(ck, sub, c); } catch (err) {
       await q(`UPDATE assinaturas SET observacoes = concat_ws(E'\\n', observacoes, $1) WHERE id = $2`,
         [`Atenção: não foi possível ajustar no Asaas o valor das próximas mensalidades para R$ ${Number(ck.valor_seguintes).toFixed(2)} (${err.message}).`, a.id]);

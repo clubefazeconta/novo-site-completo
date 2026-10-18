@@ -195,6 +195,36 @@ router.put('/endereco', rota(async (req, res) => {
   res.json({ ok: true });
 }));
 
+const baseSite = (req) => process.env.SITE_URL || `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
+const ambienteCobranca = async () => ((await one(`SELECT valor FROM configuracoes WHERE chave = 'asaas_ambiente_cobranca'`))?.valor === 'producao' ? 'producao' : 'sandbox');
+
+// Cria a página segura de pagamento no Asaas (assinatura mensal no cartão) e devolve o endereço dela.
+async function abrirCheckout({ nosso, ambiente, base, voltar, total, valor, cliente, endereco: e }) {
+  const ck = await asaas.post('/checkouts', {
+    billingTypes: ['CREDIT_CARD'],
+    chargeTypes: ['RECURRENT'],
+    minutesToExpire: 120,
+    externalReference: `checkout-${nosso.id}`,
+    callback: { successUrl: `${base}/obrigado?c=${nosso.id}`, cancelUrl: voltar, expiredUrl: voltar },
+    items: [{ name: 'Assinatura Faz&Conta', description: `Box mensal · ${total} membros`, quantity: 1, value: valor, imageBase64: IMAGEM_PRODUTO }],
+    subscription: { cycle: 'MONTHLY', nextDueDate: hojeISO() },
+    customerData: {
+      name: cliente.nome, cpfCnpj: cliente.cpf, email: cliente.email, phone: cliente.whatsapp,
+      address: e.rua, ...(/^\d+$/.test(e.numero || '') ? { addressNumber: Number(e.numero) } : {}),
+      complement: e.complemento || undefined, province: e.bairro, postalCode: e.cep,
+    },
+  }, asaas.cfg(ambiente));
+  await q('UPDATE checkouts SET asaas_checkout_id = $1 WHERE id = $2', [ck.id, nosso.id]);
+  return ck.link || (ambiente === 'producao' ? `https://asaas.com/checkoutSession/show?id=${ck.id}` : `https://sandbox.asaas.com/checkoutSession/show?id=${ck.id}`);
+}
+
+async function falhaCheckout(nosso, err) {
+  await q('UPDATE checkouts SET erro = $1 WHERE id = $2', [String(err.message).slice(0, 500), nosso.id]);
+  console.error('checkout asaas:', err.message);
+  // A família vê uma mensagem simples; o detalhe do Asaas fica guardado no checkout.
+  throw new Erro('Não foi possível abrir a página de pagamento agora. Tente de novo em alguns minutos ou fale com a gente pelo WhatsApp.', 502);
+}
+
 // ---------- Etapa 4: página segura do Asaas ----------
 router.post('/pagar', rota(async (req, res) => {
   limitar(req, 20);
@@ -206,40 +236,69 @@ router.post('/pagar', rota(async (req, res) => {
   const r = await resumo(total, link, link ? null : (texto(req.body.cupom, 40) || l.cupom_codigo));
   exigir(r.calc.primeira.valor > 0, 'Valor inválido. Fale com a gente pelo WhatsApp.');
 
-  const ambiente = (await one(`SELECT valor FROM configuracoes WHERE chave = 'asaas_ambiente_cobranca'`))?.valor === 'producao' ? 'producao' : 'sandbox';
-  const c = asaas.cfg(ambiente);
+  const ambiente = await ambienteCobranca();
+  asaas.cfg(ambiente);
   const nosso = await one(`INSERT INTO checkouts (ambiente, lead_id, link_id, cupom_id, promocao_id, desconto, total_membros, valor_primeira, valor_seguintes)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
   [ambiente, l.id, link?.id || null, r.cupom?.id || null, r.promo?.id || null, r.desconto ? JSON.stringify(r.desconto) : null,
     total, r.calc.primeira.valor, r.calc.seguintes.valor]);
 
-  const base = process.env.SITE_URL || `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
-  const e = l.endereco;
+  const base = baseSite(req);
   const voltar = link ? `${base}/carrinho/${link.token}` : `${base}/carrinho`;
 
   try {
-    const ck = await asaas.post('/checkouts', {
-      billingTypes: ['CREDIT_CARD'],
-      chargeTypes: ['RECURRENT'],
-      minutesToExpire: 120,
-      externalReference: `checkout-${nosso.id}`,
-      callback: { successUrl: `${base}/obrigado?c=${nosso.id}`, cancelUrl: voltar, expiredUrl: voltar },
-      items: [{ name: 'Assinatura Faz&Conta', description: `Box mensal · ${total} membros`, quantity: 1, value: r.calc.primeira.valor, imageBase64: IMAGEM_PRODUTO }],
-      subscription: { cycle: 'MONTHLY', nextDueDate: hojeISO() },
-      customerData: {
-        name: l.nome, cpfCnpj: l.cpf, email: l.email, phone: l.whatsapp,
-        address: e.rua, ...(/^\d+$/.test(e.numero || '') ? { addressNumber: Number(e.numero) } : {}),
-        complement: e.complemento || undefined, province: e.bairro, postalCode: e.cep,
-      },
-    }, c);
-    await q('UPDATE checkouts SET asaas_checkout_id = $1 WHERE id = $2', [ck.id, nosso.id]);
-    const destino = ck.link || (ambiente === 'producao' ? `https://asaas.com/checkoutSession/show?id=${ck.id}` : `https://sandbox.asaas.com/checkoutSession/show?id=${ck.id}`);
-    res.json({ url: destino });
+    res.json({ url: await abrirCheckout({ nosso, ambiente, base, voltar, total, valor: r.calc.primeira.valor, cliente: l, endereco: l.endereco }) });
   } catch (err) {
-    await q('UPDATE checkouts SET erro = $1 WHERE id = $2', [String(err.message).slice(0, 500), nosso.id]);
-    console.error('checkout asaas:', err.message);
-    // A família vê uma mensagem simples; o detalhe do Asaas fica guardado no checkout.
-    throw new Erro('Não foi possível abrir a página de pagamento agora. Tente de novo em alguns minutos ou fale com a gente pelo WhatsApp.', 502);
+    await falhaCheckout(nosso, err);
+  }
+}));
+
+// ---------- Reativação: link gerado na ficha de uma assinatura cancelada ----------
+async function linkReativacao(token) {
+  const link = await one(`SELECT * FROM links_pagamento WHERE token = $1 AND tipo = 'reativacao'`, [texto(token, 60)]);
+  exigir(link, 'Link não encontrado.');
+  const a = await one(`SELECT a.*, s.nome, s.cpf, s.email, s.whatsapp, cd.nome AS cor_nome
+    FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id LEFT JOIN cores_diario cd ON cd.id = a.cor_diario_id WHERE a.id = $1`, [link.assinatura_id]);
+  exigir(a, 'Assinatura não encontrada.');
+  let situacao = 'ok';
+  if (link.pago_em) situacao = 'pago';
+  else if (a.status !== 'cancelada') situacao = 'ativa';
+  else if (new Date(link.expira_em) < new Date()) situacao = 'vencido';
+  const membros = await many('SELECT nome, nascimento, genero, tipo FROM membros WHERE assinatura_id = $1 ORDER BY ordem, id', [a.id]);
+  const r = link.valor_fixo
+    ? { calc: { primeira: { valor: Number(link.valor_fixo) }, seguintes: { valor: Number(link.valor_fixo) } }, cupom: null, promo: null, desconto: null, publico: { primeira: Number(link.valor_fixo), seguintes: Number(link.valor_fixo), manter: true } }
+    : await resumo(membros.length, link, null);
+  return { link, a, membros, r, situacao };
+}
+
+router.get('/reativar/:token', rota(async (req, res) => {
+  const { a, membros, r, situacao } = await linkReativacao(req.params.token);
+  if (situacao !== 'ok') return res.json({ situacao });
+  res.json({
+    situacao, nome: a.nome, codigo: a.codigo, cor: a.cor_nome,
+    membros: membros.map((m) => ({ nome: m.nome, idade: idade(m.nascimento), tipo: m.tipo })),
+    endereco: { rua: a.rua, numero: a.numero, complemento: a.complemento, bairro: a.bairro, cidade: a.cidade, uf: a.uf, cep: a.cep },
+    valores: r.publico,
+  });
+}));
+
+router.post('/reativar/:token/pagar', rota(async (req, res) => {
+  limitar(req, 20);
+  const { link, a, membros, r, situacao } = await linkReativacao(req.params.token);
+  if (situacao === 'pago' || situacao === 'ativa') throw new Erro('Essa assinatura já foi reativada.', 410);
+  if (situacao === 'vencido') throw new Erro('Esse link venceu. Peça um novo para a equipe Faz&Conta.', 410);
+  exigir(r.calc.primeira.valor > 0, 'Valor inválido. Fale com a gente pelo WhatsApp.');
+  const ambiente = await ambienteCobranca();
+  asaas.cfg(ambiente);
+  const nosso = await one(`INSERT INTO checkouts (ambiente, reativa_assinatura_id, link_id, cupom_id, promocao_id, desconto, total_membros, valor_primeira, valor_seguintes)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+  [ambiente, a.id, link.id, r.cupom?.id || null, r.promo?.id || null, r.desconto ? JSON.stringify(r.desconto) : null,
+    membros.length, r.calc.primeira.valor, r.calc.seguintes.valor]);
+  const base = baseSite(req);
+  try {
+    res.json({ url: await abrirCheckout({ nosso, ambiente, base, voltar: `${base}/reativar/${link.token}`, total: membros.length, valor: r.calc.primeira.valor, cliente: a, endereco: a }) });
+  } catch (err) {
+    await falhaCheckout(nosso, err);
   }
 }));
 
@@ -250,7 +309,10 @@ router.get('/obrigado/:id', rota(async (req, res) => {
   if (!ck.pago_em) {
     try { await require('../lib/conversao').verificarCheckout(ck); } catch (err) { console.error('obrigado: verificar checkout', err.message); }
   }
-  const atual = await one(`SELECT c.pago_em, l.nome FROM checkouts c JOIN leads l ON l.id = c.lead_id WHERE c.id = $1`, [ck.id]);
+  const atual = await one(`SELECT c.pago_em, coalesce(l.nome, s.nome) AS nome FROM checkouts c
+    LEFT JOIN leads l ON l.id = c.lead_id
+    LEFT JOIN assinaturas a ON a.id = c.reativa_assinatura_id LEFT JOIN assinantes s ON s.id = a.assinante_id
+    WHERE c.id = $1`, [ck.id]);
   res.json({ nome: atual.nome.split(' ')[0], confirmado: !!atual.pago_em });
 }));
 
