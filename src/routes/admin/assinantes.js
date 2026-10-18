@@ -130,13 +130,6 @@ router.get('/asaas/diagnostico', rota(async (req, res) => {
     FROM eventos_asaas ORDER BY id DESC LIMIT 30`);
   const checkouts = await many(`SELECT c.id, c.modo, c.asaas_checkout_id, c.asaas_assinatura_id, c.ambiente, c.criado_em, c.pago_em, c.assinatura_id, c.erro, l.nome
     FROM checkouts c JOIN leads l ON l.id = c.lead_id ORDER BY c.id DESC LIMIT 10`);
-  // Teste da fatura: mostra as cobranças da assinatura criada direto (para ver se a 2ª é cobrada sozinha no cartão).
-  for (const ck of checkouts.filter((x) => x.modo === 'fatura' && x.asaas_assinatura_id).slice(0, 3)) {
-    try {
-      const r = await asaas.get('/payments', { subscription: ck.asaas_assinatura_id, limit: 10 }, asaas.cfg(ck.ambiente));
-      ck.cobrancas_asaas = (r.data || []).map((p) => ({ id: p.id, status: p.status, vencimento: p.dueDate, pago_em: p.paymentDate, forma: p.billingType, valor: p.value, cartao: p.creditCard || null }));
-    } catch (err) { ck.cobrancas_asaas = err.message; }
-  }
   res.json({ eventos, checkouts });
 }));
 

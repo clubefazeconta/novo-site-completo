@@ -217,30 +217,6 @@ router.post('/pagar', rota(async (req, res) => {
   const e = l.endereco;
   const voltar = link ? `${base}/carrinho/${link.token}` : `${base}/carrinho`;
 
-  // Teste: cria a assinatura direto e manda para a fatura da 1ª cobrança (retorno automático). Só no sandbox.
-  if (req.body.modo === 'fatura') {
-    try {
-      exigir(ambiente === 'sandbox', 'O carrinho de teste só funciona no sandbox.');
-      await q(`UPDATE checkouts SET modo = 'fatura' WHERE id = $1`, [nosso.id]);
-      const existentes = (await asaas.get('/customers', { cpfCnpj: l.cpf, limit: 1 }, c)).data || [];
-      const cliente = existentes[0] || await asaas.post('/customers', {
-        name: l.nome, cpfCnpj: l.cpf, email: l.email, mobilePhone: l.whatsapp,
-        postalCode: e.cep, address: e.rua, addressNumber: e.numero, complement: e.complemento || undefined, province: e.bairro,
-      }, c);
-      const sub = await asaas.post('/subscriptions', {
-        customer: cliente.id, billingType: 'CREDIT_CARD', value: r.calc.primeira.valor, nextDueDate: hojeISO(), cycle: 'MONTHLY',
-        description: `Assinatura Faz&Conta · ${total} membros`, externalReference: `checkout-${nosso.id}`,
-        callback: { successUrl: `${base}/obrigado?c=${nosso.id}`, autoRedirect: true },
-      }, c);
-      await q('UPDATE checkouts SET asaas_assinatura_id = $1 WHERE id = $2', [sub.id, nosso.id]);
-      const pagamentos = (await asaas.get('/payments', { subscription: sub.id, limit: 1 }, c)).data || [];
-      exigir(pagamentos[0]?.invoiceUrl, 'O Asaas ainda não gerou a fatura. Tente de novo em instantes.');
-      return res.json({ url: pagamentos[0].invoiceUrl });
-    } catch (err) {
-      await q('UPDATE checkouts SET erro = $1 WHERE id = $2', [String(err.message).slice(0, 500), nosso.id]);
-      throw err;
-    }
-  }
   try {
     const ck = await asaas.post('/checkouts', {
       billingTypes: ['CREDIT_CARD'],

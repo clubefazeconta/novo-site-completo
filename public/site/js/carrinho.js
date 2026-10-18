@@ -8,9 +8,7 @@ const reais = (v) => `R$ ${Number(v || 0).toFixed(2).replace('.', ',').replace(/
 const soDigitos = (v) => String(v || '').replace(/\D/g, '');
 
 const linkToken = (location.pathname.match(/^\/carrinho\/([^/]+)/) || [])[1] || null;
-// /carrinho-teste: mesmo carrinho, mas paga pela fatura da assinatura (teste do retorno automático).
-const MODO_FATURA = location.pathname.startsWith('/carrinho-teste');
-const CHAVE = linkToken ? `carrinho-link-${linkToken}` : MODO_FATURA ? 'carrinho-teste-fatura' : 'carrinho-faz-conta';
+const CHAVE = linkToken ? `carrinho-link-${linkToken}` : 'carrinho-faz-conta';
 const lerLocal = (k, def) => { try { const v = JSON.parse(sessionStorage.getItem(k)); return v ?? def; } catch { return def; } };
 const gravarLocal = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* sem armazenamento */ } };
 
@@ -346,7 +344,7 @@ async function pagar() {
   ocupado = true; desenhar();
   try {
     await api('/endereco', { metodo: 'PUT', corpo: { ...e, cupom: S.cupom } });
-    const r = await api('/pagar', { metodo: 'POST', corpo: { cupom: S.cupom, modo: MODO_FATURA ? 'fatura' : undefined } });
+    const r = await api('/pagar', { metodo: 'POST', corpo: { cupom: S.cupom } });
     location.href = r.url;
   } catch (err) {
     ocupado = false;
@@ -363,8 +361,7 @@ async function iniciar() {
     $('#etapas').innerHTML = '<p style="color: #9A3A1E">Não foi possível abrir o carrinho agora. Tente de novo em instantes.</p>';
     return;
   }
-  $('#teste').hidden = !CFG.teste && !MODO_FATURA;
-  if (MODO_FATURA) $('#teste').textContent = 'Carrinho de teste: paga pela fatura da assinatura no sandbox do Asaas, com retorno automático para a nossa página.';
+  $('#teste').hidden = !CFG.teste;
   S.step = Math.min(S.step, 3); S.max = Math.min(S.max, 3);
   if (S.cor && !CFG.cores.some((c) => c.id === S.cor)) S.cor = null;
   if (!S.cor && CFG.cores.length) S.cor = CFG.cores[0].id;
