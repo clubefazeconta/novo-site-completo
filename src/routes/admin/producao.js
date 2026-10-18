@@ -258,6 +258,35 @@ router.post('/envios/:id/etiqueta', rota(async (req, res) => {
   res.json(r);
 }));
 
+// Etiquetas em lote: gera a etiqueta dos selecionados que estão embalados (logística própria) e devolve quais imprimir.
+// Os que já têm etiqueta da logística própria entram só na impressão.
+router.post('/lotes/:id/etiquetas', rota(async (req, res) => {
+  const ids = (Array.isArray(req.body.envio_ids) ? req.body.envio_ids : []).map(Number).filter(Boolean);
+  exigir(ids.length, 'Selecione pelo menos um envio.');
+  const nome = texto(req.body.entregador, 80);
+  const r = await tx(async (db) => {
+    const envios = await db.many('SELECT * FROM envios WHERE lote_id = $1 AND id = ANY($2) ORDER BY prazo, id FOR UPDATE', [req.params.id, ids]);
+    const hoje = hojeISO();
+    const out = { geradas: [], imprimir: [], puladas: [] };
+    for (const e of envios) {
+      if (['enviado', 'entregue'].includes(e.status)) {
+        if (e.logistica === 'propria') out.imprimir.push(e.id); else out.puladas.push({ codigo: e.codigo, motivo: 'vai pelo Melhor Envio' });
+        continue;
+      }
+      if (e.status !== 'embalado') { out.puladas.push({ codigo: e.codigo, motivo: 'ainda não está embalado' }); continue; }
+      const entregador = nome || e.entregador;
+      if (!entregador) { out.puladas.push({ codigo: e.codigo, motivo: 'sem o nome do motoboy ou da transportadora' }); continue; }
+      await db.q(`UPDATE envios SET logistica = 'propria', entregador = $1, etiqueta_gerada_em = now(), status = 'enviado',
+          enviado_em = $2, previsao_entrega = $3, atualizado_em = now() WHERE id = $4`, [entregador, hoje, maisDiasUteis(hoje, 2), e.id]);
+      out.geradas.push(e.id);
+      out.imprimir.push(e.id);
+    }
+    out.lote_fechado = await fecharLoteSePronto(db, Number(req.params.id));
+    return out;
+  });
+  res.json(r);
+}));
+
 // Desfazer a etiqueta (gerada por engano): o envio volta a Embalado e o lote reabre.
 router.post('/envios/:id/desfazer-etiqueta', rota(async (req, res) => {
   await tx(async (db) => {
