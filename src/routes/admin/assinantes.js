@@ -122,6 +122,17 @@ router.post('/assinaturas/:id/puxar-cobrancas', rota(async (req, res) => {
   res.json(await puxarCobrancas(req.params.id));
 }));
 
+// ---------- Diagnóstico da integração (últimos avisos e checkouts) ----------
+router.get('/asaas/diagnostico', rota(async (req, res) => {
+  const eventos = await many(`SELECT id, tipo, ambiente, recebido_em, processado_em, resultado, erro, tentativas,
+      payload->'payment'->>'id' AS cobranca, payload->'payment'->>'subscription' AS assinatura_asaas, payload->'payment'->>'status' AS status,
+      payload->'checkout'->>'id' AS checkout
+    FROM eventos_asaas ORDER BY id DESC LIMIT 30`);
+  const checkouts = await many(`SELECT c.id, c.asaas_checkout_id, c.ambiente, c.criado_em, c.pago_em, c.assinatura_id, c.erro, l.nome
+    FROM checkouts c JOIN leads l ON l.id = c.lead_id ORDER BY c.id DESC LIMIT 10`);
+  res.json({ eventos, checkouts });
+}));
+
 // ---------- Ficha da assinatura ----------
 router.get('/assinaturas/:id', rota(async (req, res) => {
   const a = await one(`SELECT a.*, s.nome, s.codigo AS assinante_codigo, s.asaas_cliente_id,
