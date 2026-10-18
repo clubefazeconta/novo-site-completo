@@ -222,6 +222,20 @@ function desenhar() {
     const faltam = escolhidos.filter((e) => e.status === 'em_producao');
     const nomes = [...new Set(prontos.map((e) => (e.entregador || '').trim()).filter(Boolean))];
     const semNome = prontos.filter((e) => !(e.entregador || '').trim()).length;
+    const gerarEImprimir = async (nome, j) => {
+      const janela = window.open('about:blank', '_blank');
+      try {
+        const r = await api(`/producao/lotes/${L.id}/etiquetas`, { metodo: 'POST', corpo: { envio_ids: escolhidos.map((e) => e.id), entregador: nome || null } });
+        j?.fechar();
+        if (r.imprimir.length && janela) janela.location.href = `/painel/imprimir?tipo=etiquetas&lote=${L.id}&envios=${r.imprimir.join(',')}`;
+        else if (janela) janela.close();
+        avisar(r.lote_fechado ? `${r.geradas.length} etiqueta(s) gerada(s). Todos os envios do ${L.codigo} foram despachados: o lote fechou.` : `${r.geradas.length} etiqueta(s) gerada(s)${r.puladas.length ? ` · ${r.puladas.length} ficaram de fora` : ''}`);
+        sel.clear();
+        carregar();
+      } catch (err) { if (janela) janela.close(); avisar(err.message, true); }
+    };
+    // Tudo pronto (embalados e com o nome do motoboy): gera e imprime direto, sem perguntar.
+    if (!faltam.length && !semNome && (prontos.length || jaFeitos.length)) { gerarEImprimir(null); return; }
     const j = abrirJanela({
       titulo: 'Etiquetas da logística própria',
       conteudo: `<div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5">
@@ -235,19 +249,10 @@ function desenhar() {
       rodape: `<button type="button" class="btn leve" data-fechar>Voltar</button><button type="button" class="btn" id="et-ok" ${prontos.length + jaFeitos.length ? '' : 'disabled'}>${prontos.length ? `Gerar e imprimir ${prontos.length + jaFeitos.length}` : `Imprimir ${jaFeitos.length}`}</button>`,
     });
     $$('[data-fechar]', j.el).forEach((x) => x.addEventListener('click', j.fechar));
-    $('#et-ok', j.el).onclick = async () => {
+    $('#et-ok', j.el).onclick = () => {
       const nome = $('#et-nome', j.el)?.value.trim() || '';
       if (semNome && !nome && prontos.length) { avisar('Escreva o nome do motoboy ou da transportadora.', true); return; }
-      const janela = window.open('about:blank', '_blank');
-      try {
-        const r = await api(`/producao/lotes/${L.id}/etiquetas`, { metodo: 'POST', corpo: { envio_ids: escolhidos.map((e) => e.id), entregador: nome || null } });
-        j.fechar();
-        if (r.imprimir.length && janela) janela.location.href = `/painel/imprimir?tipo=etiquetas&lote=${L.id}&envios=${r.imprimir.join(',')}`;
-        else if (janela) janela.close();
-        avisar(r.lote_fechado ? `${r.geradas.length} etiqueta(s) gerada(s). Todos os envios do ${L.codigo} foram despachados: o lote fechou.` : `${r.geradas.length} etiqueta(s) gerada(s)${r.puladas.length ? ` · ${r.puladas.length} ficaram de fora` : ''}`);
-        sel.clear();
-        carregar();
-      } catch (err) { if (janela) janela.close(); avisar(err.message, true); }
+      gerarEImprimir(nome, j);
     };
   };
   $$('[data-imprimir]').forEach((b) => b.onclick = () => imprimir('etiquetas', [Number(b.dataset.imprimir)]));
