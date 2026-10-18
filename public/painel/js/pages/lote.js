@@ -72,32 +72,57 @@ function tags(e, travado) {
   }).join('');
 }
 
-// Forma de envio e etiqueta. Melhor Envio entra quando a conta estiver conectada.
+// Forma de envio e etiqueta: fretes do Melhor Envio (cotação) ou logística própria.
+const COTACOES = {};
+const dinheiro = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 function painelEnvio(e) {
   const BTN = 'flex: 1 1 110px; padding: 10px 12px; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 600;';
+  const LINK = 'border: 0; background: transparent; color: #6B7A90; text-decoration: underline; font-family: inherit; font-size: 12px; cursor: pointer';
   if (['enviado', 'entregue'].includes(e.status)) {
+    const viaMe = e.logistica === 'melhor_envio';
     return `<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 9px; padding: 9px 10px; font-size: 13px; line-height: 1.5">
-        <b>Logística própria</b> · ${h(e.entregador || '')}<br><span style="color: #4A5D78">Enviado em ${dm(e.enviado_em)} · previsão ${dm(e.previsao_entrega)}</span></div>
+        ${viaMe ? `<b>${h(e.me_servico || 'Melhor Envio')}</b>${e.me_valor ? ` · ${dinheiro(e.me_valor)}` : ''}<br><span style="color: #4A5D78">Rastreio: ${e.rastreio ? `<a href="https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(e.rastreio)}" target="_blank" rel="noopener">${h(e.rastreio)}</a>` : 'aparece até 1 dia útil depois da postagem'}</span>` : `<b>Logística própria</b> · ${h(e.entregador || '')}`}
+        <br><span style="color: #4A5D78">Enviado em ${dm(e.enviado_em)} · previsão ${dm(e.previsao_entrega)}</span></div>
       <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
-        <button type="button" data-imprimir="${e.id}" style="${BTN} border: 0; background: #F47C5A; color: #1E3A5F; cursor: pointer">Imprimir etiqueta</button>
-        ${e.status === 'enviado' ? `<button type="button" data-desfazer="${e.id}" style="border: 0; background: transparent; color: #6B7A90; text-decoration: underline; font-family: inherit; font-size: 12px; cursor: pointer">Desfazer etiqueta</button>` : ''}
+        <button type="button" ${viaMe ? 'data-imprimir-me' : 'data-imprimir'}="${e.id}" style="${BTN} border: 0; background: #F47C5A; color: #1E3A5F; cursor: pointer">Imprimir etiqueta</button>
+        ${e.status === 'enviado' && !viaMe ? `<button type="button" data-desfazer="${e.id}" style="${LINK}">Desfazer etiqueta</button>` : ''}
       </div>`;
   }
   const propria = e.logistica === 'propria';
-  const radio = (on, dis) => `width: 16px; height: 16px; flex: 0 0 auto; border-radius: 50%; box-sizing: border-box; ${on ? 'border: 5px solid #1E3A5F;' : `border: 1.5px solid ${dis ? '#DCD3BF' : '#B8B0A0'};`} background: #FFFFFF`;
-  const pode = e.status === 'embalado' && propria && (e.entregador || '').trim();
+  const viaMe = e.logistica === 'melhor_envio' && e.me_servico_id;
+  const radio = (on) => `width: 16px; height: 16px; flex: 0 0 auto; border-radius: 50%; box-sizing: border-box; ${on ? 'border: 5px solid #1E3A5F;' : 'border: 1.5px solid #B8B0A0;'} background: #FFFFFF`;
+  const opcao = (on, attrs, nome, info) => `<button type="button" role="radio" aria-checked="${on}" ${attrs} style="display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border-radius: 9px; ${on ? 'border: 1.5px solid #1E3A5F;' : 'border: 1px solid #ECE6D8;'} background: #FFFFFF; font-family: inherit; font-size: 13px; color: #1E3A5F; cursor: pointer">
+      <span aria-hidden="true" style="${radio(on)}"></span><span style="flex: 1 1 auto; font-weight: 600">${nome}</span><span style="color: #4A5D78; white-space: nowrap">${info}</span></button>`;
+  const cot = COTACOES[e.id];
+  let fretes = '';
+  if (!L.melhor_envio) fretes = '<span style="font-size: 12px; color: #8A95A6">Melhor Envio não configurado.</span>';
+  else if (!cot) fretes = '<span style="font-size: 12px; color: #6B7A90">Cotando fretes no Melhor Envio…</span>';
+  else if (cot.erro) fretes = `<span style="font-size: 12px; color: #9A3A1E">${h(cot.erro)}</span> <button type="button" data-recotar="${e.id}" style="${LINK}">Cotar de novo</button>`;
+  else if (!cot.opcoes.length) fretes = '<span style="font-size: 12px; color: #6B7A90">Nenhum frete do Melhor Envio para este CEP.</span>';
+  else fretes = cot.opcoes.map((o) => opcao(viaMe && e.me_servico_id === o.id, `data-frete="${e.id}" data-servico="${o.id}"`, h(o.nome), `${dinheiro(o.preco)} · ${o.prazo} ${o.prazo === 1 ? 'dia' : 'dias'}`)).join('');
+  const pode = e.status === 'embalado' && ((propria && (e.entregador || '').trim()) || viaMe);
+  const motivo = e.status !== 'embalado' ? 'Termine os checklists antes' : !(propria || viaMe) ? 'Escolha a forma de envio' : propria && !(e.entregador || '').trim() ? 'Escreva o nome do motoboy ou da transportadora' : '';
   return `<div role="radiogroup" aria-label="Forma de envio" style="display: flex; flex-direction: column; gap: 6px">
-      <button type="button" role="radio" aria-checked="false" aria-disabled="true" title="Entra quando a conta do Melhor Envio estiver conectada" style="display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border-radius: 9px; border: 1px solid #ECE6D8; background: #FFFFFF; font-family: inherit; font-size: 13px; color: #8A95A6; cursor: default">
-        <span aria-hidden="true" style="${radio(false, true)}"></span><span style="flex: 1 1 auto; font-weight: 600">Melhor Envio</span><span style="white-space: nowrap">em breve</span></button>
-      <button type="button" role="radio" aria-checked="${propria}" data-propria="${e.id}" style="display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border-radius: 9px; ${propria ? 'border: 1.5px solid #1E3A5F;' : 'border: 1px solid #ECE6D8;'} background: #FFFFFF; font-family: inherit; font-size: 13px; color: #1E3A5F; cursor: pointer">
-        <span aria-hidden="true" style="${radio(propria)}"></span><span style="flex: 1 1 auto; font-weight: 600">Logística própria</span></button>
+      ${fretes}
+      ${opcao(propria, `data-propria="${e.id}"`, 'Logística própria', '')}
     </div>
     ${propria ? `<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #4A5D78">Nome do motoboy ou da transportadora
       <input data-entregador="${e.id}" value="${h(e.entregador || '')}" placeholder="Ex: João, Lalamove, Loggi" style="border: 1.5px solid #DCD3BF; border-radius: 9px; padding: 9px 10px; font-family: inherit; font-size: 13px; color: #1E3A5F; background: #FFFFFF"></label>` : ''}
+    ${e.me_erro && viaMe ? `<span style="font-size: 12px; color: #9A3A1E">Última tentativa: ${h(e.me_erro)}</span>` : ''}
     <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px">
-      <button type="button" data-gerar="${e.id}" aria-disabled="${!pode}" title="${e.status !== 'embalado' ? 'Termine os checklists antes' : !propria ? 'Escolha a forma de envio' : !pode ? 'Escreva o nome do motoboy ou da transportadora' : ''}" style="${BTN} ${pode ? 'border: 0; background: #1E3A5F; color: #FDF9EF; cursor: pointer;' : 'border: 1.5px solid #ECE6D8; background: #FFFFFF; color: #8A95A6; cursor: default;'}">Gerar etiqueta</button>
+      <button type="button" data-gerar="${e.id}" aria-disabled="${!pode}" title="${motivo}" style="${BTN} ${pode ? 'border: 0; background: #1E3A5F; color: #FDF9EF; cursor: pointer;' : 'border: 1.5px solid #ECE6D8; background: #FFFFFF; color: #8A95A6; cursor: default;'}">Gerar etiqueta</button>
       <button type="button" aria-disabled="true" style="${BTN} border: 1.5px solid #ECE6D8; background: #FFFFFF; color: #B8C0CC; cursor: default">Imprimir etiqueta</button>
     </div>`;
+}
+
+// Cota os fretes dos envios ainda não despachados (uma vez por envio).
+async function cotarTodos(forcar = []) {
+  if (!L.melhor_envio) return;
+  const pendentes = L.envios.filter((e) => ['em_producao', 'embalado'].includes(e.status) && (!COTACOES[e.id] || forcar.includes(e.id)));
+  await Promise.all(pendentes.map(async (e) => {
+    try { COTACOES[e.id] = await api(`/producao/envios/${e.id}/cotacao`, { metodo: 'POST' }); } catch (err) { COTACOES[e.id] = { erro: err.message }; }
+  }));
+  if (pendentes.length) { const y = scrollY; desenhar(); scrollTo(0, y); }
 }
 
 function card(e) {
@@ -217,12 +242,17 @@ function desenhar() {
   $('#pdf-etiquetas').onclick = () => {
     const escolhidos = L.envios.filter((e) => sel.has(e.id));
     if (!escolhidos.length) return;
-    const prontos = escolhidos.filter((e) => e.status === 'embalado');
+    const prontos = escolhidos.filter((e) => e.status === 'embalado' && e.logistica !== 'melhor_envio');
+    const meFeitos = escolhidos.filter((e) => ['enviado', 'entregue'].includes(e.status) && e.logistica === 'melhor_envio');
     const jaFeitos = escolhidos.filter((e) => ['enviado', 'entregue'].includes(e.status) && e.logistica === 'propria');
     const faltam = escolhidos.filter((e) => e.status === 'em_producao');
     const nomes = [...new Set(prontos.map((e) => (e.entregador || '').trim()).filter(Boolean))];
     const semNome = prontos.filter((e) => !(e.entregador || '').trim()).length;
     const gerarEImprimir = async (nome, j) => {
+      const janelaMe = meFeitos.length ? window.open('about:blank', '_blank') : null;
+      if (janelaMe) api('/producao/melhor-envio/imprimir', { metodo: 'POST', corpo: { envio_ids: meFeitos.map((e) => e.id) } })
+        .then((r) => { janelaMe.location.href = r.url; }).catch((err) => { janelaMe.close(); avisar(err.message, true); });
+      if (!prontos.length && !jaFeitos.length) { j?.fechar(); return; }
       const janela = window.open('about:blank', '_blank');
       try {
         const r = await api(`/producao/lotes/${L.id}/etiquetas`, { metodo: 'POST', corpo: { envio_ids: escolhidos.map((e) => e.id), entregador: nome || null } });
@@ -235,7 +265,7 @@ function desenhar() {
       } catch (err) { if (janela) janela.close(); avisar(err.message, true); }
     };
     // Tudo pronto (embalados e com o nome do motoboy): gera e imprime direto, sem perguntar.
-    if (!faltam.length && !semNome && (prontos.length || jaFeitos.length)) { gerarEImprimir(null); return; }
+    if (!faltam.length && !semNome && (prontos.length || jaFeitos.length || meFeitos.length)) { gerarEImprimir(null); return; }
     const j = abrirJanela({
       titulo: 'Etiquetas da logística própria',
       conteudo: `<div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5">
@@ -265,14 +295,30 @@ function desenhar() {
     x.oninput = () => { e.entregador = x.value; const g = $(`[data-gerar="${e.id}"]`); const ok = e.status === 'embalado' && x.value.trim(); g.setAttribute('aria-disabled', String(!ok)); g.style.cssText = g.style.cssText.replace(/border:[^;]*;|background:[^;]*;|color:[^;]*;|cursor:[^;]*;/g, '') + (ok ? 'border: 0; background: #1E3A5F; color: #FDF9EF; cursor: pointer;' : 'border: 1.5px solid #ECE6D8; background: #FFFFFF; color: #8A95A6; cursor: default;'); };
     x.onchange = () => api(`/producao/envios/${e.id}/logistica`, { metodo: 'PUT', corpo: { logistica: 'propria', entregador: x.value } }).catch((err) => avisar(err.message, true));
   });
+  $$('[data-frete]').forEach((b) => b.onclick = async () => {
+    const e = L.envios.find((v) => v.id === Number(b.dataset.frete));
+    const o = COTACOES[e.id].opcoes.find((x) => x.id === Number(b.dataset.servico));
+    try {
+      await api(`/producao/envios/${e.id}/logistica`, { metodo: 'PUT', corpo: { logistica: 'melhor_envio', servico: o } });
+      Object.assign(e, { logistica: 'melhor_envio', me_servico_id: o.id, me_servico: o.nome, me_valor: o.preco, me_prazo_dias: o.prazo });
+      const y = scrollY; desenhar(); scrollTo(0, y);
+    } catch (err) { avisar(err.message, true); }
+  });
+  $$('[data-recotar]').forEach((b) => b.onclick = () => cotarTodos([Number(b.dataset.recotar)]));
+  $$('[data-imprimir-me]').forEach((b) => b.onclick = async () => {
+    const janela = window.open('about:blank', '_blank');
+    try { const r = await api('/producao/melhor-envio/imprimir', { metodo: 'POST', corpo: { envio_ids: [Number(b.dataset.imprimirMe)] } }); if (janela) janela.location.href = r.url; } catch (err) { if (janela) janela.close(); avisar(err.message, true); }
+  });
   $$('[data-gerar]').forEach((b) => b.onclick = async () => {
     const e = L.envios.find((v) => v.id === Number(b.dataset.gerar));
     if (b.getAttribute('aria-disabled') === 'true') { if (b.title) avisar(b.title, true); return; }
+    if (e.logistica === 'melhor_envio' && !(await confirmar(`Gerar a etiqueta de ${e.codigo} no Melhor Envio?`, `Frete <b>${h(e.me_servico || '')}</b>${e.me_valor ? ` de <b>${dinheiro(e.me_valor)}</b>` : ''}. O valor é descontado do saldo da carteira do Melhor Envio.`, 'Gerar etiqueta'))) return;
+    b.setAttribute('aria-disabled', 'true'); b.textContent = 'Gerando…';
     try {
-      const r = await api(`/producao/envios/${e.id}/etiqueta`, { metodo: 'POST', corpo: { logistica: 'propria', entregador: e.entregador } });
+      const r = await api(`/producao/envios/${e.id}/etiqueta`, { metodo: 'POST', corpo: { logistica: e.logistica, entregador: e.entregador } });
       avisar(r.lote_fechado ? `Etiqueta gerada. Todos os envios do ${L.codigo} foram despachados: o lote fechou.` : `Etiqueta de ${e.codigo} gerada. Clique em Imprimir etiqueta.`);
       await carregar();
-    } catch (err) { avisar(err.message, true); }
+    } catch (err) { avisar(err.message, true); carregar(); }
   });
   $$('[data-desfazer]').forEach((b) => b.onclick = async () => {
     const e = L.envios.find((v) => v.id === Number(b.dataset.desfazer));
@@ -293,6 +339,7 @@ async function carregar() {
   document.title = `Lote ${L.codigo} · Painel Faz&Conta`;
   desenhar();
   scrollTo(0, y);
+  cotarTodos();
 }
 
 carregar().catch((e) => { main.innerHTML = `<p style="color: #9A3A1E">${h(e.message)}</p>`; });

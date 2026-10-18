@@ -56,6 +56,8 @@ setInterval(() => {
   // Logística própria: na data da previsão, o envio vira Entregue.
   require('./src/routes/admin/producao').marcarEntreguesPropria().catch((e) => console.error('entregues:', e));
 }, 5 * 60 * 1000).unref();
+// Rastreio do Melhor Envio (a cada 30 minutos).
+setInterval(() => require('./src/routes/admin/producao').atualizarRastreioMe().catch((e) => console.error('rastreio melhor envio:', e.message)), 30 * 60 * 1000).unref();
 // Logo depois de subir, confere também (pega pagamentos cujo aviso não chegou).
 setTimeout(() => require('./src/lib/conversao').verificarCheckoutsAbertos().catch((e) => console.error('verificar checkouts:', e)), 20 * 1000).unref();
 

@@ -5,6 +5,7 @@ const express = require('express');
 const { q, one, many, tx } = require('../../db');
 const { rota, exigir, idade, texto, hojeISO, paginacao, soDigitos } = require('../../lib/util');
 const { maisDiasUteis } = require('../../lib/envios');
+const me = require('../../lib/melhorenvio');
 
 const router = express.Router();
 
@@ -161,6 +162,7 @@ router.get('/lotes/:id', rota(async (req, res) => {
       endereco: { rua: e.rua, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf, cep: e.cep },
       checklist: e.checklist || {}, logistica: e.logistica, entregador: e.entregador, rastreio: e.rastreio,
       whatsapp: e.whatsapp, etiqueta_gerada_em: e.etiqueta_gerada_em, enviado_em: e.enviado_em, previsao_entrega: e.previsao_entrega,
+      me_servico_id: e.me_servico_id, me_servico: e.me_servico, me_valor: e.me_valor, me_prazo_dias: e.me_prazo_dias, me_status: e.me_status, me_erro: e.me_erro, me_pedido: e.me_etiqueta_id,
     };
   });
   res.json({
@@ -168,6 +170,7 @@ router.get('/lotes/:id', rota(async (req, res) => {
     box: { rotulo: rotuloBox(l), capitulo: l.capitulo, atividade: l.atividade },
     itens, resumo, envios: lista,
     box_checklist: Array.isArray(l.box_checklist) ? l.box_checklist : [],
+    melhor_envio: me.configurado(),
     remetente: (await one(`SELECT valor FROM configuracoes WHERE chave = 'remetente'`))?.valor || null,
   });
 }));
@@ -227,12 +230,91 @@ router.post('/envios/:id/tirar', rota(async (req, res) => {
 // ---------- Envio (logística própria) ----------
 // Escolha da logística, guardada antes de gerar a etiqueta.
 router.put('/envios/:id/logistica', rota(async (req, res) => {
-  const logistica = req.body.logistica === 'propria' ? 'propria' : null;
-  const r = await one(`UPDATE envios SET logistica = $1, entregador = $2, atualizado_em = now()
-    WHERE id = $3 AND status IN ('em_producao', 'embalado') RETURNING id`, [logistica, texto(req.body.entregador, 80), req.params.id]);
+  const logistica = ['propria', 'melhor_envio'].includes(req.body.logistica) ? req.body.logistica : null;
+  const s = req.body.servico || {};
+  const r = await one(`UPDATE envios SET logistica = $1, entregador = $2, me_servico_id = $3, me_servico = $4, me_valor = $5, me_prazo_dias = $6, atualizado_em = now()
+    WHERE id = $7 AND status IN ('em_producao', 'embalado') RETURNING id`,
+  [logistica, texto(req.body.entregador, 80), logistica === 'melhor_envio' ? parseInt(s.id, 10) || null : null,
+    logistica === 'melhor_envio' ? texto(s.nome, 120) : null, logistica === 'melhor_envio' ? Number(s.preco) || null : null,
+    logistica === 'melhor_envio' ? parseInt(s.prazo, 10) || null : null, req.params.id]);
   exigir(r, 'Esse envio já foi despachado.');
   res.json({ ok: true });
 }));
+
+// ---------- Melhor Envio ----------
+async function dadosMe(db, envioId) {
+  const e = await db.one(`SELECT e.*, a.rua, a.numero, a.complemento, a.bairro, a.cidade, a.uf, a.cep,
+      s.nome AS assinante, s.whatsapp, s.email AS assinante_email, s.cpf,
+      b.comprimento_cm, b.largura_cm, b.altura_cm, b.peso_kg, b.peso_extra_membro_kg,
+      (SELECT count(*) FROM membros m WHERE m.assinatura_id = a.id)::int AS n_membros
+    FROM envios e JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id
+    LEFT JOIN boxes b ON b.id = e.box_id WHERE e.id = $1`, [envioId]);
+  exigir(e, 'Envio não encontrado.');
+  const rem = (await db.one(`SELECT valor FROM configuracoes WHERE chave = 'remetente'`))?.valor || {};
+  const cfgEnvio = (await db.one(`SELECT valor FROM configuracoes WHERE chave = 'envio'`))?.valor || {};
+  exigir(e.comprimento_cm && e.largura_cm && e.altura_cm && e.peso_kg, 'A box deste envio está sem medidas ou peso. Preencha em Boxes.');
+  exigir(rem.cep && String(rem.cep).length === 8, 'Preencha o CEP do remetente em Configurações › Envios.');
+  exigir(e.cep, 'A assinatura está sem CEP.');
+  const volume = {
+    width: Math.ceil(Number(e.largura_cm)), height: Math.ceil(Number(e.altura_cm)), length: Math.ceil(Number(e.comprimento_cm)),
+    weight: Math.round((Number(e.peso_kg) + Number(e.peso_extra_membro_kg || 0) * Math.max(0, e.n_membros - 2)) * 1000) / 1000,
+  };
+  return { e, rem, seguro: Number(cfgEnvio.seguro) || 90, item: cfgEnvio.item || 'Faz e Conta', ocultos: cfgEnvio.servicos_ocultos || [1, 2], volume };
+}
+
+// Cotação: todos os fretes que vierem, menos os ocultos (PAC e SEDEX), do mais barato para o mais caro.
+router.post('/envios/:id/cotacao', rota(async (req, res) => {
+  const { e, rem, seguro, ocultos, volume } = await dadosMe({ one }, req.params.id);
+  const r = await me.chamar('POST', '/shipment/calculate', {
+    from: { postal_code: String(rem.cep) },
+    to: { postal_code: String(e.cep) },
+    products: [{ id: e.codigo, ...volume, insurance_value: seguro, quantity: 1 }],
+    options: { receipt: false, own_hand: false },
+  }, rem.email);
+  const opcoes = (Array.isArray(r) ? r : []).filter((o) => !o.error && !ocultos.includes(o.id) && (o.custom_price ?? o.price))
+    .map((o) => ({ id: o.id, nome: `${o.company?.name || ''} ${o.name || ''}`.trim(), preco: Number(o.custom_price ?? o.price),
+      prazo: o.custom_delivery_time ?? o.delivery_time, empresa: o.company?.name || '', foto: o.company?.picture || null }))
+    .sort((x, y) => x.preco - y.preco);
+  res.json({ opcoes, volume });
+}));
+
+// Gera a etiqueta no Melhor Envio: carrinho → compra (saldo da carteira) → geração. Se parar no meio, tenta de novo do ponto onde parou.
+async function etiquetaMe(envioId) {
+  const { e, rem, seguro, item, volume } = await dadosMe({ one }, envioId);
+  exigir(e.me_servico_id, 'Escolha um frete do Melhor Envio.');
+  exigir(rem.documento && rem.telefone && rem.email && rem.bairro, 'Preencha CPF, telefone, e-mail e bairro do remetente em Configurações › Envios.');
+  let pedido = e.me_etiqueta_id;
+  try {
+    if (!pedido) {
+      const so = (v) => String(v || '').replace(/\D/g, '');
+      const pessoa = (p) => ({ ...p, country_id: 'BR' });
+      const c = await me.chamar('POST', '/cart', {
+        service: e.me_servico_id,
+        from: pessoa({ name: rem.nome, phone: so(rem.telefone), email: rem.email, document: so(rem.documento).length === 11 ? so(rem.documento) : undefined,
+          company_document: so(rem.documento).length === 14 ? so(rem.documento) : undefined, state_register: so(rem.documento).length === 14 ? 'ISENTO' : undefined,
+          address: rem.rua, complement: rem.complemento || undefined, number: rem.numero, district: rem.bairro, city: rem.cidade, postal_code: so(rem.cep), state_abbr: rem.uf }),
+        to: pessoa({ name: e.assinante, phone: so(e.whatsapp).replace(/^55(?=\d{10,11}$)/, ''), email: e.assinante_email, document: so(e.cpf),
+          address: e.rua, complement: e.complemento || undefined, number: e.numero, district: e.bairro, city: e.cidade, postal_code: so(e.cep), state_abbr: e.uf }),
+        products: [{ name: item, quantity: '1', unitary_value: seguro.toFixed(2) }],
+        volumes: [volume],
+        options: { insurance_value: seguro, receipt: false, own_hand: false, reverse: false, non_commercial: true, platform: 'Painel Faz&Conta', tags: [{ tag: e.codigo, url: null }] },
+      }, rem.email);
+      pedido = c.id;
+      await q(`UPDATE envios SET me_etiqueta_id = $1, me_status = 'no carrinho', me_erro = NULL, me_valor = coalesce($2, me_valor) WHERE id = $3`, [pedido, c.price ? Number(c.price) : null, e.id]);
+    }
+    try {
+      await me.chamar('POST', '/shipment/checkout', { orders: [pedido] }, rem.email);
+    } catch (err) {
+      if (!(err.statusMe === 422 && /pag/i.test(err.message))) throw err; // já estava pago: segue
+    }
+    await q(`UPDATE envios SET me_status = 'pago' WHERE id = $1`, [e.id]);
+    await me.chamar('POST', '/shipment/generate', { orders: [pedido] }, rem.email);
+  } catch (err) {
+    await q('UPDATE envios SET me_erro = $1 WHERE id = $2', [String(err.message).slice(0, 500), e.id]);
+    throw err;
+  }
+  return { e, pedido };
+}
 
 // Fecha o lote quando todos os envios já têm etiqueta (enviados ou entregues).
 async function fecharLoteSePronto(db, loteId) {
@@ -248,14 +330,60 @@ router.post('/envios/:id/etiqueta', rota(async (req, res) => {
     exigir(e && e.lote_id, 'Envio não encontrado em um lote.');
     exigir(e.status === 'embalado', e.status === 'em_producao' ? 'Termine os checklists antes de gerar a etiqueta.' : 'A etiqueta desse envio já foi gerada.');
     const entregador = texto(req.body.entregador, 80) || e.entregador;
-    exigir(req.body.logistica === 'propria', 'Escolha a forma de envio.');
+    exigir(['propria', 'melhor_envio'].includes(req.body.logistica), 'Escolha a forma de envio.');
+    if (req.body.logistica === 'melhor_envio') return { melhor_envio: true };
     exigir(entregador, 'Escreva o nome do motoboy ou da transportadora.');
     const hoje = hojeISO();
     await db.q(`UPDATE envios SET logistica = 'propria', entregador = $1, etiqueta_gerada_em = now(), status = 'enviado',
         enviado_em = $2, previsao_entrega = $3, atualizado_em = now() WHERE id = $4`, [entregador, hoje, maisDiasUteis(hoje, 2), e.id]);
     return { lote_fechado: await fecharLoteSePronto(db, e.lote_id) };
   });
-  res.json(r);
+  if (!r.melhor_envio) return res.json(r);
+  // Melhor Envio: fora da transação (chamadas externas). Débito no saldo da carteira.
+  const { e } = await etiquetaMe(req.params.id);
+  const hoje = hojeISO();
+  const fechado = await tx(async (db) => {
+    await db.q(`UPDATE envios SET logistica = 'melhor_envio', etiqueta_gerada_em = now(), status = 'enviado', me_status = 'gerada', me_erro = NULL,
+        enviado_em = $1, previsao_entrega = $2, atualizado_em = now() WHERE id = $3`, [hoje, maisDiasUteis(hoje, Math.max(1, Number(e.me_prazo_dias) || 5)), e.id]);
+    return fecharLoteSePronto(db, e.lote_id);
+  });
+  res.json({ lote_fechado: fechado });
+}));
+
+// Link para imprimir as etiquetas do Melhor Envio (no formato deles).
+router.post('/melhor-envio/imprimir', rota(async (req, res) => {
+  const ids = (Array.isArray(req.body.envio_ids) ? req.body.envio_ids : []).map(Number).filter(Boolean);
+  const pedidos = (await many(`SELECT me_etiqueta_id FROM envios WHERE id = ANY($1) AND logistica = 'melhor_envio' AND me_etiqueta_id IS NOT NULL
+    AND status IN ('enviado', 'entregue')`, [ids])).map((x) => x.me_etiqueta_id);
+  exigir(pedidos.length, 'Nenhuma etiqueta do Melhor Envio gerada entre os selecionados.');
+  const rem = (await one(`SELECT valor FROM configuracoes WHERE chave = 'remetente'`))?.valor || {};
+  const r = await me.chamar('POST', '/shipment/print', { orders: pedidos, mode: 'private' }, rem.email);
+  exigir(r?.url, 'O Melhor Envio não devolveu o link da etiqueta. Tente de novo em alguns segundos.');
+  res.json({ url: r.url });
+}));
+
+// Rastreio: atualiza código, postagem e entrega dos envios do Melhor Envio.
+async function atualizarRastreioMe() {
+  if (!me.configurado()) return 0;
+  const envios = await many(`SELECT id, me_etiqueta_id FROM envios WHERE logistica = 'melhor_envio' AND status = 'enviado' AND me_etiqueta_id IS NOT NULL ORDER BY id LIMIT 100`);
+  if (!envios.length) return 0;
+  const rem = (await one(`SELECT valor FROM configuracoes WHERE chave = 'remetente'`))?.valor || {};
+  const r = await me.chamar('POST', '/shipment/tracking', { orders: envios.map((x) => x.me_etiqueta_id) }, rem.email);
+  let n = 0;
+  for (const x of envios) {
+    const t = r?.[x.me_etiqueta_id];
+    if (!t) continue;
+    const entregue = t.delivered_at ? String(t.delivered_at).slice(0, 10) : null;
+    await q(`UPDATE envios SET rastreio = coalesce($1, rastreio), me_status = coalesce($2, me_status),
+        status = CASE WHEN $3::date IS NOT NULL THEN 'entregue' ELSE status END, entregue_em = coalesce($3::date, entregue_em), atualizado_em = now()
+      WHERE id = $4`, [t.tracking || t.melhorenvio_tracking || null, t.status || null, entregue, x.id]);
+    n += 1;
+  }
+  return n;
+}
+
+router.post('/melhor-envio/rastreio', rota(async (req, res) => {
+  res.json({ atualizados: await atualizarRastreioMe() });
 }));
 
 // Etiquetas em lote: gera a etiqueta dos selecionados que estão embalados (logística própria) e devolve quais imprimir.
@@ -274,6 +402,7 @@ router.post('/lotes/:id/etiquetas', rota(async (req, res) => {
         continue;
       }
       if (e.status !== 'embalado') { out.puladas.push({ codigo: e.codigo, motivo: 'ainda não está embalado' }); continue; }
+      if (e.logistica === 'melhor_envio') { out.puladas.push({ codigo: e.codigo, motivo: 'frete do Melhor Envio: gere no cartão do envio' }); continue; }
       const entregador = nome || e.entregador;
       if (!entregador) { out.puladas.push({ codigo: e.codigo, motivo: 'sem o nome do motoboy ou da transportadora' }); continue; }
       await db.q(`UPDATE envios SET logistica = 'propria', entregador = $1, etiqueta_gerada_em = now(), status = 'enviado',
@@ -336,3 +465,4 @@ router.get('/envios', rota(async (req, res) => {
 
 module.exports = router;
 module.exports.marcarEntreguesPropria = marcarEntreguesPropria;
+module.exports.atualizarRastreioMe = atualizarRastreioMe;
