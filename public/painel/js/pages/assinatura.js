@@ -54,13 +54,14 @@ async function carregar() {
           <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 28px">${h(a.codigo)}</h1>
           <span style="${STATUS[a.status][1]} padding: 3px 10px; border-radius: 6px; font-weight: 600; font-size: 13px">${STATUS[a.status][0]}</span>
         </div>
-        <span style="font-size: 14px; color: #4A5D78"><a href="/painel/assinante?id=${a.assinante_id}" style="font-weight: 600">${h(a.nome)} · ${h(a.assinante_codigo)}</a> · desde ${dataBR(a.criado_em, true)}${a.dia_pagamento ? ` · pagamento todo dia ${a.dia_pagamento}` : ''} · ${dinheiro(a.valor_mensal)}/mês<br><span style="font-size: 13px; color: #6B7A90">Assinatura no Asaas: <span style="font-family: ui-monospace, monospace; color: #1E3A5F">${h(a.asaas_assinatura_id || 'não vinculada')}</span>${a.asaas_assinatura_id?.startsWith('sub_') ? ` <a href="${a.asaas_web}/subscription/show/${encodeURIComponent(a.asaas_assinatura_id)}" target="_blank" rel="noopener" style="font-size: 12px">abrir no Asaas</a> · <span id="sit-asaas">conferindo no Asaas…</span>` : ''}${a.origem === 'existente' ? ' · cadastrada como assinante existente' : ''}</span></span>
+        <span style="font-size: 14px; color: #4A5D78"><a href="/painel/assinante?id=${a.assinante_id}" style="font-weight: 600">${h(a.nome)} · ${h(a.assinante_codigo)}</a> · desde ${dataBR(a.criado_em, true)}${a.dia_pagamento ? ` · pagamento todo dia ${a.dia_pagamento}` : ''} · ${dinheiro(a.valor_mensal)}/mês</span>
+        ${cancelada ? `<span style="font-size: 13px; color: #4A5D78; margin-top: 4px"><b style="color: #9A3A1E">Cancelada em ${dataBR(a.cancelada_em, true)}</b>${a.motivo_cancelamento ? ` · motivo: ${h(a.motivo_cancelamento)}` : ''}</span>
+        <span style="font-size: 12px; color: #6B7A90; max-width: 640px; line-height: 1.5">${a.asaas_assinatura_id?.startsWith('sub_') ? '<b>Reativar</b> volta a cobrar no cartão que a família já cadastrou. O <b>link de reativação</b> é para ela pagar de novo, com outro cartão ou outro valor. ' : ''}A jornada e o ciclo do diário continuam de onde pararam.</span>` : ''}
       </div>
       <div style="display: flex; flex-wrap: wrap; gap: 8px">
         ${cancelada ? `<button type="button" class="fc-btn" id="reativar">Reativar</button>${a.asaas_assinatura_id?.startsWith('sub_') ? '<button type="button" class="fc-btn" id="link-reat">Gerar link de reativação</button>' : ''}` : '<button type="button" class="fc-btn" id="link">Gerar link de pagamento</button><button type="button" class="fc-btn" id="cancelar" style="border-color: #C24E2E; color: #9A3A1E">Cancelar assinatura</button>'}
       </div>
     </section>
-    <span style="font-size: 12px; color: #6B7A90; margin-top: -8px">${cancelada ? `Cancelada em ${dataBR(a.cancelada_em, true)}${a.motivo_cancelamento ? ` · motivo: ${h(a.motivo_cancelamento)}` : ''}. ${a.asaas_assinatura_id?.startsWith('sub_') ? ' Reativar volta a cobrar no cartão que a família já cadastrou; o link de reativação é para ela pagar de novo (outro cartão, outro valor).' : ''} Ao reativar, a jornada e o ciclo do diário continuam de onde pararam.` : 'Quando a assinatura está cancelada, o botão vira "Reativar". A jornada e o ciclo do diário continuam de onde pararam.'}</span>
 
     <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
       <div style="flex: 1 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
@@ -94,6 +95,15 @@ async function carregar() {
       </div>
 
       <div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+        <section class="fc-card">
+          <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="fc-h2">Asaas</h2>${a.asaas_assinatura_id?.startsWith('sub_') ? `<a href="${a.asaas_web}/subscription/show/${encodeURIComponent(a.asaas_assinatura_id)}" target="_blank" rel="noopener" class="fc-lnk" style="text-decoration: underline">Abrir no Asaas</a>` : ''}</div>
+          ${a.asaas_assinatura_id?.startsWith('sub_') ? `<dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; align-items: center">
+            <dt style="color: #6B7A90">Assinatura</dt><dd style="margin: 0; font-family: ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere">${h(a.asaas_assinatura_id)}</dd>
+            <dt style="color: #6B7A90">Status</dt><dd style="margin: 0" id="sit-asaas"><span style="color: #6B7A90">conferindo…</span></dd>
+            <dt id="prox-dt" hidden style="color: #6B7A90">Próxima cobrança</dt><dd id="prox-dd" hidden style="margin: 0"></dd>
+          </dl>` : '<span style="font-size: 14px; color: #6B7A90">Não vinculada a uma assinatura do Asaas.</span>'}
+          ${a.origem === 'existente' ? '<span style="font-size: 12px; color: #6B7A90">Cadastrada como assinante existente.</span>' : ''}
+        </section>
         <section class="fc-card">
           <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="fc-h2">Membros</h2>${cancelada ? '' : '<button type="button" class="fc-lnk" id="addm">+ Adicionar</button>'}</div>
           <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
@@ -141,13 +151,13 @@ async function carregar() {
   $('#link')?.addEventListener('click', () => avisar('O link de pagamento entra junto com a integração do Asaas.'));
   const noAsaas = !!a.asaas_assinatura_id?.startsWith('sub_');
   if (noAsaas) {
-    const SIT_ASAAS = { ativa: ['Ativa no Asaas', '#24704B'], inativa: ['Inativa no Asaas', '#9A3A1E'], excluida: ['Excluída no Asaas', '#9A3A1E'] };
+    const SIT_ASAAS = { ativa: ['Ativa', 'background: #E3F2EA; color: #24704B;'], inativa: ['Inativa', 'background: #FDE3D9; color: #9A3A1E;'], excluida: ['Excluída', 'background: #EDEBE6; color: #55525F;'] };
     api(`/assinaturas/${id}/asaas-situacao`).then((r) => {
-      const [t, cor] = SIT_ASAAS[r.situacao] || [`No Asaas: ${r.situacao}`, '#4A5D78'];
+      const [t, cor] = SIT_ASAAS[r.situacao] || [r.situacao || '—', 'background: #EDEBE6; color: #55525F;'];
       const el = $('#sit-asaas'); if (!el) return;
-      el.style.color = cor; el.style.fontWeight = '600';
-      el.textContent = t + (r.situacao === 'ativa' && r.proximo_vencimento ? ` · próxima cobrança ${dataBR(r.proximo_vencimento)}` : '');
-    }).catch(() => { const el = $('#sit-asaas'); if (el) el.textContent = 'não foi possível conferir no Asaas'; });
+      el.innerHTML = `<span style="${cor} padding: 2px 9px; border-radius: 6px; font-weight: 600; font-size: 13px">${h(t)}</span>`;
+      if (r.situacao === 'ativa' && r.proximo_vencimento) { $('#prox-dt').hidden = false; const d = $('#prox-dd'); d.hidden = false; d.textContent = dataBR(r.proximo_vencimento, true); }
+    }).catch(() => { const el = $('#sit-asaas'); if (el) el.innerHTML = '<span style="color: #6B7A90">não foi possível conferir</span>'; });
   }
   $('#cancelar')?.addEventListener('click', () => {
     const pagos = a.envios.filter((e) => e.status !== 'entregue' && e.status !== 'enviado').map((e) => e.codigo);
