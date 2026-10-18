@@ -214,7 +214,7 @@ async function detalhe(id) {
   }
 
   $('#ed').onclick = () => janela(p, () => detalhe(id));
-  $('#link')?.addEventListener('click', () => copiar(`${location.origin}/?cupom=${encodeURIComponent(p.cupom)}`, 'Link do parceiro copiado'));
+  $('#link')?.addEventListener('click', () => copiar(`${location.origin}/carrinho?cupom=${encodeURIComponent(p.cupom)}`, 'Link do parceiro copiado'));
   $('#pix')?.addEventListener('click', () => copiar(p.chave_pix, 'Chave Pix copiada'));
 }
 

@@ -26,7 +26,10 @@ app.use('/api/asaas', require('./src/routes/asaas'));
 app.post('/webhooks/asaas', require('./src/routes/asaas').receber); // endereço antigo do webhook, cadastrado no Asaas
 app.use('/api/carrinho', require('./src/routes/carrinho'));
 
-app.get('/', (req, res) => res.redirect('/painel/'));
+// Links de cupom já enviados apontam para a raiz (/?cupom=...): levam ao carrinho com o cupom.
+app.get('/', (req, res) => (req.query.cupom
+  ? res.redirect(`/carrinho?cupom=${encodeURIComponent(String(req.query.cupom).slice(0, 40))}`)
+  : res.redirect('/painel/')));
 
 app.get('/health', async (req, res) => {
   try {

@@ -312,7 +312,7 @@ async function cupons() {
   paginacao($('#pg'), { pagina: pgCupom, total: r.total, ir: (p) => { pgCupom = p; cupons(); } });
   $('#novo').onclick = () => janelaCupom({}, parceiros.itens, r.itens);
   $$('[data-ed]').forEach((b) => b.onclick = () => janelaCupom(r.itens.find((c) => c.id == b.dataset.ed), parceiros.itens, r.itens));
-  $$('[data-link]').forEach((b) => b.onclick = () => copiar(`${location.origin}/?cupom=${encodeURIComponent(b.dataset.link)}`, 'Link com o cupom copiado'));
+  $$('[data-link]').forEach((b) => b.onclick = () => copiar(`${location.origin}/carrinho?cupom=${encodeURIComponent(b.dataset.link)}`, 'Link com o cupom copiado'));
   $$('[data-enc]').forEach((b) => b.onclick = async () => {
     if (!(await confirmar('Encerrar cupom?', 'Ninguém novo consegue usar. Quem já assinou com cupom recorrente continua com o desconto.', 'Encerrar'))) return;
     await api(`/config/cupons/${b.dataset.enc}/encerrar`, { metodo: 'POST' }); cupons();
