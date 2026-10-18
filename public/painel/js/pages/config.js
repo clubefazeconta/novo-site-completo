@@ -3,7 +3,7 @@ import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, paginacao,
 const main = montarPagina('config', 'Configurações');
 const ABAS = [
   ['precos', 'Preços'], ['cores', 'Cores do diário'], ['promocoes', 'Promoções'], ['cupons', 'Cupons'],
-  ['comissoes', 'Comissões'], ['pesquisa', 'Pesquisa'], ['embalagem', 'Embalagem'], ['emails', 'E-mails'],
+  ['comissoes', 'Comissões'], ['pesquisa', 'Pesquisa'], ['embalagem', 'Embalagem'], ['remetente', 'Remetente'], ['emails', 'E-mails'],
 ];
 let aba = new URLSearchParams(location.search).get('aba') || 'precos';
 if (!ABAS.some(([id]) => id === aba)) aba = 'precos';
@@ -64,7 +64,7 @@ function render() {
   $('#abas').innerHTML = ABAS.map(([id, n]) => `<button type="button" role="tab" data-aba="${id}" aria-selected="${aba === id}" style="${aba === id ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F; font-weight: 500;'} font-family: inherit; font-size: 14px; border: 0; padding: 9px 14px; border-radius: 7px; cursor: pointer">${n}</button>`).join('');
   $$('#abas [data-aba]').forEach((b) => b.onclick = () => { aba = b.dataset.aba; history.replaceState(null, '', `?aba=${aba}`); render(); });
   conteudo.innerHTML = '';
-  ({ precos, cores, promocoes, cupons, comissoes, pesquisa, embalagem, emails })[aba]().catch((e) => avisar(e.message, true));
+  ({ precos, cores, promocoes, cupons, comissoes, pesquisa, embalagem, remetente, emails })[aba]().catch((e) => avisar(e.message, true));
 }
 
 // ---------- Preços ----------
@@ -537,6 +537,52 @@ async function emails() {
   $('#salvar').onclick = async () => {
     const corpo = { assunto: $('#assunto').value, corpo: $('#corpo').value, ativo: sistema ? true : $('#em-ativo').checked };
     try { await api(`/config/emails/${e.chave}`, { metodo: 'PUT', corpo }); avisar('E-mail salvo'); emails(); } catch (err) { avisar(err.message, true); }
+  };
+}
+
+// ---------- Remetente ----------
+async function remetente() {
+  const { remetente: r, envio } = await api('/config/remetente');
+  const v = (k) => `value="${h(r[k] || '')}"`;
+  conteudo.innerHTML = `
+    <section style="${SECAO}; gap: 16px; max-width: 820px">
+      <h2 style="${H2}">Remetente</h2>
+      <span style="${DESC}">Sai na etiqueta da logística própria e vai para o Melhor Envio ao gerar a etiqueta deles.</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 14px">
+        ${fld('r-nome', 'Nome', v('nome'), '', '1 1 260px')}
+        ${fld('r-doc', 'CPF ou CNPJ', `${v('documento')} inputmode="numeric"`, 'Só números. Fica guardado aqui no sistema.', '1 1 200px')}
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 14px">
+        ${fld('r-tel', 'Telefone', v('telefone'), '', '1 1 200px')}
+        ${fld('r-email', 'E-mail', `${v('email')} type="email"`, '', '1 1 260px')}
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 14px">
+        ${fld('r-cep', 'CEP', `${v('cep')} inputmode="numeric"`, '', '0 1 160px')}
+        ${fld('r-rua', 'Rua', v('rua'), '', '1 1 260px')}
+        ${fld('r-num', 'Número', v('numero'), '', '0 1 120px')}
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 14px">
+        ${fld('r-comp', 'Complemento', v('complemento'), '', '1 1 180px')}
+        ${fld('r-bairro', 'Bairro', v('bairro'), '', '1 1 200px')}
+        ${fld('r-cidade', 'Cidade', v('cidade'), '', '1 1 200px')}
+        ${fld('r-uf', 'UF', `${v('uf')} maxlength="2"`, '', '0 1 80px')}
+      </div>
+    </section>
+    <section style="${SECAO}; gap: 16px; max-width: 820px">
+      <h2 style="${H2}">Declaração de conteúdo</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 14px">
+        ${fld('e-item', 'Nome do item', `value="${h(envio.item)}"`, 'Como o conteúdo aparece na declaração.', '1 1 260px')}
+        ${fld('e-seguro', 'Valor do seguro (R$)', `value="${h(decimalBR(envio.seguro))}" inputmode="decimal"`, 'Valor declarado e segurado em cada envio.', '0 1 200px')}
+      </div>
+      <button type="button" id="salvar" style="align-self: flex-start; ${BTN_SALVAR}">Salvar</button>
+    </section>`;
+  $('#salvar').onclick = async () => {
+    const g = (id) => $(`#${id}`).value;
+    const corpo = {
+      remetente: { nome: g('r-nome'), documento: g('r-doc'), telefone: g('r-tel'), email: g('r-email'), cep: g('r-cep'), rua: g('r-rua'), numero: g('r-num'), complemento: g('r-comp'), bairro: g('r-bairro'), cidade: g('r-cidade'), uf: g('r-uf') },
+      envio: { item: g('e-item'), seguro: g('e-seguro') },
+    };
+    try { await api('/config/remetente', { metodo: 'PUT', corpo }); avisar('Remetente salvo'); remetente(); } catch (err) { avisar(err.message, true); }
   };
 }
 

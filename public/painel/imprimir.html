@@ -112,7 +112,7 @@ function etiqueta(L, e) {
     <div style="border:1.5px solid #1A1A1A;border-radius:2.5mm;flex:1 1 auto;display:flex;flex-direction:column;padding:3.5mm;gap:3mm">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:3mm;padding-bottom:3mm;border-bottom:1.5px solid #1A1A1A">
         <img src="/images/logo-vertical.png" alt="Faz&amp;Conta" style="height:21mm;width:auto;display:block">
-        <div style="font-size:7.5pt;line-height:1.4;text-align:right"><b style="font-size:8pt">Remetente:</b><br>${h(r.nome || '')}<br>${h(r.endereco || '')}<br>${h(r.cep || '')}<br>${h(r.cidade || '')}${r.uf ? `, ${h(r.uf)}` : ''}</div>
+        <div style="font-size:7.5pt;line-height:1.4;text-align:right"><b style="font-size:8pt">Remetente:</b><br>${h(r.nome || '')}<br>${h(r.endereco || [r.rua, r.numero].filter(Boolean).join(', '))}${r.complemento ? ` · ${h(r.complemento)}` : ''}<br>${r.bairro ? `${h(r.bairro)} · ` : ''}${h(cep(r.cep) || '')}<br>${h(r.cidade || '')}${r.uf ? `, ${h(r.uf)}` : ''}</div>
       </div>
       <div style="display:flex;align-items:center;justify-content:center;gap:2.5mm;font-weight:800;font-size:19pt;letter-spacing:0.01em;padding:1mm 0"><svg width="26" height="24" viewBox="0 0 24 22" fill="none" stroke="#1A1A1A" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L1.5 20.5h21z"></path><path d="M12 8.5v6M12 17.2v.3" stroke-linecap="round"></path></svg>CUIDADO FRÁGIL</div>
       <div style="border:1px solid #1A1A1A;border-radius:2mm;padding:3mm;display:flex;flex-direction:column;justify-content:space-between;gap:2.6mm;flex:1 1 auto">

@@ -2,7 +2,7 @@
 // Também o envio de arquivos (fotos).
 const express = require('express');
 const { q, one, many } = require('../../db');
-const { rota, Erro, exigir, texto, numero, data, paginacao } = require('../../lib/util');
+const { rota, Erro, exigir, texto, numero, data, paginacao, soDigitos, cpfValido } = require('../../lib/util');
 
 const router = express.Router();
 
@@ -240,6 +240,33 @@ router.delete('/config/embalagem/:id', rota(async (req, res) => {
 }));
 
 // ---------- E-mails ----------
+// ---------- Remetente e regras do envio (Melhor Envio e etiqueta da logística própria) ----------
+const CAMPOS_REMETENTE = ['nome', 'documento', 'telefone', 'email', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'cep'];
+router.get('/config/remetente', rota(async (req, res) => {
+  const r = (await one(`SELECT valor FROM configuracoes WHERE chave = 'remetente'`))?.valor || {};
+  const e = (await one(`SELECT valor FROM configuracoes WHERE chave = 'envio'`))?.valor || {};
+  res.json({ remetente: r, envio: { seguro: e.seguro ?? null, item: e.item || '' } });
+}));
+router.put('/config/remetente', rota(async (req, res) => {
+  const b = req.body.remetente || {};
+  const r = Object.fromEntries(CAMPOS_REMETENTE.map((k) => [k, texto(b[k], 160) || '']));
+  r.documento = soDigitos(r.documento);
+  r.cep = soDigitos(r.cep);
+  r.uf = r.uf.toUpperCase().slice(0, 2);
+  exigir(r.nome, 'Informe o nome do remetente.');
+  exigir(!r.documento || cpfValido(r.documento) || r.documento.length === 14, 'CPF ou CNPJ inválido.');
+  exigir(!r.cep || r.cep.length === 8, 'CEP inválido.');
+  exigir(!r.email || /.+@.+\..+/.test(r.email), 'E-mail inválido.');
+  const e = req.body.envio || {};
+  const atual = (await one(`SELECT valor FROM configuracoes WHERE chave = 'envio'`))?.valor || {};
+  const seguro = numero(e.seguro);
+  exigir(seguro > 0, 'Informe o valor do seguro.');
+  const envio = { ...atual, seguro, item: texto(e.item, 80) || 'Faz e Conta' };
+  await q(`INSERT INTO configuracoes (chave, valor) VALUES ('remetente', $1), ('envio', $2)
+    ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor`, [r, envio]);
+  res.json({ ok: true });
+}));
+
 router.get('/config/emails', rota(async (req, res) => {
   res.json(await many('SELECT * FROM templates_email ORDER BY CASE chave WHEN \'cadastro_recebido\' THEN 1 WHEN \'pagamento_confirmado\' THEN 2 WHEN \'pedido_despachado\' THEN 3 WHEN \'entregue\' THEN 4 WHEN \'lembrete_pesquisa\' THEN 5 ELSE 6 END'));
 }));
