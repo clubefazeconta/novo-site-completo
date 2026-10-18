@@ -365,19 +365,23 @@ router.post('/melhor-envio/imprimir', rota(async (req, res) => {
 // Rastreio: atualiza código, postagem e entrega dos envios do Melhor Envio.
 async function atualizarRastreioMe() {
   if (!me.configurado()) return 0;
-  const envios = await many(`SELECT id, me_etiqueta_id FROM envios WHERE logistica = 'melhor_envio' AND status = 'enviado' AND me_etiqueta_id IS NOT NULL ORDER BY id LIMIT 100`);
-  if (!envios.length) return 0;
+  const todos = await many(`SELECT id, me_etiqueta_id FROM envios WHERE logistica = 'melhor_envio' AND status = 'enviado' AND me_etiqueta_id IS NOT NULL ORDER BY id`);
+  if (!todos.length) return 0;
   const rem = (await one(`SELECT valor FROM configuracoes WHERE chave = 'remetente'`))?.valor || {};
-  const r = await me.chamar('POST', '/shipment/tracking', { orders: envios.map((x) => x.me_etiqueta_id) }, rem.email);
   let n = 0;
-  for (const x of envios) {
-    const t = r?.[x.me_etiqueta_id];
-    if (!t) continue;
-    const entregue = t.delivered_at ? String(t.delivered_at).slice(0, 10) : null;
-    await q(`UPDATE envios SET rastreio = coalesce($1, rastreio), me_status = coalesce($2, me_status),
-        status = CASE WHEN $3::date IS NOT NULL THEN 'entregue' ELSE status END, entregue_em = coalesce($3::date, entregue_em), atualizado_em = now()
-      WHERE id = $4`, [t.tracking || t.melhorenvio_tracking || null, t.status || null, entregue, x.id]);
-    n += 1;
+  // Uma chamada para cada 100 envios.
+  for (let i = 0; i < todos.length; i += 100) {
+    const envios = todos.slice(i, i + 100);
+    const r = await me.chamar('POST', '/shipment/tracking', { orders: envios.map((x) => x.me_etiqueta_id) }, rem.email);
+    for (const x of envios) {
+      const t = r?.[x.me_etiqueta_id];
+      if (!t) continue;
+      const entregue = t.delivered_at ? String(t.delivered_at).slice(0, 10) : null;
+      await q(`UPDATE envios SET rastreio = coalesce($1, rastreio), me_status = coalesce($2, me_status),
+          status = CASE WHEN $3::date IS NOT NULL THEN 'entregue' ELSE status END, entregue_em = coalesce($3::date, entregue_em), atualizado_em = now()
+        WHERE id = $4`, [t.tracking || t.melhorenvio_tracking || null, t.status || null, entregue, x.id]);
+      n += 1;
+    }
   }
   return n;
 }

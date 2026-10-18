@@ -56,8 +56,16 @@ setInterval(() => {
   // Logística própria: na data da previsão, o envio vira Entregue.
   require('./src/routes/admin/producao').marcarEntreguesPropria().catch((e) => console.error('entregues:', e));
 }, 5 * 60 * 1000).unref();
-// Rastreio do Melhor Envio (a cada 30 minutos).
-setInterval(() => require('./src/routes/admin/producao').atualizarRastreioMe().catch((e) => console.error('rastreio melhor envio:', e.message)), 30 * 60 * 1000).unref();
+// Rastreio do Melhor Envio: a cada 2 horas, das 8h às 18h (horário de Brasília) — 8h, 10h, 12h, 14h, 16h e 18h.
+let ultimoRastreio = null;
+setInterval(() => {
+  const agora = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+  const hora = agora.getHours();
+  const chave = `${agora.toDateString()} ${hora}`;
+  if (hora < 8 || hora > 18 || hora % 2 !== 0 || ultimoRastreio === chave) return;
+  ultimoRastreio = chave;
+  require('./src/routes/admin/producao').atualizarRastreioMe().catch((e) => console.error('rastreio melhor envio:', e.message));
+}, 10 * 60 * 1000).unref();
 // Logo depois de subir, confere também (pega pagamentos cujo aviso não chegou).
 setTimeout(() => require('./src/lib/conversao').verificarCheckoutsAbertos().catch((e) => console.error('verificar checkouts:', e)), 20 * 1000).unref();
 
