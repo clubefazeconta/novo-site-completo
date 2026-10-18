@@ -22,6 +22,7 @@ app.use('/images', express.static(path.join(__dirname, 'public/images')));
 app.use('/api/admin', require('./src/routes/admin'));
 app.use('/arquivos', require('./src/routes/arquivos'));
 app.use('/api/asaas', require('./src/routes/asaas'));
+app.post('/webhooks/asaas', require('./src/routes/asaas').receber); // endereço antigo do webhook, cadastrado no Asaas
 app.use('/api/carrinho', require('./src/routes/carrinho'));
 
 app.get('/', (req, res) => res.redirect('/painel/'));

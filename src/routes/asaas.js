@@ -13,7 +13,7 @@ function igual(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
-router.post('/webhook', async (req, res) => {
+async function receber(req, res) {
   const token = req.get('asaas-access-token');
   let ambiente = null;
   if (igual(token, process.env.ASAAS_SANDBOX_WEBHOOK_TOKEN)) ambiente = 'sandbox';
@@ -33,6 +33,9 @@ router.post('/webhook', async (req, res) => {
     console.error('webhook asaas:', err);
     res.status(500).json({ erro: 'Falha ao guardar o aviso.' });
   }
-});
+}
+
+router.post('/webhook', receber);
 
 module.exports = router;
+module.exports.receber = receber;
