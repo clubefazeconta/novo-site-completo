@@ -10,7 +10,7 @@ const SITUACAO_ASAAS = {
   REFUNDED: 'estornada', REFUND_REQUESTED: 'estornada', REFUND_IN_PROGRESS: 'estornada',
   CHARGEBACK_REQUESTED: 'estornada', CHARGEBACK_DISPUTE: 'estornada', AWAITING_CHARGEBACK_REVERSAL: 'estornada',
 };
-// Não cria envio nem muda o status da assinatura: só registra o histórico de cobranças.
+// Registra o histórico de cobranças, ajusta o status (ativa / aguardando pagamento) e cria os envios das pagas.
 async function puxarCobrancas(assinaturaId) {
   const a = await one('SELECT id, asaas_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [assinaturaId]);
   exigir(a, 'Assinatura não encontrada.');
@@ -44,7 +44,9 @@ async function puxarCobrancas(assinaturaId) {
           AND NOT EXISTS (SELECT 1 FROM cobrancas p WHERE p.assinatura_id = a.id AND p.situacao = 'paga' AND p.vencimento >= c.vencimento)
       ) THEN 'aguardando_pagamento' ELSE 'ativa' END, atualizado_em = now()
     WHERE a.id = $1 AND a.status IN ('ativa', 'aguardando_pagamento')`, [a.id]);
-  return { total, ambiente: cfg.ambiente };
+  // Mensalidade paga sem envio: cria o envio e ele entra na fila de produção.
+  const envios = await require('./envios').criarEnvios(a.id);
+  return { total, ambiente: cfg.ambiente, envios };
 }
 
 module.exports = { puxarCobrancas, SITUACAO_ASAAS };

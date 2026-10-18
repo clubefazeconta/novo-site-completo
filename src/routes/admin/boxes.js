@@ -2,6 +2,7 @@
 const express = require('express');
 const { q, one, many } = require('../../db');
 const { rota, Erro, exigir, texto, numero, data } = require('../../lib/util');
+const { preencherBoxADefinir } = require('../../lib/envios');
 
 const router = express.Router();
 
@@ -58,6 +59,7 @@ router.post('/', rota(async (req, res) => {
   const aviso = await checarJanela(v[0], v[11], v[12]);
   const r = await one(`INSERT INTO boxes (tipo, numero, nome, capitulo, atividade, checklist, comprimento_cm, largura_cm, altura_cm, peso_kg, peso_extra_membro_kg, janela_inicio, janela_fim)
                        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`, v);
+  await preencherBoxADefinir(r);
   res.json({ ...r, aviso });
 }));
 
@@ -69,6 +71,7 @@ router.put('/:id', rota(async (req, res) => {
                        altura_cm=$9, peso_kg=$10, peso_extra_membro_kg=$11, janela_inicio=$12, janela_fim=$13, atualizado_em=now() WHERE id=$14 RETURNING *`,
   [...v, req.params.id]);
   exigir(r, 'Box não encontrada.');
+  await preencherBoxADefinir(r);
   res.json({ ...r, aviso });
 }));
 

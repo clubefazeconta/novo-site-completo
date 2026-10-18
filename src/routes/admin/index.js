@@ -61,5 +61,6 @@ router.use('/parceiros', require('./parceiros'));
 router.use('/leads', require('./leads'));
 router.use('/', require('./assinantes'));
 router.use('/hoje', require('./hoje'));
+router.use('/producao', require('./producao'));
 
 module.exports = router;

@@ -1,0 +1,179 @@
+// Lote de produção: resumo do que separar, um card por envio com os checklists. O progresso fica salvo.
+import { api, h, $, $$, montarPagina, avisar, confirmar, params, hojeISO } from '/painel/js/core.js';
+
+const main = montarPagina('fila', 'Lote de produção');
+const { id } = params();
+const sel = new Set();
+let L = null;
+
+const PESSOA = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path></svg>';
+const OK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>';
+const COR_PESSOA = { feminino: 'background: #FCE4EC; color: #A23A62;', masculino: 'background: #E1EFFB; color: #2A5F8E;', nao_informado: 'background: #EDEBE6; color: #55525F;' };
+const COR_ANIV = { feminino: 'background: #FCE4EC; color: #A23A62;', masculino: 'background: #E1EFFB; color: #2A5F8E;', nao_informado: 'background: #EDEBE6; color: #55525F;' };
+const ON = 'border: 0; background: #1E3A5F;';
+const OFFCB = 'border: 2px solid #B8B0A0; background: #FFFFFF;';
+const STATUS = {
+  em_producao: ['A embalar', 'background: #F0EBDF; color: #4A5D78;'],
+  embalado: ['Embalado', 'background: #3E9B6B; color: #FFFFFF;'],
+  enviado: ['Enviado', 'background: #EAF5FC; color: #2A5F8E;'],
+  entregue: ['Entregue', 'background: #E3F2EA; color: #24704B;'],
+};
+const FEITO = ['embalado', 'enviado', 'entregue'];
+
+const dm = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : '—');
+const amanha = () => { const d = new Date(`${hojeISO()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+const urgente = (iso) => String(iso).slice(0, 10) <= amanha();
+const cep = (c) => String(c || '').replace(/^(\d{5})(\d{3})$/, '$1-$2');
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.lt-btn{border:1.5px solid #DCD3BF;background:#FFFFFF;color:#1E3A5F;padding:9px 14px;border-radius:10px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.lt-btn[aria-disabled="true"]{color:#B8C0CC;border-color:#ECE6D8;cursor:default}
+.lt-lbl{font-size:11px;color:#6B7A90;text-transform:uppercase;letter-spacing:0.08em;font-weight:600}
+.lt-chk{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.lt-chk input{width:17px;height:17px;accent-color:#3E9B6B;margin:0}
+.lt-cb{width:22px;height:22px;flex:0 0 auto;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+</style>`);
+
+function resumoHtml(r, box) {
+  const kits = r.kits.f + r.kits.m + r.kits.n;
+  const diarios = Object.entries(r.diarios);
+  const cel = (lbl, val, primeiro) => `<div style="padding: 14px 18px; display: flex; flex-direction: column; gap: 4px;${primeiro ? '' : ' border-left: 1px solid #F0EBDF;'}"><span class="lt-lbl">${lbl}</span><b style="font-size: 15px">${val}</b></div>`;
+  return [
+    cel('Atividades', `${r.atividades}× ${h(box.atividade || box.rotulo)}`, true),
+    cel('Kits por membro', `${kits} <span style="font-weight: 500; color: #4A5D78">· ${r.kits.f} F · ${r.kits.m} M · ${r.kits.n} N</span>`),
+    cel('Diários', diarios.length ? diarios.map(([c, n]) => `${n} ${h(c.toLowerCase())}`).join(', ') : '<span style="font-weight: 500; color: #6B7A90">Nenhum</span>'),
+    cel('Fotos', '<span style="font-weight: 500; color: #6B7A90">Nenhuma</span>'),
+    cel('Aniversários', r.aniversarios ? `${r.aniversarios} no mês` : '<span style="font-weight: 500; color: #6B7A90">Nenhum</span>'),
+    ...(r.brindes ? [cel('Brindes', `${r.brindes}`)] : []),
+  ].join('');
+}
+
+function tags(e) {
+  const t = [];
+  for (const a of e.aniversarios) t.push(`<span style="${COR_ANIV[a.genero] || COR_ANIV.nao_informado} padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600">🎂 ${h(a.nome)}, ${a.faz} ${a.faz === 1 ? 'ano' : 'anos'} em ${dm(a.data)}</span>`);
+  if (e.diario) t.push(`<span style="background: #EAF5FC; color: #1E3A5F; border: 1px solid #BFDDF2; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600">Diário ${h(e.diario.nome.toLowerCase())}</span>`);
+  if (e.brinde) t.push(`<span style="background: #FBEFC9; color: #6B4E00; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600">Brinde: ${h(e.brinde.frase || 'brinde da promoção')}</span>`);
+  return t.length ? t.join('') : '<span style="color: #8A95A6; font-size: 13px">Nada especial</span>';
+}
+
+function card(e) {
+  const feito = FEITO.includes(e.status);
+  const s = sel.has(e.id);
+  const [stTxt, stCor] = STATUS[e.status] || [e.status, ''];
+  const travado = ['enviado', 'entregue'].includes(e.status);
+  const chk = (i) => `<label class="lt-chk"><input type="checkbox" data-chk="${h(i.chave)}" data-envio="${e.id}" ${e.checklist[i.chave] ? 'checked' : ''} ${travado ? 'disabled' : ''}>${h(i.item)}</label>`;
+  return `<article style="${feito ? 'background: #FFFFFF; border: 2px solid #3E9B6B;' : s ? 'background: #FFFFFF; border: 2px solid #1E3A5F;' : 'background: #FFFFFF; border: 1px solid #ECE6D8;'} border-radius: 16px; overflow: hidden">
+    <div style="${feito ? 'background: #EEF7F1;' : 'background: #FAF7EF; border-bottom: 1px solid #F0EBDF;'} padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center">
+      <button type="button" role="checkbox" aria-checked="${s}" aria-label="Selecionar ${h(e.codigo)}" data-sel="${e.id}" class="lt-cb" style="${s ? ON : OFFCB}">${s ? OK_SVG : ''}</button>
+      <h2 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 20px">${h(e.codigo)} · ${h(e.assinante)}</h2>
+      <a href="/painel/assinatura?id=${e.assinatura_id}" style="font-size: 13px; color: #4A5D78">${h(e.assinatura)}</a>
+      <span style="${urgente(e.prazo) && !feito ? 'background: #FDE3D9; color: #9A3A1E;' : 'background: #F0EBDF; color: #4A5D78;'} padding: 2px 9px; border-radius: 6px; font-size: 12px; font-weight: 600">Prazo ${dm(e.prazo)}</span>
+      <span style="flex: 1 1 auto"></span>
+      <span style="${stCor} padding: 4px 11px; border-radius: 99px; font-size: 12px; font-weight: 600">${stTxt}</span>
+      ${travado ? '' : `<button type="button" data-tirar="${e.id}" title="O envio volta para a fila e entra num próximo lote" style="border: 0; background: transparent; color: #6B7A90; text-decoration: underline; font-family: inherit; font-size: 13px; cursor: pointer; padding: 4px 0">Tirar do lote</button>`}
+    </div>
+    <div style="padding: 18px 20px 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px">
+      <div style="display: flex; flex-direction: column; gap: 16px; font-size: 14px">
+        <div style="display: flex; flex-direction: column; gap: 6px"><span class="lt-lbl">O que vai na box</span><span style="font-weight: 600">${h(L.box.atividade || L.box.rotulo)}</span>${L.box.capitulo ? `<span style="color: #4A5D78; font-size: 13px">${h(L.box.capitulo)}</span>` : ''}</div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span class="lt-lbl">Membros</span>
+          <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">
+            ${e.membros.map((m) => `<li style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="${COR_PESSOA[m.genero] || COR_PESSOA.nao_informado} width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center">${PESSOA}</span>${h(m.nome.split(' ')[0])}${m.idade !== null ? `, ${m.idade}` : ''}</li>`).join('')}
+          </ul>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span class="lt-lbl">Importante</span><div style="display: flex; flex-wrap: wrap; gap: 6px">${tags(e)}</div></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px"><span class="lt-lbl">Checklist atividade</span>${L.itens.atividade.map(chk).join('') || '<span style="color: #8A95A6; font-size: 13px">A box não tem checklist. Cadastre em Boxes.</span>'}</div>
+      <div style="display: flex; flex-direction: column; gap: 10px"><span class="lt-lbl">Checklist embalagem</span>${L.itens.embalagem.map(chk).join('') || '<span style="color: #8A95A6; font-size: 13px">Sem itens. Cadastre em Configurações.</span>'}</div>
+      <div style="display: flex; flex-direction: column; gap: 10px; background: #FAF7EF; border-radius: 12px; padding: 14px">
+        <span class="lt-lbl">Envio</span>
+        <div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 9px; padding: 8px 10px; font-size: 13px; line-height: 1.45; display: flex; gap: 8px; align-items: flex-start">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4A5D78" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; margin-top: 2px"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+          <span><b>${h(e.endereco.rua || '')}${e.endereco.numero ? `, ${h(e.endereco.numero)}` : ''}${e.endereco.complemento ? `, ${h(e.endereco.complemento)}` : ''}</b><br>${h(e.endereco.bairro || '')} · ${h(e.endereco.cidade || '')}/${h(e.endereco.uf || '')} · <b>CEP ${cep(e.endereco.cep)}</b></span>
+        </div>
+        <span style="font-size: 12px; color: #6B7A90">Frete, etiqueta e logística própria entram na próxima etapa.</span>
+      </div>
+    </div>
+  </article>`;
+}
+
+function desenhar() {
+  const total = L.envios.length;
+  const feitos = L.envios.filter((e) => FEITO.includes(e.status)).length;
+  const abertos = L.envios.filter((e) => !FEITO.includes(e.status));
+  const prazoMin = abertos.length ? abertos.map((e) => String(e.prazo).slice(0, 10)).sort()[0] : null;
+  const nSel = L.envios.filter((e) => sel.has(e.id)).length;
+  const all = total && nSel === total;
+  const some = nSel > 0 && !all;
+  main.style.gap = '20px';
+  main.style.paddingTop = '24px';
+  main.innerHTML = `
+    <a href="/painel/fila?aba=lotes" style="font-size: 13px; font-weight: 500; align-self: flex-start">‹ Lotes em andamento</a>
+    <div style="display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 32px">Lote ${h(L.codigo)} <span style="color: #6B7A90; font-weight: 500">· ${h(L.box.rotulo)}</span></h1>
+        <span style="font-size: 14px; color: #4A5D78">Criado em ${new Date(L.criado_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}${prazoMin ? ` · prazo mais curto ${dm(prazoMin)}` : ''} · o progresso fica salvo</span>
+      </div>
+      <div style="min-width: 220px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 14px; font-weight: 600">${feitos} de ${total} embalados</span>
+        <div role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${feitos}" aria-label="Embalados" style="height: 8px; border-radius: 99px; background: #ECE6D8; overflow: hidden"><div style="width: ${total ? Math.round((feitos / total) * 100) : 0}%; height: 100%; background: #3E9B6B; border-radius: 99px"></div></div>
+      </div>
+    </div>
+
+    <section aria-label="O que separar" style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr))">${resumoHtml(L.resumo, L.box)}</section>
+
+    <div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <button type="button" role="checkbox" aria-checked="${all ? 'true' : some ? 'mixed' : 'false'}" aria-label="Selecionar todos os envios do lote" id="todos" class="lt-cb" style="${all || some ? ON : OFFCB}">${all ? OK_SVG : some ? '<span aria-hidden="true" style="width: 10px; height: 2.5px; background: #FFFFFF; border-radius: 2px"></span>' : ''}</button>
+        <span style="font-size: 14px; font-weight: 600">${nSel === 0 ? 'Selecionar todos' : all ? `Todos os ${total} selecionados` : `${nSel} de ${total} selecionados`}</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button type="button" class="lt-btn" id="embalar" aria-disabled="${nSel === 0}">Marcar como embalados</button>
+        <button type="button" class="lt-btn" aria-disabled="true" title="Entra na próxima etapa">PDF do lote</button>
+        <button type="button" class="lt-btn" aria-disabled="true" title="Entra na próxima etapa">PDF das fotos</button>
+        <button type="button" class="lt-btn" aria-disabled="true" title="Entra na próxima etapa">PDF das etiquetas</button>
+      </div>
+    </div>
+    <span style="font-size: 13px; color: #6B7A90; margin-top: -10px">Com os dois checklists completos, o envio fica Embalado. "Marcar como embalados" marca os checklists dos selecionados de uma vez. Os PDFs entram na próxima etapa.</span>
+
+    ${L.envios.map(card).join('') || '<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; padding: 32px; text-align: center; color: #6B7A90">Este lote não tem envios.</div>'}`;
+
+  $('#todos').onclick = () => { if (all) sel.clear(); else L.envios.forEach((e) => sel.add(e.id)); desenhar(); };
+  $$('[data-sel]').forEach((b) => b.onclick = () => { const n = Number(b.dataset.sel); if (sel.has(n)) sel.delete(n); else sel.add(n); desenhar(); });
+  $$('[data-chk]').forEach((x) => x.onchange = async () => {
+    const e = L.envios.find((v) => v.id === Number(x.dataset.envio));
+    try {
+      const r = await api(`/producao/envios/${e.id}/checklist`, { metodo: 'PUT', corpo: { chave: x.dataset.chk, marcado: x.checked } });
+      e.checklist = r.checklist;
+      const virou = r.status !== e.status;
+      e.status = r.status;
+      if (virou) { const y = scrollY; desenhar(); scrollTo(0, y); if (r.status === 'embalado') avisar(`${e.codigo} embalado`); }
+    } catch (err) { x.checked = !x.checked; avisar(err.message, true); }
+  });
+  $$('[data-tirar]').forEach((b) => b.onclick = async () => {
+    const e = L.envios.find((v) => v.id === Number(b.dataset.tirar));
+    if (!(await confirmar(`Tirar ${e.codigo} do lote?`, 'O envio volta para a fila de produção e entra num próximo lote. Os checklists marcados são zerados.', 'Tirar do lote'))) return;
+    try {
+      const r = await api(`/producao/envios/${e.id}/tirar`, { metodo: 'POST' });
+      if (r.lote_apagado) { avisar('Lote vazio apagado'); location.href = '/painel/fila'; return; }
+      avisar(`${e.codigo} voltou para a fila`);
+      sel.delete(e.id);
+      carregar();
+    } catch (err) { avisar(err.message, true); }
+  });
+  $('#embalar').onclick = async () => {
+    const ids = L.envios.filter((e) => sel.has(e.id)).map((e) => e.id);
+    if (!ids.length) return;
+    if (!(await confirmar(`Marcar ${ids.length === 1 ? '1 envio' : `${ids.length} envios`} como embalados?`, 'Os dois checklists dos envios selecionados ficam todos marcados.', 'Marcar como embalados'))) return;
+    try { await api(`/producao/lotes/${L.id}/embalar`, { metodo: 'POST', corpo: { envio_ids: ids } }); sel.clear(); avisar('Envios embalados'); carregar(); } catch (err) { avisar(err.message, true); }
+  };
+}
+
+async function carregar() {
+  const y = scrollY;
+  L = await api(`/producao/lotes/${id}`);
+  document.title = `Lote ${L.codigo} · Painel Faz&Conta`;
+  desenhar();
+  scrollTo(0, y);
+}
+
+carregar().catch((e) => { main.innerHTML = `<p style="color: #9A3A1E">${h(e.message)}</p>`; });

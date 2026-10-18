@@ -37,7 +37,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .fc-ico:hover{background:#EAF5FC;color:#1E3A5F}
 </style>`);
 
-const boxNome = (e) => (e.box_tipo === 'tematica' ? h(e.box_nome) : e.box_numero ? `Box ${e.box_numero}` : '—');
+const boxNome = (e) => (e.box_tipo === 'tematica' ? h(e.box_nome) : e.box_numero ? `Box ${e.box_numero}` : e.jornada_numero ? `Box ${e.jornada_numero} a definir` : '—');
 const ddmm = (v) => (v ? dataBR(v) : '—');
 
 async function carregar() {
