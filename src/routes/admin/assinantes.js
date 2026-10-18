@@ -134,6 +134,20 @@ router.get('/asaas/buscar', rota(async (req, res) => {
   res.json({ ambiente: cfg.ambiente, clientes: resultado });
 }));
 
+// Situação da assinatura no Asaas (só leitura): ativa, inativa ou excluída.
+router.get('/assinaturas/:id/asaas-situacao', rota(async (req, res) => {
+  const a = await one('SELECT asaas_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [req.params.id]);
+  exigir(a && temSubAsaas(a), 'Essa assinatura não tem o código do Asaas (sub_…).');
+  try {
+    const sub = await asaas.get(`/subscriptions/${encodeURIComponent(a.asaas_assinatura_id)}`, null, cfgDa(a));
+    res.json({ situacao: sub.deleted ? 'excluida' : sub.status === 'ACTIVE' ? 'ativa' : sub.status === 'INACTIVE' ? 'inativa' : String(sub.status || '').toLowerCase(),
+      proximo_vencimento: sub.nextDueDate || null, valor: sub.value ?? null });
+  } catch (err) {
+    if (err.statusAsaas === 404) return res.json({ situacao: 'excluida' });
+    throw err;
+  }
+}));
+
 router.post('/assinaturas/:id/puxar-cobrancas', rota(async (req, res) => {
   res.json(await puxarCobrancas(req.params.id));
 }));
