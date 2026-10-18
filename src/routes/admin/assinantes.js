@@ -1,9 +1,9 @@
 // Assinantes (a pessoa, C1001) e assinaturas (A1001): listas, fichas e edições.
-// Cancelar também cancela no Asaas; reativar uma assinatura encerrada lá é pelo link de reativação.
+// Cancelar inativa a assinatura no Asaas; reativar volta para ativa lá (ou pelo link de reativação, com novo pagamento).
 const crypto = require('crypto');
 const express = require('express');
 const { q, one, many, tx } = require('../../db');
-const { rota, Erro, exigir, texto, numero, data, paginacao, soDigitos, cpfValido } = require('../../lib/util');
+const { rota, Erro, exigir, texto, numero, data, paginacao, soDigitos, cpfValido, hojeISO } = require('../../lib/util');
 
 const asaas = require('../../lib/asaas');
 const { ambienteDeLeitura, painelWeb } = asaas;
@@ -237,38 +237,58 @@ router.delete('/assinaturas/:id/membros/:mid', rota(async (req, res) => {
   res.json(out);
 }));
 
-// Cancelar: remove a assinatura no Asaas (encerra a recorrência; o Asaas apaga as cobranças pendentes e atrasadas)
-// e só depois marca como cancelada aqui. Se o Asaas recusar, nada muda.
+// Cancelar: inativa a assinatura no Asaas (para de gerar cobranças, continua visível lá), exclui as cobranças
+// pendentes e atrasadas dela e só depois marca como cancelada aqui. Se o Asaas recusar a inativação, nada muda.
+const temSubAsaas = (a) => !!(a.asaas_assinatura_id && a.asaas_assinatura_id.startsWith('sub_'));
+const cfgDa = (a) => asaas.cfg(a.asaas_ambiente || asaas.ambienteDeLeitura().ambiente);
+
 router.post('/assinaturas/:id/cancelar', rota(async (req, res) => {
   const a = await one('SELECT id, status, asaas_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [req.params.id]);
   exigir(a && a.status !== 'cancelada', 'Assinatura não encontrada ou já cancelada.');
-  let noAsaas = false;
-  if (a.asaas_assinatura_id && a.asaas_assinatura_id.startsWith('sub_')) {
-    const c = asaas.cfg(a.asaas_ambiente || asaas.ambienteDeLeitura().ambiente);
+  const apagadas = [];
+  const falhas = [];
+  if (temSubAsaas(a)) {
+    const c = cfgDa(a);
+    const sub = encodeURIComponent(a.asaas_assinatura_id);
+    let existe = true;
     try {
-      await asaas.del(`/subscriptions/${encodeURIComponent(a.asaas_assinatura_id)}`, c);
+      await asaas.put(`/subscriptions/${sub}`, { status: 'INACTIVE' }, c);
     } catch (err) {
-      // Já removida no Asaas: segue e cancela aqui.
-      if (err.statusAsaas !== 404) throw err;
+      if (err.statusAsaas !== 404) throw err; // já excluída no Asaas: segue e cancela aqui
+      existe = false;
     }
-    noAsaas = true;
+    if (existe) {
+      const r = await asaas.get('/payments', { subscription: a.asaas_assinatura_id, limit: 100 }, c);
+      for (const p of (r.data || []).filter((x) => !x.deleted && ['PENDING', 'OVERDUE'].includes(x.status))) {
+        try { await asaas.del(`/payments/${encodeURIComponent(p.id)}`, c); apagadas.push(p.id); } catch (err) { falhas.push(`${p.id} (${err.message})`); }
+      }
+    }
   }
   await tx(async (db) => {
-    await db.q(`UPDATE assinaturas SET status = 'cancelada', cancelada_em = now(), motivo_cancelamento = $1, atualizado_em = now() WHERE id = $2`,
-      [texto(req.body.motivo, 500), a.id]);
-    // Espelha o Asaas: as cobranças não pagas deixam de existir lá.
-    if (noAsaas) await db.q(`DELETE FROM cobrancas WHERE assinatura_id = $1 AND situacao IN ('prevista', 'atrasada', 'recusada', 'vencida_sem_resposta')`, [a.id]);
+    await db.q(`UPDATE assinaturas SET status = 'cancelada', cancelada_em = now(), motivo_cancelamento = $1, atualizado_em = now(),
+        observacoes = CASE WHEN $3::text IS NULL THEN observacoes ELSE concat_ws(E'\n', observacoes, $3::text) END WHERE id = $2`,
+    [texto(req.body.motivo, 500), a.id, falhas.length ? `Atenção: ao cancelar, não foi possível excluir no Asaas a(s) cobrança(s) ${falhas.join(', ')}. Confira no Asaas.` : null]);
+    if (apagadas.length) await db.q('DELETE FROM cobrancas WHERE assinatura_id = $1 AND asaas_cobranca_id = ANY($2)', [a.id, apagadas]);
   });
-  res.json({ ok: true, asaas: noAsaas });
+  res.json({ ok: true, asaas: temSubAsaas(a), cobrancas_excluidas: apagadas.length, falhas });
 }));
 
+// Reativar: com assinatura no Asaas, volta para ativa lá, com a próxima cobrança no cartão salvo na data escolhida.
+// A jornada e o ciclo do diário continuam de onde pararam.
 router.post('/assinaturas/:id/reativar', rota(async (req, res) => {
-  // Assinatura que tinha recorrência no Asaas foi removida lá ao cancelar: volta só por um novo pagamento (link de reativação).
-  const a = await one('SELECT id, status, asaas_assinatura_id FROM assinaturas WHERE id = $1', [req.params.id]);
+  const a = await one('SELECT id, status, asaas_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [req.params.id]);
   exigir(a && a.status === 'cancelada', 'Só dá para reativar uma assinatura cancelada.');
-  exigir(!(a.asaas_assinatura_id && a.asaas_assinatura_id.startsWith('sub_')),
-    'Essa assinatura foi encerrada no Asaas. Para reativar, a família precisa pagar de novo pelo link de reativação.');
-  // A jornada e o ciclo do diário continuam de onde pararam.
+  if (temSubAsaas(a)) {
+    const quando = data(req.body?.proxima_cobranca);
+    exigir(quando, 'Escolha a data da próxima cobrança.');
+    exigir(quando >= hojeISO(), 'A próxima cobrança não pode ser antes de hoje.');
+    try {
+      await asaas.put(`/subscriptions/${encodeURIComponent(a.asaas_assinatura_id)}`, { status: 'ACTIVE', nextDueDate: quando }, cfgDa(a));
+    } catch (err) {
+      if (err.statusAsaas === 404) throw new Erro('Essa assinatura foi excluída no Asaas e não volta. Use o link de reativação.');
+      throw err;
+    }
+  }
   await q(`UPDATE assinaturas SET status = 'ativa', cancelada_em = NULL, motivo_cancelamento = NULL, atualizado_em = now() WHERE id = $1`, [a.id]);
   res.json({ ok: true });
 }));

@@ -57,10 +57,10 @@ async function carregar() {
         <span style="font-size: 14px; color: #4A5D78"><a href="/painel/assinante?id=${a.assinante_id}" style="font-weight: 600">${h(a.nome)} · ${h(a.assinante_codigo)}</a> · desde ${dataBR(a.criado_em, true)}${a.dia_pagamento ? ` · pagamento todo dia ${a.dia_pagamento}` : ''} · ${dinheiro(a.valor_mensal)}/mês<br><span style="font-size: 13px; color: #6B7A90">Assinatura no Asaas: <span style="font-family: ui-monospace, monospace; color: #1E3A5F">${h(a.asaas_assinatura_id || 'não vinculada')}</span>${a.asaas_assinatura_id?.startsWith('sub_') ? ` <a href="${a.asaas_web}/subscription/show/${encodeURIComponent(a.asaas_assinatura_id)}" target="_blank" rel="noopener" style="font-size: 12px">abrir no Asaas</a>` : ''}${a.origem === 'existente' ? ' · cadastrada como assinante existente' : ''}</span></span>
       </div>
       <div style="display: flex; flex-wrap: wrap; gap: 8px">
-        ${cancelada ? `<button type="button" class="fc-btn" id="reativar">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Gerar link de reativação' : 'Reativar'}</button>` : '<button type="button" class="fc-btn" id="link">Gerar link de pagamento</button><button type="button" class="fc-btn" id="cancelar" style="border-color: #C24E2E; color: #9A3A1E">Cancelar assinatura</button>'}
+        ${cancelada ? `<button type="button" class="fc-btn" id="reativar">Reativar</button>${a.asaas_assinatura_id?.startsWith('sub_') ? '<button type="button" class="fc-btn" id="link-reat">Gerar link de reativação</button>' : ''}` : '<button type="button" class="fc-btn" id="link">Gerar link de pagamento</button><button type="button" class="fc-btn" id="cancelar" style="border-color: #C24E2E; color: #9A3A1E">Cancelar assinatura</button>'}
       </div>
     </section>
-    <span style="font-size: 12px; color: #6B7A90; margin-top: -8px">${cancelada ? `Cancelada em ${dataBR(a.cancelada_em, true)}${a.motivo_cancelamento ? ` · motivo: ${h(a.motivo_cancelamento)}` : ''}. ${a.asaas_assinatura_id?.startsWith('sub_') ? ' Para reativar, gere o link: a família paga de novo e a assinatura volta sozinha.' : ''} Ao reativar, a jornada e o ciclo do diário continuam de onde pararam.` : 'Quando a assinatura está cancelada, o botão vira "Reativar". A jornada e o ciclo do diário continuam de onde pararam.'}</span>
+    <span style="font-size: 12px; color: #6B7A90; margin-top: -8px">${cancelada ? `Cancelada em ${dataBR(a.cancelada_em, true)}${a.motivo_cancelamento ? ` · motivo: ${h(a.motivo_cancelamento)}` : ''}. ${a.asaas_assinatura_id?.startsWith('sub_') ? ' Reativar volta a cobrar no cartão que a família já cadastrou; o link de reativação é para ela pagar de novo (outro cartão, outro valor).' : ''} Ao reativar, a jornada e o ciclo do diário continuam de onde pararam.` : 'Quando a assinatura está cancelada, o botão vira "Reativar". A jornada e o ciclo do diário continuam de onde pararam.'}</span>
 
     <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
       <div style="flex: 1 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
@@ -144,15 +144,27 @@ async function carregar() {
     const pagos = a.envios.filter((e) => e.status !== 'entregue' && e.status !== 'enviado').map((e) => e.codigo);
     const j = abrirJanela({
       titulo: `Cancelar ${a.codigo}?`,
-      conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55">${noAsaas ? 'A assinatura também é <b>cancelada no Asaas</b>: a recorrência acaba e as cobranças pendentes ou atrasadas são apagadas lá. Não dá para desfazer; para voltar, a família paga de novo pelo link de reativação.' : 'Esta assinatura não está vinculada a uma assinatura do Asaas. Se houver cobrança lá, cancele também no Asaas.'}${pagos.length ? ` A box ${pagos.join(', ')}, que já foi paga, continua sendo produzida e enviada.` : ''}</p>
+      conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55">${noAsaas ? 'A assinatura também fica <b>inativa no Asaas</b>: para de gerar cobranças, e as cobranças pendentes ou atrasadas dela são excluídas lá. Dá para reativar depois.' : 'Esta assinatura não está vinculada a uma assinatura do Asaas. Se houver cobrança lá, cancele também no Asaas.'}${pagos.length ? ` A box ${pagos.join(', ')}, que já foi paga, continua sendo produzida e enviada.` : ''}</p>
         <div style="display: flex; flex-direction: column; gap: 4px"><label for="c-mot" style="${LBL}">Motivo (opcional)</label><input id="c-mot" name="motivo" style="${CAMPO}"></div>`,
       rodape: `<button type="button" data-fechar style="${BTN_SEC}">Voltar</button><button type="button" id="ok" style="border: 0; background: #C24E2E; color: #FFFFFF; padding: 11px 20px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Cancelar assinatura</button>`,
     });
     j.el.querySelector('.modal')?.style.setProperty('max-width', '480px');
-    $('#ok', j.el).onclick = async () => { try { await api(`/assinaturas/${id}/cancelar`, { metodo: 'POST', corpo: lerForm(j.el) }); j.fechar(); avisar(noAsaas ? 'Assinatura cancelada aqui e no Asaas' : 'Assinatura cancelada'); carregar(); } catch (e) { avisar(e.message, true); } };
+    $('#ok', j.el).onclick = async () => { try { await api(`/assinaturas/${id}/cancelar`, { metodo: 'POST', corpo: lerForm(j.el) }); j.fechar(); avisar(noAsaas ? 'Assinatura cancelada aqui e inativada no Asaas' : 'Assinatura cancelada'); carregar(); } catch (e) { avisar(e.message, true); } };
   });
+  $('#link-reat')?.addEventListener('click', () => linkReativacao(a));
   $('#reativar')?.addEventListener('click', async () => {
-    if (noAsaas) return linkReativacao(a);
+    if (noAsaas) {
+      const j = abrirJanela({
+        titulo: `Reativar ${a.codigo}?`,
+        conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55">A assinatura volta a ficar <b>ativa no Asaas</b>, com o valor de ${dinheiro(a.valor_mensal)}, e a próxima cobrança vai no cartão que a família já cadastrou. A jornada e o ciclo do diário continuam de onde pararam. Se o cartão não passar, gere o link de reativação.</p>
+          <div style="display: flex; flex-direction: column; gap: 4px"><label for="r-data" style="${LBL}">Data da próxima cobrança</label><input id="r-data" name="proxima_cobranca" type="date" min="${hojeISO()}" value="${hojeISO()}" style="${CAMPO}"></div>`,
+        rodape: `<button type="button" data-fechar style="${BTN_SEC}">Voltar</button><button type="button" id="ok" style="border: 0; background: #F47C5A; color: #1E3A5F; padding: 11px 20px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Reativar</button>`,
+      });
+      j.el.querySelector('.modal')?.style.setProperty('max-width', '480px');
+      $$('[data-fechar]', j.el).forEach((x) => x.addEventListener('click', j.fechar));
+      $('#ok', j.el).onclick = async () => { try { await api(`/assinaturas/${id}/reativar`, { metodo: 'POST', corpo: lerForm(j.el) }); j.fechar(); avisar('Assinatura reativada aqui e no Asaas'); carregar(); } catch (e) { avisar(e.message, true); } };
+      return;
+    }
     if (!(await confirmar(`Reativar ${a.codigo}?`, 'A jornada e o ciclo do diário continuam de onde pararam.', 'Reativar'))) return;
     try { await api(`/assinaturas/${id}/reativar`, { metodo: 'POST' }); avisar('Assinatura reativada'); carregar(); } catch (e) { avisar(e.message, true); }
   });
