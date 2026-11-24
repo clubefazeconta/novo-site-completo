@@ -69,10 +69,12 @@ router.post('/entrar', rota(async (req, res) => {
   });
   if (ok === 'sem') throw new Erro('Esse código venceu ou já foi usado. Peça um novo.', 401);
   if (ok === 'errado') throw new Erro('Código incorreto. Confira os 6 números do e-mail.', 401);
-  const token = jwt.sign({ conta: mail }, process.env.JWT_SECRET, { expiresIn: '30d' });
+  // "Manter logado": 30 dias. Sem marcar: vale até fechar o navegador (e no máximo 12 horas).
+  const manter = req.body?.manter === true;
+  const token = jwt.sign({ conta: mail }, process.env.JWT_SECRET, { expiresIn: manter ? '30d' : '12h' });
   res.cookie(COOKIE, token, {
-    httpOnly: true, sameSite: 'lax', secure: req.secure || req.get('x-forwarded-proto') === 'https',
-    maxAge: 30 * 24 * 60 * 60 * 1000, path: '/',
+    httpOnly: true, sameSite: 'lax', secure: req.secure || req.get('x-forwarded-proto') === 'https', path: '/',
+    ...(manter ? { maxAge: 30 * 24 * 60 * 60 * 1000 } : {}),
   });
   res.json({ ok: true });
 }));

@@ -112,6 +112,7 @@ function telaEntrar(etapa = 'email', mail = '') {
           <p style="margin:0;font-size:15px;line-height:1.55;color:#4A5D78">Se <b>${h(mail)}</b> for o e-mail da sua assinatura, enviamos um código de 6 números para ele. O código vale por 30 minutos.</p>
         </div>
         <div style="display:flex;flex-direction:column;gap:6px"><label for="cod" style="font-size:13px;font-weight:500">Código</label><input id="cod" class="campo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="font-size:22px;letter-spacing:.3em;text-align:center"></div>
+        <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer"><input type="checkbox" id="manter" style="width:20px;height:20px;margin:0;accent-color:#1E3A5F;flex:0 0 auto">Manter logado neste dispositivo por 30 dias</label>
         <div id="erro" class="erro" role="alert" hidden></div>
         <button type="submit" class="btn" id="ok">Entrar</button>
         <div style="display:flex;justify-content:space-between;gap:12px"><button type="button" class="lnk" id="trocar">Trocar e-mail</button><button type="button" class="lnk" id="reenviar">Reenviar código</button></div>`}
@@ -133,7 +134,7 @@ function telaEntrar(etapa = 'email', mail = '') {
         try { sessionStorage.setItem('fc-email', m); } catch { /* sem armazenamento */ }
         telaEntrar('codigo', m);
       } else {
-        await api('/entrar', { email: mail, codigo: campo.value });
+        await api('/entrar', { email: mail, codigo: campo.value, manter: document.getElementById('manter').checked });
         iniciar();
       }
     } catch (e) { erro(e.message); ok.disabled = false; }
