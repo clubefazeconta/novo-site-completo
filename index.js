@@ -18,6 +18,7 @@ app.use('/site', express.static(path.join(__dirname, 'public/site')));
 app.get(['/carrinho', '/carrinho/:token'], (req, res) => res.sendFile(path.join(__dirname, 'public/site/carrinho.html')));
 app.get('/reativar/:token', (req, res) => res.sendFile(path.join(__dirname, 'public/site/reativar.html')));
 app.get(['/minha-conta', '/minha-conta/dados'], (req, res) => res.sendFile(path.join(__dirname, 'public/site/minha-conta.html')));
+app.get('/pesquisa/:token', (req, res) => res.sendFile(path.join(__dirname, 'public/site/pesquisa.html')));
 app.get('/obrigado', (req, res) => res.sendFile(path.join(__dirname, 'public/site/obrigado.html')));
 app.use('/images', express.static(path.join(__dirname, 'public/images')));
 
@@ -27,6 +28,7 @@ app.use('/api/asaas', require('./src/routes/asaas'));
 app.post('/webhooks/asaas', require('./src/routes/asaas').receber); // endereço antigo do webhook, cadastrado no Asaas
 app.use('/api/carrinho', require('./src/routes/carrinho'));
 app.use('/api/conta', require('./src/routes/conta'));
+app.use('/api/pesquisa', require('./src/routes/pesquisa'));
 
 // Links de cupom já enviados apontam para a raiz (/?cupom=...): levam ao carrinho com o cupom.
 app.get('/', (req, res) => (req.query.cupom

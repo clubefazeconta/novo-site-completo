@@ -40,17 +40,17 @@ table{border-collapse:collapse;width:100%}
 import { api, h } from '/painel/js/core.js';
 
 const p = new URLSearchParams(location.search);
-const tipo = p.get('tipo') === 'etiquetas' ? 'etiquetas' : 'lote';
+const tipo = ['etiquetas', 'fotos'].includes(p.get('tipo')) ? p.get('tipo') : 'lote';
 const ids = (p.get('envios') || '').split(',').map(Number).filter(Boolean);
 const dm = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : '—');
 const cep = (c) => String(c || '').replace(/^(\d{5})(\d{3})$/, '$1-$2');
 const fone = (v) => { const d = String(v || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`; return v || ''; };
 
-document.getElementById('pagina').textContent = tipo === 'etiquetas' ? '@page{size:100mm 150mm;margin:0}' : '@page{size:A4;margin:0}';
+document.getElementById('pagina').textContent = tipo !== 'lote' ? '@page{size:100mm 150mm;margin:0}' : '@page{size:A4;margin:0}';
 
 function importantes(e) {
   return e.importantes.map((i) => (i.tipo === 'aniversario' ? `🎂 ${h(i.nome)}, ${i.faz} ${i.faz === 1 ? 'ano' : 'anos'} em ${dm(i.data)}`
-    : i.tipo === 'diario' ? `📔 Diário ${h(i.nome.toLowerCase())}` : `🎁 Brinde: ${h(i.frase || 'brinde da promoção')}`));
+    : i.tipo === 'diario' ? `📔 Diário ${h(i.nome.toLowerCase())}` : i.tipo === 'foto' ? '📷 Foto da pesquisa' : `🎁 Brinde: ${h(i.frase || 'brinde da promoção')}`));
 }
 
 function resumo(L, envios) {
@@ -139,6 +139,15 @@ try {
     folhas.innerHTML = resumo(L, envios) + envios.map((e) => ficha(L, e)).join('');
     document.getElementById('titulo').textContent = `PDF do lote ${L.codigo} · resumo + ${envios.length} ficha${envios.length > 1 ? 's' : ''}`;
     document.getElementById('dica').textContent = 'A4, uma coisa por página. Na impressão escolha quantas páginas por folha.';
+  } else if (tipo === 'fotos') {
+    const com = envios.map((e) => ({ e, f: e.importantes.find((i) => i.tipo === 'foto') })).filter((x) => x.f);
+    folhas.innerHTML = com.map(({ e, f }) => `<section class="folha et" style="padding:4mm;gap:2mm">
+      <div style="flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center"><img src="/arquivos/${f.foto_id}" alt="" style="max-width:100%;max-height:100%;object-fit:contain"></div>
+      <div style="font-size:6.5pt;color:#777;text-align:right">${h(e.codigo)} · ${h(e.assinante)}</div></section>`).join('')
+      || '<p style="font-family:Inter,sans-serif;color:#4A5D78">Nenhum envio selecionado tem foto da pesquisa.</p>';
+    document.getElementById('titulo').textContent = `Fotos do lote ${L.codigo} · ${com.length}`;
+    document.getElementById('dica').textContent = 'Uma foto por página 10×15 cm, com o código do envio pequeno no canto.';
+    await Promise.all([...document.images].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))));
   } else {
     const prop = envios.filter((e) => e.logistica === 'propria');
     folhas.innerHTML = prop.map((e) => etiqueta(L, e)).join('') || '<p style="font-family:Inter,sans-serif;color:#4A5D78">Nenhum envio selecionado está na logística própria.</p>';

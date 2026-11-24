@@ -52,7 +52,11 @@ async function membrosPorAssinatura(ids) {
 const SEL_ENVIO = `e.*, a.codigo AS assinatura_codigo, a.assinante_id, s.nome AS assinante, s.whatsapp,
   a.rua, a.numero, a.complemento, a.bairro, a.cidade, a.uf, a.cep,
   b.tipo AS box_tipo, b.numero AS box_numero, b.nome AS box_nome, b.capitulo, b.atividade, b.checklist AS box_checklist,
-  cd.nome AS cor_nome, cd.hex AS cor_hex`;
+  cd.nome AS cor_nome, cd.hex AS cor_hex,
+  -- Foto da pesquisa da box anterior da mesma assinatura: vai impressa nesta box.
+  (SELECT r.foto_id FROM respostas_pesquisa r WHERE r.foto_id IS NOT NULL AND r.envio_id = (
+    SELECT ep.id FROM envios ep WHERE ep.assinatura_id = e.assinatura_id AND ep.id <> e.id AND (ep.pago_em, ep.id) < (e.pago_em, e.id)
+    ORDER BY ep.pago_em DESC, ep.id DESC LIMIT 1) ORDER BY r.id DESC LIMIT 1) AS foto_pesquisa_id`;
 const FROM_ENVIO = `FROM envios e JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id
   LEFT JOIN boxes b ON b.id = e.box_id LEFT JOIN cores_diario cd ON cd.id = e.cor_diario_id`;
 
@@ -123,6 +127,7 @@ function importantes(e, ms) {
   const out = aniversarios(ms, pago).map((a) => ({ chave: `i:aniv:${a.nome}:${a.data}`, tipo: 'aniversario', ...a }));
   if (e.leva_diario) out.push({ chave: 'i:diario', tipo: 'diario', nome: e.cor_nome || 'cor a definir', hex: e.cor_hex || null });
   if (e.brinde) out.push({ chave: 'i:brinde', tipo: 'brinde', frase: e.brinde.frase || null });
+  if (e.foto_pesquisa_id) out.push({ chave: 'i:foto', tipo: 'foto', foto_id: Number(e.foto_pesquisa_id) });
   return out;
 }
 
@@ -130,7 +135,10 @@ const completo = (checklist, itens, imp = []) => [...itens.atividade, ...itens.e
 
 // Envio com os dados para os itens do "Importante".
 async function envioParaChecklist(db, id) {
-  const e = await db.one(`SELECT e.*, b.checklist AS box_checklist, cd.nome AS cor_nome, cd.hex AS cor_hex FROM envios e
+  const e = await db.one(`SELECT e.*, b.checklist AS box_checklist, cd.nome AS cor_nome, cd.hex AS cor_hex,
+    (SELECT r.foto_id FROM respostas_pesquisa r WHERE r.foto_id IS NOT NULL AND r.envio_id = (
+    SELECT ep.id FROM envios ep WHERE ep.assinatura_id = e.assinatura_id AND ep.id <> e.id AND (ep.pago_em, ep.id) < (e.pago_em, e.id)
+    ORDER BY ep.pago_em DESC, ep.id DESC LIMIT 1) ORDER BY r.id DESC LIMIT 1) AS foto_pesquisa_id FROM envios e
     LEFT JOIN boxes b ON b.id = e.box_id LEFT JOIN cores_diario cd ON cd.id = e.cor_diario_id WHERE e.id = $1 FOR UPDATE OF e`, [id]);
   if (!e) return null;
   e.membros = await db.many('SELECT nome, nascimento, genero, tipo FROM membros WHERE assinatura_id = $1 ORDER BY ordem, id', [e.assinatura_id]);
@@ -160,6 +168,7 @@ router.get('/lotes/:id', rota(async (req, res) => {
       resumo.aniv[a.idade_atual !== null && a.idade_atual < 14 ? 'criancas' : 'adultos'] += 1;
     }
     if (e.brinde) resumo.brindes += 1;
+    if (e.foto_pesquisa_id) resumo.fotos += 1;
     return {
       id: e.id, codigo: e.codigo, assinante: e.assinante, assinatura: e.assinatura_codigo, assinatura_id: e.assinatura_id, prazo: e.prazo, pago_em: e.pago_em, status: e.status,
       membros: ms.map((m) => ({ nome: m.nome, idade: idade(m.nascimento, pago), genero: m.genero, tipo: m.tipo })),
@@ -467,6 +476,15 @@ router.post('/envios/:id/desfazer-etiqueta', rota(async (req, res) => {
     await db.q(`UPDATE envios SET status = 'embalado', etiqueta_gerada_em = NULL, enviado_em = NULL, previsao_entrega = NULL, atualizado_em = now() WHERE id = $1`, [e.id]);
     if (e.lote_id) await db.q('UPDATE lotes SET fechado_em = NULL WHERE id = $1', [e.lote_id]);
   });
+  res.json({ ok: true });
+}));
+
+// Logística própria: marcar como Entregue na mão (antes da data da previsão).
+router.post('/envios/:id/entregue', rota(async (req, res) => {
+  const r = await one(`UPDATE envios SET status = 'entregue', entregue_em = $1, atualizado_em = now()
+    WHERE id = $2 AND status = 'enviado' AND logistica = 'propria' RETURNING id`, [hojeISO(), req.params.id]);
+  exigir(r, 'Só dá para marcar como entregue um envio da logística própria que está a caminho.');
+  require('../../lib/gatilhos-email').dispararEmails();
   res.json({ ok: true });
 }));
 

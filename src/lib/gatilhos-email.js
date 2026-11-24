@@ -2,9 +2,13 @@
 // - Recebemos seu cadastro: 30 minutos depois de virar lead, se ainda não pagou (leads das últimas 24h).
 // - Pagamento confirmado: quando o envio do mês é criado (pagamento confirmado).
 // - Pedido despachado: logística própria na hora da etiqueta; Melhor Envio quando o rastreio aparece.
+// - Entregue: quando o envio vira Entregue (com o link da pesquisa, que vale até o próximo pagamento).
+// - Lembrete da pesquisa: faltando 3 dias ou menos para o prazo, se ainda não respondeu (e no mínimo 1 dia depois do "Entregue").
 const crypto = require('crypto');
 const { q, many } = require('../db');
 const email = require('./email');
+const pesquisa = require('./pesquisa');
+const { hojeISO } = require('./util');
 
 const primeiro = (nome) => String(nome || '').split(' ')[0];
 
@@ -51,6 +55,40 @@ async function pedidosDespachados() {
   }
 }
 
+const dm = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
+const diasEntre = (a, b) => Math.round((new Date(`${b}T12:00:00Z`) - new Date(`${a}T12:00:00Z`)) / 86400000);
+
+async function enviosComPesquisaAberta(extra) {
+  const lista = await many(`SELECT e.id, e.status, e.entregue_em, e.antigo, a.dia_pagamento, s.nome, s.email FROM envios e
+    JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id
+    WHERE NOT e.antigo AND e.status = 'entregue' AND e.entregue_em >= $1::date - 40
+      AND NOT EXISTS (SELECT 1 FROM respostas_pesquisa r WHERE r.envio_id = e.id) ${extra}
+    ORDER BY e.id LIMIT 100`, [hojeISO()]);
+  return lista.filter((e) => pesquisa.situacao(e, e.dia_pagamento, false) === 'aberta');
+}
+
+async function entregues() {
+  const lista = await enviosComPesquisaAberta(`AND e.entregue_em >= $1::date - 3
+    AND NOT EXISTS (SELECT 1 FROM emails_enviados x WHERE x.chave = 'entregue' AND x.referencia = 'envio:' || e.id AND x.status = 'enviado')`);
+  for (const e of lista) {
+    await email.enviar('entregue', e.email, {
+      nome: primeiro(e.nome), prazo_pesquisa: dm(pesquisa.prazo(e.entregue_em, e.dia_pagamento)), link_pesquisa: pesquisa.link(email.siteUrl(), e.id),
+    }, `envio:${e.id}`);
+  }
+}
+
+async function lembretesPesquisa() {
+  const lista = await enviosComPesquisaAberta(`
+    AND EXISTS (SELECT 1 FROM emails_enviados x WHERE x.chave = 'entregue' AND x.referencia = 'envio:' || e.id AND x.status = 'enviado' AND x.criado_em < now() - interval '1 day')
+    AND NOT EXISTS (SELECT 1 FROM emails_enviados x WHERE x.chave = 'lembrete_pesquisa' AND x.referencia = 'envio:' || e.id AND x.status = 'enviado')`);
+  const hoje = hojeISO();
+  for (const e of lista) {
+    const p = pesquisa.prazo(e.entregue_em, e.dia_pagamento);
+    if (diasEntre(hoje, p) > 3) continue;
+    await email.enviar('lembrete_pesquisa', e.email, { nome: primeiro(e.nome), prazo_pesquisa: dm(p), link_pesquisa: pesquisa.link(email.siteUrl(), e.id) }, `envio:${e.id}`);
+  }
+}
+
 let rodando = false;
 async function processarEmails() {
   if (rodando || !email.configurado()) return;
@@ -59,6 +97,8 @@ async function processarEmails() {
     await cadastrosRecebidos();
     await pagamentosConfirmados();
     await pedidosDespachados();
+    await entregues();
+    await lembretesPesquisa();
   } catch (err) {
     console.error('e-mails automáticos:', err.message);
   } finally {

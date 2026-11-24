@@ -46,14 +46,18 @@ async function carregar() {
       const atrasado = caminho && e.previsao_entrega && String(e.previsao_entrega).slice(0, 10) < hojeISO();
       const base = `<td style="${TD}; padding-left: 14px; font-weight: 600">${h(e.codigo)}</td><td style="${TD}"><a href="/painel/assinante?id=${e.assinante_id}">${h(e.assinante)}</a></td><td style="${TD}"><a href="/painel/assinatura?id=${e.assinatura_id}" style="font-weight: 600">${h(e.assinatura)}</a></td><td style="${TD}">${h(e.box)}</td><td style="${TD}">${dm(e.enviado_em)}</td>`;
       return `<tr style="border-top: 1px solid #F0EBDF${atrasado ? '; background: #FFF6F2' : ''}">${base}${caminho
-        ? `<td style="${TD}">${logistica(e)}</td><td style="${TD}">${rastreio(e)}</td><td style="${TD}">${dm(e.previsao_entrega)}</td><td style="${TD}">${situacao(e)}</td>`
+        ? `<td style="${TD}">${logistica(e)}</td><td style="${TD}">${rastreio(e)}</td><td style="${TD}">${dm(e.previsao_entrega)}</td><td style="${TD}; white-space: nowrap">${situacao(e)}${e.logistica === 'propria' ? ` <button type="button" data-entregue="${e.id}" data-cod="${h(e.codigo)}" style="margin-left: 8px; border: 1px solid #3E9B6B; background: #FFFFFF; color: #24704B; padding: 5px 12px; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Entregue</button>` : ''}</td>`
         : `<td style="${TD}">${dm(e.entregue_em)}</td><td style="${TD}">${logistica(e)}</td><td style="${TD}">${rastreio(e)}</td>`}</tr>`;
     }).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="${cols.length}" style="padding: 28px; text-align: center; color: #6B7A90">${estado.busca ? 'Nenhum envio encontrado.' : caminho ? 'Nenhum envio a caminho.' : 'Nenhum envio entregue ainda.'}</td></tr>`;
     $('#tabela').innerHTML = `<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; overflow-x: auto">
       <table style="width: 100%; min-width: ${caminho ? 1100 : 1000}px; border-collapse: collapse; font-size: 14px">
         <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF">${cols.map((c, i) => `<th style="${TH}${i === 0 ? '; padding-left: 14px' : ''}">${c}</th>`).join('')}</tr></thead>
         <tbody>${linhas}</tbody></table></div>`;
-    $('#nota').textContent = caminho ? 'Logística própria: o rastreio é o nome escrito no lote, a previsão é 2 dias úteis contados a partir do dia útil seguinte ao envio, e nessa data vira Entregue e passa para o Histórico. Atrasados aparecem primeiro, em destaque.' : '';
+    $('#nota').textContent = caminho ? 'Logística própria: o rastreio é o nome escrito no lote, a previsão é 2 dias úteis contados a partir do dia útil seguinte ao envio, e nessa data vira Entregue e passa para o Histórico (ou antes, pelo botão Entregue). Atrasados aparecem primeiro, em destaque.' : '';
+    $$('[data-entregue]').forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { await api(`/producao/envios/${b.dataset.entregue}/entregue`, { metodo: 'POST' }); avisar(`${b.dataset.cod} marcado como entregue`); carregar(); } catch (err) { avisar(err.message, true); b.disabled = false; }
+    });
     paginacao($('#pg'), { pagina: estado.pagina, total: r.total, sufixo: caminho ? 'atrasados primeiro' : 'mais recentes primeiro', ir: (n) => { estado.pagina = n; carregar(); } });
   } catch (e) { avisar(e.message, true); }
 }

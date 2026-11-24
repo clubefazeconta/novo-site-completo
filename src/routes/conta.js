@@ -7,6 +7,7 @@ const { one, many, tx } = require('../db');
 const { rota, Erro, exigir, hojeISO } = require('../lib/util');
 const { maisDiasUteis } = require('../lib/envios');
 const email = require('../lib/email');
+const pesquisa = require('../lib/pesquisa');
 
 const router = express.Router();
 const COOKIE = 'sessao_conta';
@@ -166,7 +167,9 @@ router.get('/me', rota(async (req, res) => {
           codigo: e.codigo, status: e.status, pago_em: e.pago_em, valor: e.valor_pago != null ? Number(e.valor_pago) : null,
           producao_em: diaSP(e.producao_em), embalado_em: diaSP(e.embalado_em), enviado_em: e.enviado_em,
           previsao_entrega: e.previsao_entrega, entregue_em: e.entregue_em, antigo: e.antigo,
-          logistica: e.logistica, rastreio: e.logistica === 'melhor_envio' ? e.rastreio : null, respondida: e.respostas > 0,
+          logistica: e.logistica, rastreio: e.logistica === 'melhor_envio' ? e.rastreio : null,
+          pesquisa: pesquisa.situacao(e, a.dia_pagamento, e.respostas > 0), pesquisa_prazo: e.antigo ? null : pesquisa.prazo(e.entregue_em, a.dia_pagamento),
+          pesquisa_link: pesquisa.situacao(e, a.dia_pagamento, e.respostas > 0) === 'aberta' ? `/pesquisa/${pesquisa.token(e.id)}` : null,
           box: e.box_tipo === 'tematica' ? e.box_nome : e.box_numero ? `Box ${e.box_numero}` : e.jornada_numero ? `Box ${e.jornada_numero}` : null,
         })),
       };

@@ -52,7 +52,7 @@ function resumoHtml(r, box) {
     cel('Atividades', `${r.atividades}× ${h(box.atividade || box.rotulo)}`, true),
     celTags('Kits por membro', kits, kits === 1 ? 'membro' : 'membros', r.kits),
     cel('Diários', diarios.length ? diarios.map(([c, n]) => `${n} ${h(c.toLowerCase())}`).join(', ') : '<span style="font-weight: 500; color: #6B7A90">Nenhum</span>'),
-    cel('Fotos', '<span style="font-weight: 500; color: #6B7A90">Nenhuma</span>'),
+    cel('Fotos', r.fotos ? `${r.fotos}` : '<span style="font-weight: 500; color: #6B7A90">Nenhuma</span>'),
     r.aniversarios ? celTags('Aniversários', r.aniversarios, 'no mês', r.aniv) : cel('Aniversários', '<span style="font-weight: 500; color: #6B7A90">Nenhum</span>'),
     ...(r.brindes ? [cel('Brindes', `${r.brindes}`)] : []),
   ].join('');
@@ -66,6 +66,7 @@ function tags(e, travado) {
     let cor, txt;
     if (i.tipo === 'aniversario') { cor = COR_ANIV[i.genero] || COR_ANIV.nao_informado; txt = `🎂 ${h(i.nome)}, ${i.faz} ${i.faz === 1 ? 'ano' : 'anos'} em ${dm(i.data)}`; }
     else if (i.tipo === 'diario') { cor = 'background: #EAF5FC; color: #1E3A5F; border: 1px solid #BFDDF2;'; txt = `Diário ${h(i.nome.toLowerCase())}`; }
+    else if (i.tipo === 'foto') { cor = 'background: #E3F2EA; color: #24704B;'; txt = '📷 Foto da pesquisa'; }
     else { cor = 'background: #FBEFC9; color: #6B4E00;'; txt = `Brinde: ${h(i.frase || 'brinde da promoção')}`; }
     return `<button type="button" data-imp="${h(i.chave)}" data-envio="${e.id}" aria-pressed="${feito}" ${travado ? 'disabled' : ''} title="${feito ? 'Clique para desmarcar' : 'Clique quando separar'}"
       style="${cor} ${feito ? 'text-decoration: line-through; opacity: 0.55;' : ''} padding: 3px 10px; border-radius: 99px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: ${travado ? 'default' : 'pointer'}; display: inline-flex; align-items: center; gap: 5px; border-width: ${i.tipo === 'diario' ? '1px' : '0'}">${feito ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>' : ''}${txt}</button>`;
@@ -217,7 +218,7 @@ function desenhar() {
       <div style="display: flex; flex-wrap: wrap; gap: 8px">
         <button type="button" class="lt-btn" id="embalar" aria-disabled="${nSel === 0}">Marcar como embalados</button>
         <button type="button" class="lt-btn" id="pdf-lote" aria-disabled="${nSel === 0}">PDF do lote</button>
-        <button type="button" class="lt-btn" aria-disabled="true" title="As fotos vêm da pesquisa de satisfação, que entra numa próxima etapa">PDF das fotos</button>
+        <button type="button" class="lt-btn" id="pdf-fotos" aria-disabled="${nSel === 0}">PDF das fotos</button>
         <button type="button" class="lt-btn" id="gerar-lote" aria-disabled="${nSel === 0}">Gerar etiquetas</button>
         <button type="button" class="lt-btn" id="imprimir-lote" aria-disabled="${nSel === 0}">Imprimir etiquetas</button>
       </div>
@@ -257,6 +258,7 @@ function desenhar() {
   const imprimir = (tipo, ids) => window.open(`/painel/imprimir?tipo=${tipo}&lote=${L.id}&envios=${ids.join(',')}`, '_blank');
   const selecionados = () => L.envios.filter((e) => sel.has(e.id)).map((e) => e.id);
   $('#pdf-lote').onclick = () => { const ids = selecionados(); if (ids.length) imprimir('lote', ids); };
+  $('#pdf-fotos').onclick = () => { const ids = selecionados(); if (ids.length) imprimir('fotos', ids); };
   // Gerar etiquetas em massa: cada envio pela forma escolhida no cartão (frete do Melhor Envio ou logística própria).
   $('#gerar-lote').onclick = () => {
     const escolhidos = L.envios.filter((e) => sel.has(e.id));
