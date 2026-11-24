@@ -7,24 +7,345 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap">
 <style>
-body{margin:0;background:#FDF9EF}
+body{margin:0;background:#FDF9EF;color:#1E3A5F;font-family:'Inter','Segoe UI',sans-serif}
 a{color:#1E3A5F}a:hover{color:#C24E2E}
-a:focus-visible{outline:3px solid #8CC9F0;outline-offset:2px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #8CC9F0;outline-offset:2px}
 [hidden]{display:none!important}
+.fd{font-family:'Fredoka',sans-serif;font-weight:600}
+.topo{background:#1E3A5F;color:#FDF9EF}
+.topo header{max-width:1160px;margin:0 auto;padding:18px 40px;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.marca{font-family:'Fredoka',sans-serif;font-weight:600;font-size:24px}
+.marca img{height:34px;width:auto;display:block}
+nav{display:flex;flex-wrap:wrap;gap:24px;align-items:center;font-weight:500;font-size:15px}
+nav a,nav button{color:#FDF9EF;text-decoration:none;background:none;border:0;font:inherit;cursor:pointer;padding:0 0 4px;border-bottom:2px solid transparent}
+nav a:hover,nav button:hover{color:#F5CE66}
+nav a[aria-current="page"]{border-bottom-color:#F47C5A}
+main.pg{width:100%;min-width:0;max-width:1160px;margin:0 auto;padding:36px 40px 56px;box-sizing:border-box;display:flex;flex-direction:column;gap:24px}
+.card{min-width:0;background:#FFFFFF;border:1px solid #ECE6D8;border-radius:16px;padding:24px;box-sizing:border-box}
+.rot{font-size:13px;color:#6B7A90}
+.cap{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#4A5D78}
+.btn{border:0;background:#F47C5A;color:#1E3A5F;padding:14px;border-radius:12px;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;text-decoration:none;text-align:center}
+.btn:disabled{opacity:.6;cursor:default}
+.lnk{border:0;background:transparent;color:#1E3A5F;text-decoration:underline;font-family:inherit;font-size:14px;cursor:pointer;padding:0}
+.campo{border:1.5px solid #DCD3BF;border-radius:12px;padding:13px 14px;font-family:inherit;font-size:16px;color:#1E3A5F;background:#FFFFFF}
+.erro{background:#FBE4DC;color:#9A3A1E;border-radius:10px;padding:10px 12px;font-size:14px}
+table{border-collapse:collapse}
+.hist th{padding:10px 8px;font-weight:600;text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#4A5D78}
+.hist td{padding:12px 8px}
+.hist tbody tr:nth-child(odd){background:#FAF7EF}
+.passos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.passos li{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.passos .linha{position:absolute;top:14px;left:50%;width:100%;height:3px;background:#DCD3BF}
+.passos .linha.ok{background:#3E9B6B}
+.passos .bola{position:relative;width:30px;height:30px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:#FFFFFF;border:3px solid #DCD3BF}
+.passos .bola.ok{background:#3E9B6B;border:0}
+.passos .nome{font-size:14px;font-weight:600}
+.passos .nome.fut{color:#4A5D78}
+.passos .dt{font-size:12px;color:#6B7A90}
+.passos .prev{font-size:12px;font-weight:600;color:#1E3A5F;background:#EAF5FC;padding:2px 8px;border-radius:6px}
+@media (max-width:640px){
+  .topo header{padding:16px}
+  main.pg{padding:24px 16px 40px}
+  .card{padding:18px}
+  .passos .nome{font-size:12px}
+  h1.fd{font-size:28px!important}
+}
 </style>
 </head>
 <body>
-<div style="min-height: 100vh; background: #FDF9EF; color: #1E3A5F; font-family: 'Inter', 'Segoe UI', sans-serif">
-  <div style="background: #1E3A5F; color: #FDF9EF">
-    <header style="max-width: 880px; margin: 0 auto; padding: 18px 24px; box-sizing: border-box">
-      <div style="font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 24px"><span>Faz <span style="color: #F5CE66">&amp;</span> Conta</span><img src="/images/logo.png" alt="Faz&amp;Conta" hidden onload="this.hidden=false;this.previousElementSibling.hidden=true" style="height: 34px; width: auto; display: block"></div>
+<div style="min-height:100vh;display:flex;flex-direction:column">
+  <div class="topo">
+    <header>
+      <a href="/minha-conta" class="marca" style="color:#FDF9EF;text-decoration:none"><span>Faz <span style="color:#F5CE66">&amp;</span> Conta</span><img src="/images/logo.png" alt="Faz&amp;Conta" hidden onload="this.hidden=false;this.previousElementSibling.hidden=true"></a>
+      <nav id="nav" hidden>
+        <a href="/minha-conta" data-pg="box">Minha box</a>
+        <a href="/minha-conta/dados" data-pg="dados">Meus dados</a>
+        <button type="button" id="sair">Sair</button>
+      </nav>
     </header>
   </div>
-
-  <main style="max-width: 640px; margin: 0 auto; padding: 56px 24px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; text-align: center">
-    <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 34px">Minha conta</h1>
-    <p style="margin: 0; font-size: 16px; line-height: 1.6; color: #4A5D78">O painel da família está chegando: aqui você vai acompanhar a box do mês, o rastreio e responder a pesquisa. Enquanto isso, qualquer dúvida é só chamar a gente no WhatsApp.</p>
-  </main>
+  <div id="app" style="flex:1 1 auto;display:flex;flex-direction:column"></div>
 </div>
+<script>
+const app = document.getElementById('app');
+const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dm = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
+const dmy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : '');
+const dmyy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+const reais = (v) => (v == null ? '—' : `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const primeiro = (n) => String(n || '').trim().split(/\s+/)[0];
+const CHECK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>';
+const GENERO = { feminino: 'Feminino', masculino: 'Masculino', nao_informado: 'Não informado' };
+const STATUS_ENVIO = { pagamento_confirmado: 'Pagamento confirmado', em_producao: 'Em produção', embalado: 'Embalado', enviado: 'Enviado', entregue: 'Entregue' };
+const pagina = location.pathname.replace(/\/+$/, '').endsWith('/dados') ? 'dados' : 'box';
+let dados = null;
+let selecionada = null;
+try { selecionada = localStorage.getItem('fc-assinatura'); } catch { /* sem armazenamento */ }
+
+async function api(caminho, corpo) {
+  const r = await fetch(`/api/conta${caminho}`, corpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.erro || 'Não deu certo. Tente de novo.'); e.status = r.status; throw e; }
+  return j;
+}
+
+function whatsLink() {
+  return dados?.whatsapp ? `https://wa.me/55${dados.whatsapp}` : null;
+}
+
+// ---------- Entrar ----------
+function telaEntrar(etapa = 'email', mail = '') {
+  document.getElementById('nav').hidden = true;
+  app.innerHTML = `
+  <main style="flex:1 1 auto;display:flex;align-items:center;justify-content:center;padding:48px 16px;box-sizing:border-box">
+    <form id="f" class="card" style="width:100%;max-width:420px;padding:32px 28px;border-radius:18px;display:flex;flex-direction:column;gap:18px" novalidate>
+      ${etapa === 'email' ? `
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <h1 class="fd" style="margin:0;font-size:28px">Painel do Assinante</h1>
+          <p style="margin:0;font-size:15px;line-height:1.55;color:#4A5D78">Digite seu e-mail para receber o código de acesso via e-mail.</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px"><label for="email" style="font-size:13px;font-weight:500">E-mail</label><input id="email" class="campo" type="email" autocomplete="email" placeholder="voce@exemplo.com" value="${h(mail)}" required></div>
+        <div id="erro" class="erro" role="alert" hidden></div>
+        <button type="submit" class="btn" id="ok">Receber código</button>` : `
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <h1 class="fd" style="margin:0;font-size:28px">Confira seu e-mail</h1>
+          <p style="margin:0;font-size:15px;line-height:1.55;color:#4A5D78">Se <b>${h(mail)}</b> for o e-mail da sua assinatura, enviamos um código de 6 números para ele. O código vale por 30 minutos.</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px"><label for="cod" style="font-size:13px;font-weight:500">Código</label><input id="cod" class="campo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="font-size:22px;letter-spacing:.3em;text-align:center"></div>
+        <div id="erro" class="erro" role="alert" hidden></div>
+        <button type="submit" class="btn" id="ok">Entrar</button>
+        <div style="display:flex;justify-content:space-between;gap:12px"><button type="button" class="lnk" id="trocar">Trocar e-mail</button><button type="button" class="lnk" id="reenviar">Reenviar código</button></div>`}
+      <span style="font-size:13px;color:#6B7A90;text-align:center">Não recebeu? Olhe o spam ou fale com a gente no WhatsApp.</span>
+    </form>
+  </main>`;
+  const erro = (m) => { const e = document.getElementById('erro'); e.textContent = m || ''; e.hidden = !m; };
+  const ok = document.getElementById('ok');
+  const campo = document.getElementById(etapa === 'email' ? 'email' : 'cod');
+  campo.focus();
+  document.getElementById('f').onsubmit = async (ev) => {
+    ev.preventDefault();
+    erro('');
+    ok.disabled = true;
+    try {
+      if (etapa === 'email') {
+        const m = campo.value.trim();
+        await api('/codigo', { email: m });
+        try { sessionStorage.setItem('fc-email', m); } catch { /* sem armazenamento */ }
+        telaEntrar('codigo', m);
+      } else {
+        await api('/entrar', { email: mail, codigo: campo.value });
+        iniciar();
+      }
+    } catch (e) { erro(e.message); ok.disabled = false; }
+  };
+  if (etapa === 'codigo') {
+    campo.oninput = () => { campo.value = campo.value.replace(/\D/g, '').slice(0, 6); };
+    document.getElementById('trocar').onclick = () => telaEntrar('email', mail);
+    document.getElementById('reenviar').onclick = async (ev) => {
+      const b = ev.currentTarget; b.disabled = true; erro('');
+      try { await api('/codigo', { email: mail }); b.textContent = 'Código reenviado'; } catch (e) { erro(e.message); b.disabled = false; }
+    };
+  }
+}
+
+// ---------- Minha box ----------
+function linhaDoTempo(e) {
+  const ordem = ['pagamento_confirmado', 'em_producao', 'embalado', 'enviado', 'entregue'];
+  const at = ordem.indexOf(e.status);
+  const passos = [
+    ['Pagamento', e.pago_em], ['Em produção', e.producao_em], ['Embalado', e.embalado_em], ['Enviado', e.enviado_em], ['Entregue', e.entregue_em],
+  ];
+  return `<ol class="passos" aria-label="Andamento da box deste mês">${passos.map(([nome, dt], i) => {
+    const feito = i <= at;
+    const linha = i < 4 ? `<span aria-hidden="true" class="linha${i < at ? ' ok' : ''}"></span>` : '';
+    const data = feito ? (dt ? `<span class="dt">${dm(dt)}</span>` : '')
+      : i === 4 && e.previsao_entrega ? `<span class="prev">previsão ${dm(e.previsao_entrega)}</span>` : '';
+    return `<li>${linha}<span class="bola${feito ? ' ok' : ''}">${feito ? CHECK : ''}</span><span class="nome${feito ? '' : ' fut'}">${nome}</span>${data}${feito ? '' : '<span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">(a fazer)</span>'}</li>`;
+  }).join('')}</ol>`;
+}
+
+function rastreioTexto(e) {
+  if (e.logistica === 'propria') return 'Motoboy';
+  return e.rastreio ? h(e.rastreio) : '—';
+}
+
+function pesquisaTexto(e) {
+  if (e.respondida) return '<span style="display:inline-flex;align-items:center;gap:6px;color:#24704B"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3E9B6B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>Respondida</span>';
+  if (e.antigo) return '<span style="display:inline-flex;align-items:center;gap:6px;color:#6B7A90"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A96A8" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>Prazo encerrado</span>';
+  if (e.status !== 'entregue') return '<span style="color:#6B7A90">Depois da entrega</span>';
+  return '<span style="color:#6B7A90">—</span>';
+}
+
+function telaBox(a) {
+  const atual = a.envios[0];
+  const n = a.membros.length;
+  let banner = '';
+  if (atual?.status === 'enviado') {
+    banner = `<div style="background:#EAF5FC;border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:2px">
+      <strong class="fd" style="font-size:18px">Sua box está a caminho</strong>
+      <span style="font-size:14px">${atual.previsao_entrega ? `Entrega prevista para <b>${dm(atual.previsao_entrega)}</b>.` : ''}${atual.logistica === 'melhor_envio' && atual.rastreio ? ` Rastreio: ${h(atual.rastreio)}` : ''}${atual.logistica === 'propria' ? ' Entrega feita pelo nosso motoboy.' : ''}</span></div>`;
+  } else if (atual?.status === 'entregue' && !atual.antigo) {
+    banner = `<div style="background:#FBEFC9;border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:4px">
+      <strong class="fd" style="font-size:19px">Sua box chegou!</strong>
+      <span style="font-size:14px;line-height:1.5">Entregue em ${dm(atual.entregue_em)}. Bom proveito em família.</span></div>`;
+  }
+  const caixaMes = atual ? `
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between">
+        <h2 class="fd" style="margin:0;font-size:24px">Box deste mês</h2>
+        <span class="rot">${atual.box ? `${h(atual.box)} · ` : ''}Envio ${h(atual.codigo)}</span>
+      </div>
+      ${linhaDoTempo(atual)}
+      ${banner}` : `
+      <h2 class="fd" style="margin:0;font-size:24px">Box deste mês</h2>
+      <p style="margin:0;font-size:15px;line-height:1.55;color:#4A5D78">Assim que o pagamento for confirmado, sua box entra em produção e você acompanha tudo por aqui.</p>`;
+  const prox = a.status === 'cancelada' ? `
+      <h2 class="fd" style="margin:0;font-size:24px">Próxima box</h2>
+      <p style="margin:0;font-size:15px;line-height:1.55;color:#4A5D78">Essa assinatura foi cancelada${a.cancelada_em ? ` em ${dmy(a.cancelada_em)}` : ''}. Quer voltar? Fale com a gente no WhatsApp.</p>` : a.proxima ? `
+      <h2 class="fd" style="margin:0;font-size:24px">Próxima box</h2>
+      <div style="display:flex;flex-direction:column;gap:2px"><span class="rot">Próximo pagamento</span><strong style="font-size:18px;font-weight:600">${dm(a.proxima.pagamento)}</strong></div>
+      <div style="display:flex;flex-direction:column;gap:2px"><span class="rot">Envio previsto</span><strong style="font-size:18px;font-weight:600">até ${dm(a.proxima.envio_ate)}</strong></div>
+      <div style="display:flex;flex-direction:column;gap:2px"><span class="rot">Valor</span><strong style="font-size:18px;font-weight:600">${reais(a.proxima.valor)}</strong></div>
+      <span class="fd" style="font-weight:500;font-size:17px;margin-top:auto">Sua próxima história está chegando.</span>` : `
+      <h2 class="fd" style="margin:0;font-size:24px">Próxima box</h2>
+      <span class="fd" style="font-weight:500;font-size:17px">Sua próxima história está chegando.</span>`;
+  const seletor = dados.assinaturas.length > 1 ? `
+    <div role="group" aria-label="Escolher assinatura" style="display:flex;flex-wrap:wrap;background:#FFFFFF;border:1px solid #ECE6D8;border-radius:10px;padding:4px">
+      ${dados.assinaturas.map((x) => `<button type="button" data-ass="${x.id}" aria-pressed="${x.id === a.id}" style="font-family:inherit;font-size:14px;font-weight:${x.id === a.id ? 600 : 500};border:0;background:${x.id === a.id ? '#1E3A5F' : 'transparent'};color:${x.id === a.id ? '#FDF9EF' : '#1E3A5F'};padding:8px 16px;border-radius:7px;cursor:pointer">${h(x.codigo)}</button>`).join('')}
+    </div>` : '';
+  const titular = dados.assinantes.find((s) => s.id === a.assinante_id) || dados.assinantes[0];
+  app.innerHTML = `
+  <main class="pg">
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between">
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <h1 class="fd" style="margin:0;font-size:34px">Olá, ${h(primeiro(titular.nome))}</h1>
+        <span style="font-size:15px;color:#4A5D78">Assinatura ${h(a.codigo)} · ${n} ${n === 1 ? 'membro' : 'membros'}${a.dia_pagamento ? ` · Pagamento dia ${a.dia_pagamento}` : ''}${a.status === 'cancelada' ? ' · Cancelada' : ''}</span>
+      </div>
+      ${seletor}
+    </div>
+    <section style="display:flex;flex-wrap:wrap;gap:16px;align-items:stretch">
+      <div class="card" style="flex:2 1 520px;min-width:0;display:flex;flex-direction:column;gap:22px">${caixaMes}</div>
+      <div class="card" style="flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:14px">${prox}</div>
+    </section>
+    <section class="card" style="padding:20px 20px 8px;display:flex;flex-direction:column;gap:6px">
+      <h2 class="fd" style="margin:0 0 4px 8px;font-size:22px">Histórico de boxes</h2>
+      ${a.envios.length ? `<div style="overflow-x:auto">
+        <table class="hist" style="width:100%;min-width:720px;font-size:14px">
+          <thead><tr><th>Envio</th><th>Pagamento</th><th>Status</th><th>Envio em</th><th>Rastreio</th><th>Valor</th><th>Pesquisa</th></tr></thead>
+          <tbody>${a.envios.map((e) => `<tr>
+            <td style="font-weight:600">${h(e.codigo)}</td><td>${dmy(e.pago_em) || '—'}</td><td>${STATUS_ENVIO[e.status] || ''}</td>
+            <td>${dm(e.enviado_em) || '—'}</td><td${e.logistica === 'propria' ? ' style="color:#4A5D78"' : ''}>${rastreioTexto(e)}</td>
+            <td>${reais(e.valor)}</td><td>${pesquisaTexto(e)}</td></tr>`).join('')}</tbody>
+        </table></div>` : '<p style="margin:0 8px 16px;font-size:14px;color:#6B7A90">Suas boxes vão aparecer aqui.</p>'}
+    </section>
+  </main>`;
+  document.querySelectorAll('[data-ass]').forEach((b) => b.onclick = () => {
+    selecionada = b.dataset.ass;
+    try { localStorage.setItem('fc-assinatura', selecionada); } catch { /* sem armazenamento */ }
+    render();
+  });
+}
+
+// ---------- Meus dados ----------
+function telaDados() {
+  const end = (e) => [
+    [e.rua, e.numero].filter(Boolean).join(', '),
+    [e.complemento, e.bairro].filter(Boolean).join(' · '),
+    [[e.cidade, e.uf].filter(Boolean).join('/'), e.cep ? `CEP ${e.cep.replace(/^(\d{5})(\d{3})$/, '$1-$2')}` : ''].filter(Boolean).join(' · '),
+  ].filter(Boolean).map(h).join('<br>') || '—';
+  const cartao = (a) => a.status === 'cancelada' ? `
+    <section class="card" style="padding:20px 24px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      <h3 class="fd" style="margin:0;font-size:20px">Assinatura ${h(a.codigo)}</h3>
+      <span style="background:#EDEBE6;color:#55525F;padding:3px 10px;border-radius:6px;font-size:13px;font-weight:600">Cancelada</span>
+      <span style="font-size:14px;color:#6B7A90">${a.membros.length} ${a.membros.length === 1 ? 'membro' : 'membros'}${a.dia_pagamento ? ` · Pagamento dia ${a.dia_pagamento}` : ''}${a.cancelada_em ? ` · cancelada em ${dmy(a.cancelada_em)}` : ''}</span>
+    </section>` : `
+    <section class="card" style="display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+        <h3 class="fd" style="margin:0;font-size:20px">Assinatura ${h(a.codigo)}</h3>
+        <span style="background:#E3F2EA;color:#24704B;padding:3px 10px;border-radius:6px;font-size:13px;font-weight:600">Ativa</span>
+        <span style="font-size:14px;color:#6B7A90">${a.dia_pagamento ? `Pagamento dia ${a.dia_pagamento}` : ''}${a.desde ? ` · desde ${dmy(a.desde)}` : ''}</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:24px">
+        <div style="flex:2 1 380px;min-width:0;display:flex;flex-direction:column;gap:10px">
+          <span class="cap">Membros da família</span>
+          <div style="overflow-x:auto">
+            <table style="width:100%;min-width:320px;font-size:14px">
+              <thead><tr style="text-align:left;font-size:12px;color:#6B7A90"><th style="padding:6px 8px 8px 0;font-weight:500">Nome</th><th style="padding:6px 8px 8px;font-weight:500">Nascimento</th><th style="padding:6px 8px 8px;font-weight:500">Gênero</th></tr></thead>
+              <tbody>${a.membros.map((m) => `<tr style="border-top:1px solid #F0EBDF"><td style="padding:10px 8px 10px 0;font-weight:500">${h(m.nome)}</td><td style="padding:10px 8px">${dmyy(m.nascimento) || '—'}</td><td style="padding:10px 8px">${GENERO[m.genero] || ''}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>
+        </div>
+        <div style="flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:18px">
+          <div style="display:flex;flex-direction:column;gap:6px"><span class="cap">Endereço de entrega</span><span style="font-size:14px;line-height:1.6">${end(a.endereco)}</span></div>
+          ${a.cor ? `<div style="display:flex;flex-direction:column;gap:6px"><span class="cap">Cor do diário</span><span style="display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500"><span aria-hidden="true" style="width:18px;height:18px;border-radius:50%;background:${h(a.cor.hex)};border:1px solid rgba(30,58,95,.2);display:inline-block"></span>${h(a.cor.nome)}</span></div>` : ''}
+        </div>
+      </div>
+    </section>`;
+  const w = whatsLink();
+  app.innerHTML = `
+  <main class="pg">
+    <h1 class="fd" style="margin:0;font-size:34px">Meus dados</h1>
+    ${dados.assinantes.map((s) => `
+    <section class="card" style="display:flex;flex-direction:column;gap:16px">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between">
+        <h2 class="fd" style="margin:0;font-size:22px">Assinante</h2><span class="rot">${h(s.codigo)}</span>
+      </div>
+      <dl style="margin:0;display:flex;flex-wrap:wrap;gap:16px 40px">
+        ${[['Nome', s.nome], ['WhatsApp', s.whatsapp || '—'], ['E-mail', s.email], ['CPF', s.cpf]].map(([k, v]) => `<div style="display:flex;flex-direction:column;gap:2px;min-width:180px"><dt class="rot">${k}</dt><dd style="margin:0;font-size:16px;font-weight:500;overflow-wrap:anywhere">${h(v)}</dd></div>`).join('')}
+      </dl>
+    </section>`).join('')}
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
+      <h2 class="fd" style="margin:0;font-size:24px">Assinaturas</h2>
+      <a href="/carrinho" class="btn" style="padding:11px 20px;border-radius:10px;font-size:15px">Nova assinatura</a>
+    </div>
+    ${dados.assinaturas.map(cartao).join('') || '<p style="margin:0;color:#6B7A90">Nenhuma assinatura por aqui ainda.</p>'}
+    <section style="background:#EAF5FC;border-radius:16px;padding:20px 24px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between">
+      <div style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:4px">
+        <strong class="fd" style="font-size:18px">Precisa alterar algum dado?</strong>
+        <span style="font-size:14px;line-height:1.5">Fale com a gente no WhatsApp que a gente ajusta pra você.</span>
+      </div>
+      ${w ? `<div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+        <a href="${w}" target="_blank" rel="noopener" style="text-decoration:none;background:#1E3A5F;color:#FDF9EF;padding:11px 22px;border-radius:10px;font-weight:600">Falar no WhatsApp</a>
+        <span style="font-size:12px;color:#4A5D78">${h(dados.whatsapp.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3'))}</span>
+      </div>` : ''}
+    </section>
+  </main>`;
+}
+
+function render() {
+  const nav = document.getElementById('nav');
+  nav.hidden = false;
+  nav.querySelectorAll('[data-pg]').forEach((a) => (a.dataset.pg === pagina ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  if (pagina === 'dados') return telaDados();
+  if (!dados.assinaturas.length) {
+    app.innerHTML = `<main class="pg"><h1 class="fd" style="margin:0;font-size:34px">Olá, ${h(primeiro(dados.assinantes[0].nome))}</h1>
+      <p style="margin:0;font-size:15px;color:#4A5D78">Ainda não há assinatura ativa por aqui. Assim que o pagamento for confirmado, sua box aparece nesta página.</p></main>`;
+    return;
+  }
+  const a = dados.assinaturas.find((x) => String(x.id) === String(selecionada)) || dados.assinaturas[0];
+  telaBox(a);
+}
+
+async function iniciar() {
+  try {
+    dados = await api('/me');
+    render();
+  } catch (e) {
+    if (e.status === 401) {
+      let m = '';
+      try { m = sessionStorage.getItem('fc-email') || ''; } catch { /* sem armazenamento */ }
+      telaEntrar('email', m);
+    } else {
+      app.innerHTML = `<main class="pg"><div class="erro" role="alert">${h(e.message)}</div></main>`;
+    }
+  }
+}
+
+document.getElementById('sair').onclick = async () => {
+  try { await api('/sair', {}); } catch { /* segue */ }
+  dados = null;
+  telaEntrar('email');
+};
+iniciar();
+</script>
 </body>
 </html>

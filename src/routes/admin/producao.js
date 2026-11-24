@@ -192,7 +192,7 @@ router.put('/envios/:id/checklist', rota(async (req, res) => {
     const checklist = { ...(e.checklist || {}) };
     if (req.body.marcado) checklist[chave] = true; else delete checklist[chave];
     const status = completo(checklist, await itensChecklist(e), importantes(e, e.membros)) ? 'embalado' : 'em_producao';
-    await db.q('UPDATE envios SET checklist = $1, status = $2, atualizado_em = now() WHERE id = $3', [checklist, status, e.id]);
+    await db.q(`UPDATE envios SET checklist = $1, status = $2, embalado_em = CASE WHEN $2 = 'embalado' THEN coalesce(embalado_em, now()) END, atualizado_em = now() WHERE id = $3`, [checklist, status, e.id]);
     return { status, checklist };
   });
   res.json(r);
@@ -211,7 +211,7 @@ router.post('/lotes/:id/embalar', rota(async (req, res) => {
       if (!e || e.lote_id !== l.id || !['em_producao', 'embalado'].includes(e.status)) continue;
       const itens = await itensChecklist(e);
       const cheio = Object.fromEntries([...itens.atividade, ...itens.embalagem, ...importantes(e, e.membros)].map((i) => [i.chave, true]));
-      await db.q(`UPDATE envios SET checklist = $1, status = 'embalado', atualizado_em = now() WHERE id = $2`, [cheio, e.id]);
+      await db.q(`UPDATE envios SET checklist = $1, status = 'embalado', embalado_em = coalesce(embalado_em, now()), atualizado_em = now() WHERE id = $2`, [cheio, e.id]);
       feitos += 1;
     }
     return feitos;
@@ -225,7 +225,7 @@ router.post('/envios/:id/tirar', rota(async (req, res) => {
     const e = await db.one('SELECT id, lote_id, status FROM envios WHERE id = $1 FOR UPDATE', [req.params.id]);
     exigir(e && e.lote_id, 'Envio não encontrado em um lote.');
     exigir(['em_producao', 'embalado'].includes(e.status), 'Esse envio já foi despachado.');
-    await db.q(`UPDATE envios SET lote_id = NULL, status = 'pagamento_confirmado', checklist = '{}', atualizado_em = now() WHERE id = $1`, [e.id]);
+    await db.q(`UPDATE envios SET lote_id = NULL, status = 'pagamento_confirmado', checklist = '{}', embalado_em = NULL, atualizado_em = now() WHERE id = $1`, [e.id]);
     const resta = await db.one('SELECT count(*)::int AS n FROM envios WHERE lote_id = $1', [e.lote_id]);
     if (!resta.n) await db.q('DELETE FROM lotes WHERE id = $1', [e.lote_id]);
     return { lote_apagado: !resta.n };

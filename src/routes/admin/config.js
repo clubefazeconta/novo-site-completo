@@ -240,6 +240,18 @@ router.delete('/config/embalagem/:id', rota(async (req, res) => {
 }));
 
 // ---------- E-mails ----------
+// ---------- Atendimento (WhatsApp mostrado no painel do assinante) ----------
+router.get('/config/atendimento', rota(async (req, res) => {
+  const v = (await one(`SELECT valor FROM configuracoes WHERE chave = 'atendimento'`))?.valor || {};
+  res.json({ whatsapp: v.whatsapp || '' });
+}));
+router.put('/config/atendimento', rota(async (req, res) => {
+  const w = soDigitos(req.body.whatsapp);
+  exigir(!w || w.length === 10 || w.length === 11, 'WhatsApp inválido: use DDD + número.');
+  await q(`INSERT INTO configuracoes (chave, valor) VALUES ('atendimento', $1) ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, atualizado_em = now()`, [{ whatsapp: w }]);
+  res.json({ ok: true });
+}));
+
 // ---------- Remetente e regras do envio (Melhor Envio e etiqueta da logística própria) ----------
 const CAMPOS_REMETENTE = ['nome', 'documento', 'telefone', 'email', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'cep'];
 router.get('/config/remetente', rota(async (req, res) => {

@@ -531,7 +531,19 @@ async function emails() {
         </div>
         <span style="${NOTA}">O teste usa dados de exemplo (nome Mariana, rastreio fictício) e o texto salvo. Salve antes de testar.</span>
       </div>
+    </section>
+    <section style="${SECAO}; gap: 14px; margin-top: 16px; max-width: 560px">
+      <h2 style="${H2}">WhatsApp de atendimento</h2>
+      <span style="${DESC}">Aparece no painel do assinante, no botão "Falar no WhatsApp". Sem número, o botão não aparece.</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+        <input id="at-whats" inputmode="tel" placeholder="(11) 99999-9999" aria-label="WhatsApp de atendimento" style="${CAMPO}; flex: 1 1 220px; min-width: 0">
+        <button type="button" id="at-salvar" style="${BTN_SALVAR}">Salvar</button>
+      </div>
     </section>`;
+  api('/config/atendimento').then((a) => { $('#at-whats').value = a.whatsapp ? a.whatsapp.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3') : ''; }).catch(() => {});
+  $('#at-salvar').onclick = async () => {
+    try { await api('/config/atendimento', { metodo: 'PUT', corpo: { whatsapp: $('#at-whats').value } }); avisar('WhatsApp salvo'); } catch (err) { avisar(err.message, true); }
+  };
   $$('[data-em]').forEach((b) => b.onclick = () => { emailSel = b.dataset.em; emails(); });
   $$('[data-campo]').forEach((b) => b.onclick = () => {
     const t = $('#corpo');
