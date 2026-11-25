@@ -16,6 +16,7 @@ body{margin:0;background:#E9E5DC;font-family:'Inter',sans-serif;color:#1A1A1A}
 .folha{background:#FFFFFF;box-shadow:0 2px 12px rgba(30,58,95,0.18);overflow:hidden;display:flex;flex-direction:column}
 .a4{width:210mm;height:297mm;padding:14mm 14mm;gap:5mm;font-size:10.5pt;line-height:1.35}
 .et{width:100mm;height:150mm;padding:3mm;font-size:9pt}
+.ft{width:100mm;height:60mm;padding:2.5mm;gap:1mm;box-sizing:border-box}
 .k{font-size:7.5pt;text-transform:uppercase;letter-spacing:0.08em;color:#555;font-weight:700}
 .q{width:3.6mm;height:3.6mm;border:1.2px solid #1A1A1A;display:inline-block;vertical-align:-0.6mm;margin-right:2.2mm;flex:0 0 auto}
 .cx{border:1px solid #1A1A1A;border-radius:2mm;padding:3mm 3.5mm;display:flex;flex-direction:column;gap:1.6mm}
@@ -46,7 +47,7 @@ const dm = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7
 const cep = (c) => String(c || '').replace(/^(\d{5})(\d{3})$/, '$1-$2');
 const fone = (v) => { const d = String(v || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`; return v || ''; };
 
-document.getElementById('pagina').textContent = tipo !== 'lote' ? '@page{size:100mm 150mm;margin:0}' : '@page{size:A4;margin:0}';
+document.getElementById('pagina').textContent = tipo === 'fotos' ? '@page{size:100mm 60mm;margin:0}' : tipo !== 'lote' ? '@page{size:100mm 150mm;margin:0}' : '@page{size:A4;margin:0}';
 
 function importantes(e) {
   return e.importantes.map((i) => (i.tipo === 'aniversario' ? `🎂 ${h(i.nome)}, ${i.faz} ${i.faz === 1 ? 'ano' : 'anos'} em ${dm(i.data)}`
@@ -141,12 +142,12 @@ try {
     document.getElementById('dica').textContent = 'A4, uma coisa por página. Na impressão escolha quantas páginas por folha.';
   } else if (tipo === 'fotos') {
     const com = envios.map((e) => ({ e, f: e.importantes.find((i) => i.tipo === 'foto') })).filter((x) => x.f);
-    folhas.innerHTML = com.map(({ e, f }) => `<section class="folha et" style="padding:4mm;gap:2mm">
+    folhas.innerHTML = com.map(({ e, f }) => `<section class="folha ft">
       <div style="flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center"><img src="/arquivos/${f.foto_id}" alt="" style="max-width:100%;max-height:100%;object-fit:contain"></div>
-      <div style="font-size:6.5pt;color:#777;text-align:right">${h(e.codigo)} · ${h(e.assinante)}</div></section>`).join('')
+      <div style="font-size:6pt;line-height:1;color:#777;text-align:right">${h(e.codigo)} · ${h(e.assinante)}</div></section>`).join('')
       || '<p style="font-family:Inter,sans-serif;color:#4A5D78">Nenhum envio selecionado tem foto da pesquisa.</p>';
     document.getElementById('titulo').textContent = `Fotos do lote ${L.codigo} · ${com.length}`;
-    document.getElementById('dica').textContent = 'Uma foto por página 10×15 cm, com o código do envio pequeno no canto.';
+    document.getElementById('dica').textContent = 'Uma foto por página 10×6 cm, com o código do envio pequeno no canto.';
     await Promise.all([...document.images].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))));
   } else {
     const prop = envios.filter((e) => e.logistica === 'propria');
