@@ -134,6 +134,16 @@ router.get('/asaas/buscar', rota(async (req, res) => {
   res.json({ ambiente: cfg.ambiente, clientes: resultado });
 }));
 
+// Situação da assinatura no Mercado Pago (só leitura).
+router.get('/assinaturas/:id/mp-situacao', rota(async (req, res) => {
+  const a = await one('SELECT mp_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [req.params.id]);
+  exigir(a?.mp_assinatura_id, 'Essa assinatura não tem o código do Mercado Pago.');
+  const sub = await mp.get(`/preapproval/${encodeURIComponent(a.mp_assinatura_id)}`, null, mp.cfg(a.asaas_ambiente));
+  const SIT = { authorized: 'ativa', paused: 'pausada', cancelled: 'cancelada', pending: 'pendente' };
+  res.json({ situacao: SIT[sub.status] || sub.status, proximo_vencimento: sub.next_payment_date ? String(sub.next_payment_date).slice(0, 10) : null,
+    valor: sub.auto_recurring?.transaction_amount ?? null });
+}));
+
 // Situação da assinatura no Asaas (só leitura): ativa, inativa ou excluída.
 router.get('/assinaturas/:id/asaas-situacao', rota(async (req, res) => {
   const a = await one('SELECT asaas_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [req.params.id]);
@@ -253,14 +263,24 @@ router.delete('/assinaturas/:id/membros/:mid', rota(async (req, res) => {
 
 // Cancelar: inativa a assinatura no Asaas (para de gerar cobranças, continua visível lá), exclui as cobranças
 // pendentes e atrasadas dela e só depois marca como cancelada aqui. Se o Asaas recusar a inativação, nada muda.
-const temSubAsaas = (a) => !!(a.asaas_assinatura_id && a.asaas_assinatura_id.startsWith('sub_'));
+const temSubAsaas = (a) => a.provedor !== 'mercadopago' && !!(a.asaas_assinatura_id && a.asaas_assinatura_id.startsWith('sub_'));
+const temSubMp = (a) => a.provedor === 'mercadopago' && !!a.mp_assinatura_id;
+const mp = require('../../lib/mercadopago');
 const cfgDa = (a) => asaas.cfg(a.asaas_ambiente || asaas.ambienteDeLeitura().ambiente);
 
 router.post('/assinaturas/:id/cancelar', rota(async (req, res) => {
-  const a = await one('SELECT id, status, asaas_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [req.params.id]);
+  const a = await one('SELECT id, status, asaas_assinatura_id, asaas_ambiente, provedor, mp_assinatura_id FROM assinaturas WHERE id = $1', [req.params.id]);
   exigir(a && a.status !== 'cancelada', 'Assinatura não encontrada ou já cancelada.');
   const apagadas = [];
   const falhas = [];
+  // Mercado Pago: cancela a assinatura lá (para de cobrar). Cancelada no MP não volta; reativar é pelo link.
+  if (temSubMp(a)) {
+    try {
+      await mp.put(`/preapproval/${encodeURIComponent(a.mp_assinatura_id)}`, { status: 'cancelled' }, mp.cfg(a.asaas_ambiente));
+    } catch (err) {
+      if (err.statusMp !== 404) throw err;
+    }
+  }
   if (temSubAsaas(a)) {
     const c = cfgDa(a);
     const sub = encodeURIComponent(a.asaas_assinatura_id);
@@ -284,14 +304,15 @@ router.post('/assinaturas/:id/cancelar', rota(async (req, res) => {
     [texto(req.body.motivo, 500), a.id, falhas.length ? `Atenção: ao cancelar, não foi possível excluir no Asaas a(s) cobrança(s) ${falhas.join(', ')}. Confira no Asaas.` : null]);
     if (apagadas.length) await db.q('DELETE FROM cobrancas WHERE assinatura_id = $1 AND asaas_cobranca_id = ANY($2)', [a.id, apagadas]);
   });
-  res.json({ ok: true, asaas: temSubAsaas(a), cobrancas_excluidas: apagadas.length, falhas });
+  res.json({ ok: true, asaas: temSubAsaas(a), mercadopago: temSubMp(a), cobrancas_excluidas: apagadas.length, falhas });
 }));
 
 // Reativar: com assinatura no Asaas, volta para ativa lá, com a próxima cobrança no cartão salvo na data escolhida.
 // A jornada e o ciclo do diário continuam de onde pararam.
 router.post('/assinaturas/:id/reativar', rota(async (req, res) => {
-  const a = await one('SELECT id, status, asaas_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [req.params.id]);
+  const a = await one('SELECT id, status, asaas_assinatura_id, asaas_ambiente, provedor, mp_assinatura_id FROM assinaturas WHERE id = $1', [req.params.id]);
   exigir(a && a.status === 'cancelada', 'Só dá para reativar uma assinatura cancelada.');
+  if (temSubMp(a)) throw new Erro('No Mercado Pago, assinatura cancelada não volta. Use o link de reativação.');
   if (temSubAsaas(a)) {
     const quando = data(req.body?.proxima_cobranca);
     exigir(quando, 'Escolha a data da próxima cobrança.');

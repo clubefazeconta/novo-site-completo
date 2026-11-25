@@ -17,8 +17,15 @@ async function regraComissao(db, cupomId) {
   return cfg ? { tipo: p.tipo, ...cfg.valor } : null;
 }
 
+// Dados do provedor (Asaas ou Mercado Pago) para criar ou reativar a assinatura aqui.
+// ext = { provedor, ambiente, assinaturaExterna, clienteExterno, pagoEm (AAAA-MM-DD) }
+const extAsaas = (sub, pagamento, ambiente) => ({
+  provedor: 'asaas', ambiente, assinaturaExterna: sub.id, clienteExterno: sub.customer || pagamento.customer || null,
+  pagoEm: pagamento.clientPaymentDate || pagamento.paymentDate || new Date().toISOString().slice(0, 10),
+});
+
 // Cria assinante + assinatura a partir do lead do checkout. Idempotente: se já converteu, devolve a assinatura.
-async function converter(ck, sub, pagamento, ambiente) {
+async function converter(ck, ext) {
   return tx(async (db) => {
     const atual = await db.one('SELECT * FROM checkouts WHERE id = $1 FOR UPDATE', [ck.id]);
     if (atual.assinatura_id) return db.one('SELECT * FROM assinaturas WHERE id = $1', [atual.assinatura_id]);
@@ -26,16 +33,17 @@ async function converter(ck, sub, pagamento, ambiente) {
     let s = await db.one('SELECT * FROM assinantes WHERE cpf = $1', [l.cpf]);
     if (!s) {
       s = await db.one('INSERT INTO assinantes (nome, cpf, email, whatsapp, asaas_cliente_id) VALUES ($1,$2,$3,$4,$5) RETURNING *',
-        [l.nome, l.cpf, l.email, l.whatsapp, sub.customer || pagamento.customer || null]);
+        [l.nome, l.cpf, l.email, l.whatsapp, ext.provedor === 'asaas' ? ext.clienteExterno : null]);
     }
     const e = l.endereco || {};
-    const pagoEm = pagamento.clientPaymentDate || pagamento.paymentDate || new Date().toISOString().slice(0, 10);
+    const asaasId = ext.provedor === 'asaas' ? ext.assinaturaExterna : null;
+    const mpId = ext.provedor === 'mercadopago' ? ext.assinaturaExterna : null;
     const a = await db.one(`INSERT INTO assinaturas (assinante_id, status, dia_pagamento, valor_mensal, asaas_assinatura_id, asaas_ambiente,
-        cep, rua, numero, complemento, bairro, cidade, uf, cor_diario_id, cupom_id, promocao_id, regra_comissao, origem)
-      VALUES ($1,'ativa',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
-    [s.id, Number(String(pagoEm).slice(8, 10)), ck.valor_seguintes, sub.id, ambiente,
+        cep, rua, numero, complemento, bairro, cidade, uf, cor_diario_id, cupom_id, promocao_id, regra_comissao, origem, provedor, mp_assinatura_id)
+      VALUES ($1,'ativa',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING *`,
+    [s.id, Number(String(ext.pagoEm).slice(8, 10)), ck.valor_seguintes, asaasId, ext.ambiente,
       e.cep, e.rua, e.numero, e.complemento, e.bairro, e.cidade, e.uf, l.cor_diario_id, ck.cupom_id, ck.promocao_id,
-      await regraComissao(db, ck.cupom_id), ck.link_id ? 'link' : 'carrinho']);
+      await regraComissao(db, ck.cupom_id), ck.link_id ? 'link' : 'carrinho', ext.provedor, mpId]);
     await db.q(`INSERT INTO membros (assinatura_id, nome, nascimento, genero, tipo, ordem)
       SELECT $1, nome, nascimento, genero, tipo, ordem FROM membros WHERE lead_id = $2 ORDER BY ordem, id`, [a.id, l.id]);
     await db.q('UPDATE leads SET convertido_em = now(), assinatura_id = $1, atualizado_em = now() WHERE id = $2', [a.id, l.id]);
@@ -47,32 +55,35 @@ async function converter(ck, sub, pagamento, ambiente) {
 
 // Reativação: a mesma assinatura volta a ficar ativa com a nova assinatura do Asaas.
 // A jornada e o ciclo do diário continuam de onde pararam (proxima_box_numero e meses_pagos não mudam).
-async function reativar(ck, sub, pagamento, ambiente) {
+async function reativar(ck, ext) {
   return tx(async (db) => {
     const atual = await db.one('SELECT * FROM checkouts WHERE id = $1 FOR UPDATE', [ck.id]);
     if (atual.assinatura_id) return db.one('SELECT * FROM assinaturas WHERE id = $1', [atual.assinatura_id]);
     const link = ck.link_id ? await db.one('SELECT * FROM links_pagamento WHERE id = $1', [ck.link_id]) : null;
-    const pagoEm = pagamento.clientPaymentDate || pagamento.paymentDate || new Date().toISOString().slice(0, 10);
+    const pagoEm = ext.pagoEm;
     const manter = !!link?.valor_fixo;
     const a = await db.one(`UPDATE assinaturas SET status = 'ativa', cancelada_em = NULL, motivo_cancelamento = NULL,
-        asaas_assinatura_id = $2, asaas_ambiente = $3, dia_pagamento = $4, valor_mensal = $5,
+        asaas_assinatura_id = CASE WHEN $11 = 'asaas' THEN $2 ELSE asaas_assinatura_id END,
+        mp_assinatura_id = CASE WHEN $11 = 'mercadopago' THEN $2 ELSE mp_assinatura_id END, provedor = $11,
+        asaas_ambiente = $3, dia_pagamento = $4, valor_mensal = $5,
         cupom_id = CASE WHEN $6 THEN cupom_id ELSE $7 END,
         promocao_id = CASE WHEN $6 THEN promocao_id ELSE $8 END,
         regra_comissao = CASE WHEN $6 THEN regra_comissao ELSE $9::jsonb END,
         observacoes = concat_ws(E'\n', observacoes, $10::text), atualizado_em = now()
       WHERE id = $1 RETURNING *`,
-    [ck.reativa_assinatura_id, sub.id, ambiente, Number(String(pagoEm).slice(8, 10)), ck.valor_seguintes,
+    [ck.reativa_assinatura_id, ext.assinaturaExterna, ext.ambiente, Number(String(pagoEm).slice(8, 10)), ck.valor_seguintes,
       manter, ck.cupom_id, ck.promocao_id, await regraComissao(db, ck.cupom_id),
-      `Reativada em ${String(pagoEm).split('-').reverse().join('/')} pelo link de reativação${manter ? ' (valor anterior mantido)' : ''}.`]);
-    if (sub.customer) await db.q('UPDATE assinantes SET asaas_cliente_id = $1, atualizado_em = now() WHERE id = $2', [sub.customer, a.assinante_id]);
+      `Reativada em ${String(pagoEm).split('-').reverse().join('/')} pelo link de reativação${manter ? ' (valor anterior mantido)' : ''}${ext.provedor === 'mercadopago' ? ', no Mercado Pago' : ''}.`, ext.provedor]);
+    if (ext.provedor === 'asaas' && ext.clienteExterno) await db.q('UPDATE assinantes SET asaas_cliente_id = $1, atualizado_em = now() WHERE id = $2', [ext.clienteExterno, a.assinante_id]);
     await db.q('UPDATE checkouts SET pago_em = now(), assinatura_id = $1 WHERE id = $2', [a.id, ck.id]);
     if (ck.link_id) await db.q('UPDATE links_pagamento SET pago_em = now() WHERE id = $1', [ck.link_id]);
     return a;
   });
 }
 
-const concluir = (ck, sub, pagamento, ambiente) => (ck.reativa_assinatura_id
-  ? reativar(ck, sub, pagamento, ambiente) : converter(ck, sub, pagamento, ambiente));
+// ext: dados do provedor (extAsaas ou o equivalente do Mercado Pago).
+const concluirExt = (ck, ext) => (ck.reativa_assinatura_id ? reativar(ck, ext) : converter(ck, ext));
+const concluir = (ck, sub, pagamento, ambiente) => concluirExt(ck, extAsaas(sub, pagamento, ambiente));
 
 // Primeira mensalidade com desconto só no 1º mês: as próximas passam a ter o valor cheio combinado.
 async function ajustarValorSeguinte(ck, sub, c) {
@@ -150,7 +161,7 @@ async function verificarCheckout(ck) {
 
 // Checkouts das últimas 48h ainda sem assinatura: confere um por um.
 async function verificarCheckoutsAbertos() {
-  const abertos = await many(`SELECT * FROM checkouts WHERE assinatura_id IS NULL AND (asaas_checkout_id IS NOT NULL OR asaas_assinatura_id IS NOT NULL)
+  const abertos = await many(`SELECT * FROM checkouts WHERE provedor = 'asaas' AND assinatura_id IS NULL AND (asaas_checkout_id IS NOT NULL OR asaas_assinatura_id IS NOT NULL)
     AND criado_em > now() - interval '48 hours' ORDER BY id`);
   for (const ck of abertos) {
     try { await verificarCheckout(ck); } catch (err) { console.error('verificar checkout', ck.id, err.message); }
@@ -179,4 +190,4 @@ async function processarPendentes() {
   }
 }
 
-module.exports = { processarPendentes, processarEvento, converter, verificarCheckout, verificarCheckoutsAbertos };
+module.exports = { processarPendentes, processarEvento, converter, concluirExt, verificarCheckout, verificarCheckoutsAbertos };

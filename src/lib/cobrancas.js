@@ -12,8 +12,9 @@ const SITUACAO_ASAAS = {
 };
 // Registra o histórico de cobranças, ajusta o status (ativa / aguardando pagamento) e cria os envios das pagas.
 async function puxarCobrancas(assinaturaId) {
-  const a = await one('SELECT id, asaas_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [assinaturaId]);
+  const a = await one('SELECT id, asaas_assinatura_id, asaas_ambiente, provedor FROM assinaturas WHERE id = $1', [assinaturaId]);
   exigir(a, 'Assinatura não encontrada.');
+  if (a.provedor === 'mercadopago') return require('./mp-assinaturas').puxarCobrancasMP(a.id);
   exigir(a.asaas_assinatura_id && a.asaas_assinatura_id.startsWith('sub_'), 'Essa assinatura não tem o código do Asaas (sub_…).');
   const cfg = asaas.cfg(a.asaas_ambiente);
   let offset = 0;
@@ -37,17 +38,23 @@ async function puxarCobrancas(assinaturaId) {
     if (!r.hasMore) break;
     offset += r.data.length;
   }
+  const envios = await finalizar(a.id);
+  return { total, ambiente: cfg.ambiente, envios };
+}
+
+// Depois de ler as cobranças (Asaas ou Mercado Pago): ajusta o status e cria os envios das pagas.
+async function finalizar(assinaturaId) {
   // Cobrança atrasada ou recusada sem nenhuma paga depois dela: assinatura fica "Aguardando pagamento".
   // Quando é paga, volta para "Ativa". Muda só o nosso banco; cancelada não é tocada.
   await q(`UPDATE assinaturas a SET status = CASE WHEN EXISTS (
         SELECT 1 FROM cobrancas c WHERE c.assinatura_id = a.id AND c.situacao IN ('atrasada', 'recusada')
           AND NOT EXISTS (SELECT 1 FROM cobrancas p WHERE p.assinatura_id = a.id AND p.situacao = 'paga' AND p.vencimento >= c.vencimento)
       ) THEN 'aguardando_pagamento' ELSE 'ativa' END, atualizado_em = now()
-    WHERE a.id = $1 AND a.status IN ('ativa', 'aguardando_pagamento')`, [a.id]);
+    WHERE a.id = $1 AND a.status IN ('ativa', 'aguardando_pagamento')`, [assinaturaId]);
   // Mensalidade paga sem envio: cria o envio e ele entra na fila de produção.
-  const envios = await require('./envios').criarEnvios(a.id);
+  const envios = await require('./envios').criarEnvios(assinaturaId);
   if (envios) require('./gatilhos-email').dispararEmails();
-  return { total, ambiente: cfg.ambiente, envios };
+  return envios;
 }
 
-module.exports = { puxarCobrancas, SITUACAO_ASAAS };
+module.exports = { puxarCobrancas, finalizar, SITUACAO_ASAAS };

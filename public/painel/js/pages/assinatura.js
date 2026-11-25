@@ -80,12 +80,12 @@ async function carregar() {
           </div>
         </section>
         <section class="fc-card">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap"><h2 class="fc-h2">Pagamentos</h2>${a.asaas_assinatura_id?.startsWith('sub_') ? '<button type="button" class="fc-lnk" id="puxar">Atualizar do Asaas</button>' : ''}</div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap"><h2 class="fc-h2">Pagamentos</h2>${a.provedor === 'mercadopago' ? (a.mp_assinatura_id ? '<button type="button" class="fc-lnk" id="puxar">Atualizar do Mercado Pago</button>' : '') : a.asaas_assinatura_id?.startsWith('sub_') ? '<button type="button" class="fc-lnk" id="puxar">Atualizar do Asaas</button>' : ''}</div>
           <div style="overflow-x: auto">
             <table class="fc-t" style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px">
-              <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Data</th><th>Cobrança no Asaas</th><th>Valor</th><th>Desconto</th><th>Situação</th><th>Envio</th><th style="text-align: right"></th></tr></thead>
+              <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Data</th><th>Cobrança no ${a.provedor === 'mercadopago' ? 'Mercado Pago' : 'Asaas'}</th><th>Valor</th><th>Desconto</th><th>Situação</th><th>Envio</th><th style="text-align: right"></th></tr></thead>
               <tbody>
-                ${a.cobrancas.map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
+                ${a.cobrancas.map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || c.mp_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
                   <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao](c)}</td><td>${h(c.envio || '—')}</td>
                   <td style="text-align: right; white-space: nowrap">${c.link_fatura ? `<button type="button" class="fc-ico" data-copiar="${h(c.link_fatura)}" title="Copiar link da fatura para mandar à família" aria-label="Copiar link da fatura">${ICO_COMPARTILHAR}</button>` : ''}${c.asaas_cobranca_id?.startsWith('pay_') ? `<a class="fc-ico" href="${a.asaas_web}/payment/show/${encodeURIComponent(c.asaas_cobranca_id)}" target="_blank" rel="noopener" title="Ver a cobrança no Asaas" aria-label="Ver a cobrança no Asaas">${ICO_ABRIR}</a>` : ''}</td></tr>`).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="7" style="padding: 24px; text-align: center; color: #6B7A90">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Nenhuma cobrança ainda. Clique em "Atualizar do Asaas" para puxar.' : 'Sem o código da assinatura no Asaas (sub_…), não dá para puxar as cobranças.'}</td></tr>`}
               </tbody>
@@ -95,7 +95,14 @@ async function carregar() {
       </div>
 
       <div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
-        <section class="fc-card">
+        ${a.provedor === 'mercadopago' ? `<section class="fc-card">
+          <h2 class="fc-h2">Mercado Pago${a.asaas_ambiente === 'sandbox' ? ' <span style="font-size: 13px; font-weight: 500; color: #6B7A90">(teste)</span>' : ''}</h2>
+          ${a.mp_assinatura_id ? `<dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; align-items: center">
+            <dt style="color: #6B7A90">Assinatura</dt><dd style="margin: 0; font-family: ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere">${h(a.mp_assinatura_id)}</dd>
+            <dt style="color: #6B7A90">Status</dt><dd style="margin: 0" id="sit-asaas"><span style="color: #6B7A90">conferindo…</span></dd>
+            <dt id="prox-dt" hidden style="color: #6B7A90">Próxima cobrança</dt><dd id="prox-dd" hidden style="margin: 0"></dd>
+          </dl>` : '<span style="font-size: 14px; color: #6B7A90">Sem o código da assinatura no Mercado Pago.</span>'}
+        </section>` : `<section class="fc-card">
           <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="fc-h2">Asaas</h2>${a.asaas_assinatura_id?.startsWith('sub_') ? `<a href="${a.asaas_web}/subscription/show/${encodeURIComponent(a.asaas_assinatura_id)}" target="_blank" rel="noopener" class="fc-lnk" style="text-decoration: underline">Abrir no Asaas</a>` : ''}</div>
           ${a.asaas_assinatura_id?.startsWith('sub_') ? `<dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; align-items: center">
             <dt style="color: #6B7A90">Assinatura</dt><dd style="margin: 0; font-family: ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere">${h(a.asaas_assinatura_id)}</dd>
@@ -103,7 +110,7 @@ async function carregar() {
             <dt id="prox-dt" hidden style="color: #6B7A90">Próxima cobrança</dt><dd id="prox-dd" hidden style="margin: 0"></dd>
           </dl>` : '<span style="font-size: 14px; color: #6B7A90">Não vinculada a uma assinatura do Asaas.</span>'}
           ${a.origem === 'existente' ? '<span style="font-size: 12px; color: #6B7A90">Cadastrada como assinante existente.</span>' : ''}
-        </section>
+        </section>`}
         <section class="fc-card">
           <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="fc-h2">Membros</h2>${cancelada ? '' : '<button type="button" class="fc-lnk" id="addm">+ Adicionar</button>'}</div>
           <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
@@ -137,8 +144,8 @@ async function carregar() {
   $$('[data-copiar]').forEach((b) => b.onclick = () => copiar(b.dataset.copiar, 'Link da fatura copiado'));
   $('#puxar')?.addEventListener('click', async (e) => {
     e.target.disabled = true; e.target.textContent = 'Puxando…';
-    try { const r = await api(`/assinaturas/${id}/puxar-cobrancas`, { metodo: 'POST' }); avisar(`${r.total} cobrança${r.total === 1 ? '' : 's'} lida${r.total === 1 ? '' : 's'} do Asaas${r.ambiente === 'sandbox' ? ' (sandbox)' : ''}`); carregar(); }
-    catch (err) { avisar(err.message, true); e.target.disabled = false; e.target.textContent = 'Atualizar do Asaas'; }
+    try { const r = await api(`/assinaturas/${id}/puxar-cobrancas`, { metodo: 'POST' }); avisar(`${r.total} cobrança${r.total === 1 ? '' : 's'} lida${r.total === 1 ? '' : 's'} do ${r.provedor === 'mercadopago' ? 'Mercado Pago' : 'Asaas'}${r.ambiente === 'sandbox' ? ' (teste)' : ''}`); carregar(); }
+    catch (err) { avisar(err.message, true); e.target.disabled = false; e.target.textContent = a.provedor === 'mercadopago' ? 'Atualizar do Mercado Pago' : 'Atualizar do Asaas'; }
   });
   const obs = $('#obs');
   let ultimo = obs.value;
@@ -149,10 +156,12 @@ async function carregar() {
   obs.addEventListener('blur', salvarObs);
   obs.addEventListener('input', () => { $('#obs-st').textContent = ''; });
   $('#link')?.addEventListener('click', () => avisar('O link de pagamento entra junto com a integração do Asaas.'));
-  const noAsaas = !!a.asaas_assinatura_id?.startsWith('sub_');
-  if (noAsaas) {
-    const SIT_ASAAS = { ativa: ['Ativa', 'background: #E3F2EA; color: #24704B;'], inativa: ['Inativa', 'background: #FDE3D9; color: #9A3A1E;'], excluida: ['Excluída', 'background: #EDEBE6; color: #55525F;'] };
-    api(`/assinaturas/${id}/asaas-situacao`).then((r) => {
+  const noMp = a.provedor === 'mercadopago' && !!a.mp_assinatura_id;
+  const noAsaas = a.provedor !== 'mercadopago' && !!a.asaas_assinatura_id?.startsWith('sub_');
+  if (noAsaas || noMp) {
+    const SIT_ASAAS = { ativa: ['Ativa', 'background: #E3F2EA; color: #24704B;'], inativa: ['Inativa', 'background: #FDE3D9; color: #9A3A1E;'], excluida: ['Excluída', 'background: #EDEBE6; color: #55525F;'],
+      cancelada: ['Cancelada', 'background: #FDE3D9; color: #9A3A1E;'], pausada: ['Pausada', 'background: #FBEFC9; color: #6B4E00;'], pendente: ['Pendente', 'background: #FBEFC9; color: #6B4E00;'] };
+    api(`/assinaturas/${id}/${noMp ? 'mp' : 'asaas'}-situacao`).then((r) => {
       const [t, cor] = SIT_ASAAS[r.situacao] || [r.situacao || '—', 'background: #EDEBE6; color: #55525F;'];
       const el = $('#sit-asaas'); if (!el) return;
       el.innerHTML = `<span style="${cor} padding: 2px 9px; border-radius: 6px; font-weight: 600; font-size: 13px">${h(t)}</span>`;
@@ -163,12 +172,12 @@ async function carregar() {
     const pagos = a.envios.filter((e) => e.status !== 'entregue' && e.status !== 'enviado').map((e) => e.codigo);
     const j = abrirJanela({
       titulo: `Cancelar ${a.codigo}?`,
-      conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55">${noAsaas ? 'A assinatura também fica <b>inativa no Asaas</b>: para de gerar cobranças, e as cobranças pendentes ou atrasadas dela são excluídas lá. Dá para reativar depois.' : 'Esta assinatura não está vinculada a uma assinatura do Asaas. Se houver cobrança lá, cancele também no Asaas.'}${pagos.length ? ` A box ${pagos.join(', ')}, que já foi paga, continua sendo produzida e enviada.` : ''}</p>
+      conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55">${noMp ? 'A assinatura também é <b>cancelada no Mercado Pago</b> e para de cobrar. Lá ela não volta: para reativar depois, use o link de reativação.' : noAsaas ? 'A assinatura também fica <b>inativa no Asaas</b>: para de gerar cobranças, e as cobranças pendentes ou atrasadas dela são excluídas lá. Dá para reativar depois.' : 'Esta assinatura não está vinculada a uma assinatura do Asaas. Se houver cobrança lá, cancele também no Asaas.'}${pagos.length ? ` A box ${pagos.join(', ')}, que já foi paga, continua sendo produzida e enviada.` : ''}</p>
         <div style="display: flex; flex-direction: column; gap: 4px"><label for="c-mot" style="${LBL}">Motivo (opcional)</label><input id="c-mot" name="motivo" style="${CAMPO}"></div>`,
       rodape: `<button type="button" data-fechar style="${BTN_SEC}">Voltar</button><button type="button" id="ok" style="border: 0; background: #C24E2E; color: #FFFFFF; padding: 11px 20px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Cancelar assinatura</button>`,
     });
     j.el.querySelector('.modal')?.style.setProperty('max-width', '480px');
-    $('#ok', j.el).onclick = async () => { try { await api(`/assinaturas/${id}/cancelar`, { metodo: 'POST', corpo: lerForm(j.el) }); j.fechar(); avisar(noAsaas ? 'Assinatura cancelada aqui e inativada no Asaas' : 'Assinatura cancelada'); carregar(); } catch (e) { avisar(e.message, true); } };
+    $('#ok', j.el).onclick = async () => { try { await api(`/assinaturas/${id}/cancelar`, { metodo: 'POST', corpo: lerForm(j.el) }); j.fechar(); avisar(noMp ? 'Assinatura cancelada aqui e no Mercado Pago' : noAsaas ? 'Assinatura cancelada aqui e inativada no Asaas' : 'Assinatura cancelada'); carregar(); } catch (e) { avisar(e.message, true); } };
   });
   $('#link-reat')?.addEventListener('click', () => linkReativacao(a));
   $('#reativar')?.addEventListener('click', async () => {

@@ -193,7 +193,7 @@ function etapa3() {
         <p style="margin: 0; font-size: 15px; line-height: 1.6">Pagamento com cartão de crédito, com cobrança mensal automática. Você pode cancelar quando quiser.</p>
         ${caixaErro(3)}
         <button type="button" id="pagar" ${ocupado ? 'disabled' : ''} style="align-self: stretch; border: 0; background: #F47C5A; color: #1E3A5F; padding: 15px 26px; border-radius: 12px; font-family: inherit; font-size: 17px; font-weight: 600; cursor: pointer">${ocupado ? 'Abrindo a página segura…' : 'Ir para o pagamento seguro'}</button>
-        <span style="font-size: 12px; color: #6B7A90; text-align: center; margin-top: -8px">Você vai para a página segura do Asaas para digitar o cartão. Não guardamos os dados do seu cartão.</span>
+        <span style="font-size: 12px; color: #6B7A90; text-align: center; margin-top: -8px">Você vai para a página segura de pagamento para digitar o cartão. Não guardamos os dados do seu cartão.</span>
         <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center">
           <span style="display: inline-flex; align-items: center; gap: 6px; background: #E3F2EA; color: #24704B; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Pagamento seguro</span>
           <span style="display: inline-flex; align-items: center; gap: 6px; background: #EAF5FC; color: #1E3A5F; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"></path><rect x="3" y="14" width="4" height="6" rx="1.5"></rect><rect x="17" y="14" width="4" height="6" rx="1.5"></rect></svg>Suporte garantido</span>
@@ -334,7 +334,7 @@ async function atualizarResumo() {
   if (el && S.step === 3) { el.innerHTML = `<span style="font-size: 15px; font-weight: 600">Resumo</span>${linhasResumo()}`; ligar(); } else desenhar();
 }
 
-// Salva o endereço e já abre a página segura do Asaas.
+// Salva o endereço e já abre a página segura de pagamento (Asaas ou Mercado Pago).
 async function pagar() {
   erro[3] = '';
   const e = S.end;

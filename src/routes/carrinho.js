@@ -8,6 +8,7 @@ const { q, one, many, tx } = require('../db');
 const { rota, Erro, exigir, texto, soDigitos, cpfValido, data, hojeISO, idade } = require('../lib/util');
 const { precosAtuais, promocaoAtiva, cupomValido, calcular } = require('../lib/preco');
 const asaas = require('../lib/asaas');
+const mp = require('../lib/mercadopago');
 
 const router = express.Router();
 const GENEROS = ['feminino', 'masculino', 'nao_informado'];
@@ -202,6 +203,7 @@ router.put('/endereco', rota(async (req, res) => {
 }));
 
 const baseSite = (req) => process.env.SITE_URL || `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
+const provedorCobranca = async () => ((await one(`SELECT valor FROM configuracoes WHERE chave = 'provedor_cobranca'`))?.valor === 'mercadopago' ? 'mercadopago' : 'asaas');
 const ambienteCobranca = async () => ((await one(`SELECT valor FROM configuracoes WHERE chave = 'asaas_ambiente_cobranca'`))?.valor === 'producao' ? 'producao' : 'sandbox');
 
 // Cria a página segura de pagamento no Asaas (assinatura mensal no cartão) e devolve o endereço dela.
@@ -224,9 +226,31 @@ async function abrirCheckout({ nosso, ambiente, base, voltar, total, valor, clie
   return ck.link || (ambiente === 'producao' ? `https://asaas.com/checkoutSession/show?id=${ck.id}` : `https://sandbox.asaas.com/checkoutSession/show?id=${ck.id}`);
 }
 
+// Mercado Pago: assinatura "pendente" sem plano; a família digita o cartão na página do MP (init_point).
+async function abrirCheckoutMP({ nosso, ambiente, base, total, valor, cliente }) {
+  const c = mp.cfg(ambiente);
+  let email = cliente.email;
+  if (ambiente === 'sandbox') {
+    // No teste, o pagador precisa ser um usuário de teste do Mercado Pago.
+    email = (await one(`SELECT valor FROM configuracoes WHERE chave = 'mp_email_teste'`))?.valor;
+    if (!email) throw new Error('Falta o e-mail do comprador de teste do Mercado Pago (Configurações › Cobrança).');
+  }
+  const sub = await mp.post('/preapproval', {
+    reason: `Assinatura Faz&Conta · ${total} membros`,
+    external_reference: `checkout-${nosso.id}`,
+    payer_email: email,
+    auto_recurring: { frequency: 1, frequency_type: 'months', transaction_amount: Number(valor), currency_id: 'BRL' },
+    back_url: `${base}/obrigado?c=${nosso.id}`,
+    status: 'pending',
+  }, c);
+  await q('UPDATE checkouts SET mp_assinatura_id = $1 WHERE id = $2', [sub.id, nosso.id]);
+  if (!sub.init_point) throw new Error('O Mercado Pago não devolveu a página de pagamento.');
+  return sub.init_point;
+}
+
 async function falhaCheckout(nosso, err) {
   await q('UPDATE checkouts SET erro = $1 WHERE id = $2', [String(err.message).slice(0, 500), nosso.id]);
-  console.error('checkout asaas:', err.message);
+  console.error('checkout:', err.message);
   // A família vê uma mensagem simples; o detalhe do Asaas fica guardado no checkout.
   throw new Erro('Não foi possível abrir a página de pagamento agora. Tente de novo em alguns minutos ou fale com a gente pelo WhatsApp.', 502);
 }
@@ -243,17 +267,19 @@ router.post('/pagar', rota(async (req, res) => {
   exigir(r.calc.primeira.valor > 0, 'Valor inválido. Fale com a gente pelo WhatsApp.');
 
   const ambiente = await ambienteCobranca();
-  asaas.cfg(ambiente);
-  const nosso = await one(`INSERT INTO checkouts (ambiente, lead_id, link_id, cupom_id, promocao_id, desconto, total_membros, valor_primeira, valor_seguintes)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+  const provedor = await provedorCobranca();
+  (provedor === 'mercadopago' ? mp : asaas).cfg(ambiente);
+  const nosso = await one(`INSERT INTO checkouts (ambiente, lead_id, link_id, cupom_id, promocao_id, desconto, total_membros, valor_primeira, valor_seguintes, provedor)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
   [ambiente, l.id, link?.id || null, r.cupom?.id || null, r.promo?.id || null, r.desconto ? JSON.stringify(r.desconto) : null,
-    total, r.calc.primeira.valor, r.calc.seguintes.valor]);
+    total, r.calc.primeira.valor, r.calc.seguintes.valor, provedor]);
 
   const base = baseSite(req);
   const voltar = link ? `${base}/carrinho/${link.token}` : `${base}/carrinho`;
 
   try {
-    res.json({ url: await abrirCheckout({ nosso, ambiente, base, voltar, total, valor: r.calc.primeira.valor, cliente: l, endereco: l.endereco }) });
+    const dados = { nosso, ambiente, base, voltar, total, valor: r.calc.primeira.valor, cliente: l, endereco: l.endereco };
+    res.json({ url: provedor === 'mercadopago' ? await abrirCheckoutMP(dados) : await abrirCheckout(dados) });
   } catch (err) {
     await falhaCheckout(nosso, err);
   }
@@ -295,14 +321,16 @@ router.post('/reativar/:token/pagar', rota(async (req, res) => {
   if (situacao === 'vencido') throw new Erro('Esse link venceu. Peça um novo para a equipe Faz&Conta.', 410);
   exigir(r.calc.primeira.valor > 0, 'Valor inválido. Fale com a gente pelo WhatsApp.');
   const ambiente = await ambienteCobranca();
-  asaas.cfg(ambiente);
-  const nosso = await one(`INSERT INTO checkouts (ambiente, reativa_assinatura_id, link_id, cupom_id, promocao_id, desconto, total_membros, valor_primeira, valor_seguintes)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+  const provedor = await provedorCobranca();
+  (provedor === 'mercadopago' ? mp : asaas).cfg(ambiente);
+  const nosso = await one(`INSERT INTO checkouts (ambiente, reativa_assinatura_id, link_id, cupom_id, promocao_id, desconto, total_membros, valor_primeira, valor_seguintes, provedor)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
   [ambiente, a.id, link.id, r.cupom?.id || null, r.promo?.id || null, r.desconto ? JSON.stringify(r.desconto) : null,
-    membros.length, r.calc.primeira.valor, r.calc.seguintes.valor]);
+    membros.length, r.calc.primeira.valor, r.calc.seguintes.valor, provedor]);
   const base = baseSite(req);
   try {
-    res.json({ url: await abrirCheckout({ nosso, ambiente, base, voltar: `${base}/reativar/${link.token}`, total: membros.length, valor: r.calc.primeira.valor, cliente: a, endereco: a }) });
+    const dados = { nosso, ambiente, base, voltar: `${base}/reativar/${link.token}`, total: membros.length, valor: r.calc.primeira.valor, cliente: a, endereco: a };
+    res.json({ url: provedor === 'mercadopago' ? await abrirCheckoutMP(dados) : await abrirCheckout(dados) });
   } catch (err) {
     await falhaCheckout(nosso, err);
   }
@@ -313,7 +341,10 @@ router.get('/obrigado/:id', rota(async (req, res) => {
   const ck = await one('SELECT * FROM checkouts WHERE id = $1', [parseInt(req.params.id, 10) || 0]);
   if (!ck) return res.json({ nome: null, confirmado: false });
   if (!ck.pago_em) {
-    try { await require('../lib/conversao').verificarCheckout(ck); } catch (err) { console.error('obrigado: verificar checkout', err.message); }
+    try {
+      if (ck.provedor === 'mercadopago') await require('../lib/mp-assinaturas').concluirCheckoutMP(ck);
+      else await require('../lib/conversao').verificarCheckout(ck);
+    } catch (err) { console.error('obrigado: verificar checkout', err.message); }
   }
   const atual = await one(`SELECT c.pago_em, coalesce(l.nome, s.nome) AS nome FROM checkouts c
     LEFT JOIN leads l ON l.id = c.lead_id

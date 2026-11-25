@@ -242,12 +242,17 @@ router.delete('/config/embalagem/:id', rota(async (req, res) => {
 // ---------- E-mails ----------
 // ---------- Cobrança: Teste (sandbox do Asaas) ou Produção ----------
 // Vale para as assinaturas novas e links novos. Cada assinatura continua no ambiente em que foi criada.
-const VARS_COBRANCA = ['ASAAS_API_KEY', 'ASAAS_WEBHOOK_TOKEN', 'ASAAS_SANDBOX_API_KEY', 'ASAAS_SANDBOX_WEBHOOK_TOKEN', 'SITE_URL', 'RESEND_API_KEY', 'MELHOR_ENVIO_TOKEN'];
+const VARS_COBRANCA = ['ASAAS_API_KEY', 'ASAAS_WEBHOOK_TOKEN', 'ASAAS_SANDBOX_API_KEY', 'ASAAS_SANDBOX_WEBHOOK_TOKEN', 'MP_TEST_ACESS_TOKEN', 'MP_TEST_PUBLIC_KEY', 'SITE_URL', 'RESEND_API_KEY', 'MELHOR_ENVIO_TOKEN'];
+const valorCfg = async (chave) => (await one('SELECT valor FROM configuracoes WHERE chave = $1', [chave]))?.valor;
 router.get('/config/cobranca', rota(async (req, res) => {
   const amb = (await one(`SELECT valor FROM configuracoes WHERE chave = 'asaas_ambiente_cobranca'`))?.valor === 'producao' ? 'producao' : 'sandbox';
   const cont = await many(`SELECT asaas_ambiente, count(*)::int AS n FROM assinaturas WHERE status = 'ativa' GROUP BY asaas_ambiente`);
+  const porProvedor = await many(`SELECT provedor, count(*)::int AS n FROM assinaturas WHERE status = 'ativa' GROUP BY provedor`);
   res.json({
     ambiente: amb,
+    provedor: (await valorCfg('provedor_cobranca')) === 'mercadopago' ? 'mercadopago' : 'asaas',
+    mp_email_teste: (await valorCfg('mp_email_teste')) || '',
+    ativas_provedor: Object.fromEntries(porProvedor.map((p) => [p.provedor, p.n])),
     variaveis: Object.fromEntries(VARS_COBRANCA.map((v) => [v, !!process.env[v]])), // só diz se existe, nunca o valor
     ativas: { sandbox: cont.find((c) => c.asaas_ambiente === 'sandbox')?.n || 0, producao: cont.find((c) => c.asaas_ambiente === 'producao')?.n || 0 },
   });
@@ -255,10 +260,20 @@ router.get('/config/cobranca', rota(async (req, res) => {
 router.put('/config/cobranca', rota(async (req, res) => {
   const amb = req.body.ambiente;
   exigir(['sandbox', 'producao'].includes(amb), 'Escolha Teste ou Produção.');
-  if (amb === 'producao') {
+  const provedor = req.body.provedor === 'mercadopago' ? 'mercadopago' : 'asaas';
+  const emailTeste = texto(req.body.mp_email_teste, 160)?.toLowerCase() || '';
+  exigir(!emailTeste || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTeste), 'Confira o e-mail do comprador de teste.');
+  if (provedor === 'mercadopago') {
+    exigir(amb === 'sandbox', 'O Mercado Pago está ligado só no modo Teste por enquanto.');
+    exigir(process.env.MP_TEST_ACESS_TOKEN, 'Falta a variável MP_TEST_ACESS_TOKEN no Railway.');
+    exigir(emailTeste, 'No teste do Mercado Pago, informe o e-mail do comprador de teste.');
+  }
+  if (amb === 'producao' && provedor === 'asaas') {
     exigir(process.env.ASAAS_API_KEY, 'Falta a variável ASAAS_API_KEY (chave de produção do Asaas) no Railway.');
     exigir(process.env.ASAAS_WEBHOOK_TOKEN, 'Falta a variável ASAAS_WEBHOOK_TOKEN (token do webhook de produção) no Railway.');
   }
+  await q(`INSERT INTO configuracoes (chave, valor) VALUES ('provedor_cobranca', $1), ('mp_email_teste', $2)
+    ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, atualizado_em = now()`, [JSON.stringify(provedor), JSON.stringify(emailTeste)]);
   await q(`INSERT INTO configuracoes (chave, valor) VALUES ('asaas_ambiente_cobranca', $1) ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, atualizado_em = now()`, [JSON.stringify(amb)]);
   res.json({ ok: true });
 }));

@@ -1,0 +1,140 @@
+// Assinaturas cobradas pelo Mercado Pago (preapproval sem plano, cartão digitado na página do MP).
+// - Carrinho: cria a assinatura "pendente" no MP e manda a família para o init_point.
+// - Faturas (authorized_payments) viram linhas em cobrancas; a primeira paga transforma o lead em assinatura.
+// - Avisos do webhook só dizem "vá conferir": tudo é lido de novo na API do MP.
+const { q, one, many } = require('../db');
+const mp = require('./mercadopago');
+const { finalizar } = require('./cobrancas');
+const { concluirExt } = require('./conversao');
+const { hojeISO } = require('./util');
+
+const dia = (v) => (v ? String(v).slice(0, 10) : null);
+
+// Situação da fatura do MP no nosso vocabulário. null = não guardar (fatura cancelada).
+function situacaoFatura(ap) {
+  const ps = ap.payment?.status;
+  if (ps === 'approved' || ps === 'authorized') return 'paga';
+  if (ps === 'refunded' || ps === 'charged_back') return 'estornada';
+  if (ps === 'rejected' || ps === 'canceled') return 'recusada';
+  if (ap.status === 'canceled') return null;
+  return 'prevista';
+}
+
+async function faturas(preapprovalId, c) {
+  const todas = [];
+  for (let offset = 0; offset < 1000; offset += 50) {
+    const r = await mp.get('/authorized_payments/search', { preapproval_id: preapprovalId, limit: 50, offset }, c);
+    const lista = r?.results || [];
+    todas.push(...lista);
+    if (lista.length < 50 || todas.length >= (r?.paging?.total ?? 0)) break;
+  }
+  return todas;
+}
+
+// Lê as faturas da assinatura no MP e grava no nosso banco; depois ajusta status e cria envios.
+async function puxarCobrancasMP(assinaturaId) {
+  const a = await one('SELECT id, mp_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [assinaturaId]);
+  if (!a?.mp_assinatura_id) throw new Error('Essa assinatura não tem o código do Mercado Pago.');
+  const c = mp.cfg(a.asaas_ambiente);
+  let total = 0;
+  for (const ap of await faturas(a.mp_assinatura_id, c)) {
+    const situacao = situacaoFatura(ap);
+    if (!situacao) continue;
+    const valor = Number(ap.transaction_amount);
+    await q(`INSERT INTO cobrancas (assinatura_id, mp_cobranca_id, mp_pagamento_id, vencimento, pago_em, valor_cheio, desconto, valor_pago, situacao, motivo, forma_pagamento)
+             VALUES ($1,$2,$3,$4,$5,$6,0,$7,$8,$9,'CREDIT_CARD')
+             ON CONFLICT (mp_cobranca_id) DO UPDATE SET mp_pagamento_id=EXCLUDED.mp_pagamento_id, vencimento=EXCLUDED.vencimento, pago_em=EXCLUDED.pago_em,
+               valor_cheio=EXCLUDED.valor_cheio, valor_pago=EXCLUDED.valor_pago, situacao=EXCLUDED.situacao, motivo=EXCLUDED.motivo, atualizado_em=now()`,
+    [a.id, String(ap.id), ap.payment?.id ? String(ap.payment.id) : null, dia(ap.debit_date), situacao === 'paga' ? dia(ap.debit_date || ap.last_modified) : null,
+      valor, situacao === 'paga' ? valor : null, situacao, situacao === 'recusada' ? (ap.payment?.status_detail || null) : null]);
+    total += 1;
+  }
+  const envios = await finalizar(a.id);
+  return { total, ambiente: c.ambiente, envios, provedor: 'mercadopago' };
+}
+
+// Primeira mensalidade com desconto só no 1º mês: as próximas passam a ter o valor cheio.
+async function ajustarValorSeguinte(ck, sub, c) {
+  if (Number(ck.valor_seguintes) === Number(ck.valor_primeira)) return;
+  if (Number(sub.auto_recurring?.transaction_amount) === Number(ck.valor_seguintes)) return;
+  await mp.put(`/preapproval/${encodeURIComponent(sub.id)}`, { auto_recurring: { transaction_amount: Number(ck.valor_seguintes) } }, c);
+}
+
+// Confere no MP se o checkout já foi pago. Se foi, cria (ou reativa) a assinatura aqui.
+async function concluirCheckoutMP(ck) {
+  if (ck.assinatura_id || !ck.mp_assinatura_id) return null;
+  const c = mp.cfg(ck.ambiente);
+  const sub = await mp.get(`/preapproval/${encodeURIComponent(ck.mp_assinatura_id)}`, null, c);
+  const paga = (await faturas(sub.id, c)).find((ap) => situacaoFatura(ap) === 'paga');
+  if (!paga) return null;
+  const a = await concluirExt(ck, {
+    provedor: 'mercadopago', ambiente: ck.ambiente, assinaturaExterna: sub.id,
+    clienteExterno: sub.payer_id ? String(sub.payer_id) : null, pagoEm: dia(paga.debit_date) || hojeISO(),
+  });
+  try {
+    await ajustarValorSeguinte(ck, sub, c);
+  } catch (err) {
+    await q(`UPDATE assinaturas SET observacoes = concat_ws(E'\\n', observacoes, $1) WHERE id = $2`,
+      [`Atenção: não foi possível ajustar no Mercado Pago o valor das próximas mensalidades para R$ ${Number(ck.valor_seguintes).toFixed(2)} (${err.message}).`, a.id]);
+  }
+  await puxarCobrancasMP(a.id);
+  return a;
+}
+
+// Descobre de qual assinatura do MP é o aviso.
+async function preapprovalDoEvento(ev, c) {
+  if (ev.tipo === 'subscription_preapproval') return ev.recurso_id;
+  if (ev.tipo === 'subscription_authorized_payment') {
+    const ap = await mp.get(`/authorized_payments/${encodeURIComponent(ev.recurso_id)}`, null, c);
+    return ap?.preapproval_id || null;
+  }
+  return null;
+}
+
+async function processarEventoMP(ev) {
+  const c = mp.cfg(ev.ambiente);
+  const pre = await preapprovalDoEvento(ev, c);
+  if (!pre) return 'ignorado';
+  const a = await one('SELECT id FROM assinaturas WHERE mp_assinatura_id = $1', [pre]);
+  if (a) { await puxarCobrancasMP(a.id); return 'ok'; }
+  const ck = await one('SELECT * FROM checkouts WHERE mp_assinatura_id = $1', [pre]);
+  if (!ck) return 'assinatura de fora do sistema';
+  return (await concluirCheckoutMP(ck)) ? 'convertido' : 'ainda sem pagamento';
+}
+
+let rodando = false;
+async function processarPendentesMP() {
+  if (rodando) return;
+  rodando = true;
+  try {
+    const pendentes = await many('SELECT * FROM eventos_mp WHERE processado_em IS NULL AND tentativas < 5 ORDER BY recebido_em LIMIT 50');
+    for (const ev of pendentes) {
+      try {
+        const r = await processarEventoMP(ev);
+        await q('UPDATE eventos_mp SET processado_em = now(), erro = NULL, resultado = $2 WHERE id = $1', [ev.id, r]);
+      } catch (err) {
+        console.error('webhook mp:', ev.id, err.message);
+        await q('UPDATE eventos_mp SET erro = $2, tentativas = tentativas + 1 WHERE id = $1', [ev.id, String(err.message).slice(0, 500)]);
+      }
+    }
+  } finally {
+    rodando = false;
+  }
+}
+
+// Para quando o aviso não chega: checkouts das últimas 48h e, uma vez por hora, as assinaturas ativas do MP.
+async function verificarMP() {
+  const abertos = await many(`SELECT * FROM checkouts WHERE provedor = 'mercadopago' AND assinatura_id IS NULL AND mp_assinatura_id IS NOT NULL
+    AND criado_em > now() - interval '48 hours' ORDER BY id`);
+  for (const ck of abertos) {
+    try { await concluirCheckoutMP(ck); } catch (err) { console.error('verificar checkout mp', ck.id, err.message); }
+  }
+}
+async function sincronizarAtivasMP() {
+  const lista = await many(`SELECT id FROM assinaturas WHERE provedor = 'mercadopago' AND status IN ('ativa', 'aguardando_pagamento') AND mp_assinatura_id IS NOT NULL`);
+  for (const a of lista) {
+    try { await puxarCobrancasMP(a.id); } catch (err) { console.error('sincronizar mp', a.id, err.message); }
+  }
+}
+
+module.exports = { puxarCobrancasMP, concluirCheckoutMP, processarPendentesMP, verificarMP, sincronizarAtivasMP, situacaoFatura };

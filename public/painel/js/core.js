@@ -91,7 +91,7 @@ export function montarPagina(ativo, titulo) {
   document.body.prepend(topo);
   api('/me').then((m) => {
     if (!m.asaas_teste) return;
-    topo.insertAdjacentHTML('afterend', '<div style="background: #FBEFC9; color: #6B4E00; text-align: center; font-size: 13px; padding: 7px 16px">Modo teste: o carrinho cobra pelo sandbox do Asaas. Nenhuma cobrança é de verdade.</div>');
+    topo.insertAdjacentHTML('afterend', '<div style="background: #FBEFC9; color: #6B4E00; text-align: center; font-size: 13px; padding: 7px 16px">Modo teste: o carrinho não cobra de verdade (Configurações › Cobrança).</div>');
   }).catch(() => {});
   $('#sair').addEventListener('click', async (e) => {
     e.preventDefault();

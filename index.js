@@ -29,6 +29,7 @@ app.get('/trocas-e-cancelamento', (req, res) => res.sendFile(path.join(__dirname
 app.use('/api/admin', require('./src/routes/admin'));
 app.use('/arquivos', require('./src/routes/arquivos'));
 app.use('/api/asaas', require('./src/routes/asaas'));
+app.use('/api/mp', require('./src/routes/mp'));
 app.post('/webhooks/asaas', require('./src/routes/asaas').receber); // endereço antigo do webhook, cadastrado no Asaas
 app.use('/api/carrinho', require('./src/routes/carrinho'));
 app.use('/api/conta', require('./src/routes/conta'));
@@ -61,6 +62,10 @@ setInterval(() => {
   const c = require('./src/lib/conversao');
   c.processarPendentes().catch((e) => console.error('processar avisos:', e));
   c.verificarCheckoutsAbertos().catch((e) => console.error('verificar checkouts:', e));
+  // Mercado Pago: avisos pendentes e checkouts abertos sem aviso.
+  const m = require('./src/lib/mp-assinaturas');
+  m.processarPendentesMP().catch((e) => console.error('processar avisos mp:', e));
+  m.verificarMP().catch((e) => console.error('verificar checkouts mp:', e));
   // Logística própria: na data da previsão, o envio vira Entregue.
   require('./src/routes/admin/producao').marcarEntreguesPropria().catch((e) => console.error('entregues:', e));
   // E-mails automáticos (cadastro recebido, pagamento confirmado, pedido despachado).
@@ -76,6 +81,8 @@ setInterval(() => {
   ultimoRastreio = chave;
   require('./src/routes/admin/producao').atualizarRastreioMe().catch((e) => console.error('rastreio melhor envio:', e.message));
 }, 10 * 60 * 1000).unref();
+// Mercado Pago: uma vez por hora relê as faturas das assinaturas ativas (pega mensalidades cujo aviso não chegou).
+setInterval(() => require('./src/lib/mp-assinaturas').sincronizarAtivasMP().catch((e) => console.error('sincronizar mp:', e)), 60 * 60 * 1000).unref();
 // Logo depois de subir, confere também (pega pagamentos cujo aviso não chegou).
 setTimeout(() => require('./src/lib/conversao').verificarCheckoutsAbertos().catch((e) => console.error('verificar checkouts:', e)), 20 * 1000).unref();
 

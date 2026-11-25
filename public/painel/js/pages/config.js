@@ -635,26 +635,41 @@ render();
 
 // ---------- Cobrança: Teste ou Produção ----------
 const NOMES_VARS = {
-  ASAAS_API_KEY: 'Chave do Asaas (produção)', ASAAS_WEBHOOK_TOKEN: 'Token do webhook (produção)',
-  ASAAS_SANDBOX_API_KEY: 'Chave do Asaas (teste)', ASAAS_SANDBOX_WEBHOOK_TOKEN: 'Token do webhook (teste)',
+  ASAAS_API_KEY: 'Chave do Asaas (produção)', ASAAS_WEBHOOK_TOKEN: 'Token do webhook do Asaas (produção)',
+  ASAAS_SANDBOX_API_KEY: 'Chave do Asaas (teste)', ASAAS_SANDBOX_WEBHOOK_TOKEN: 'Token do webhook do Asaas (teste)',
+  MP_TEST_ACESS_TOKEN: 'Mercado Pago: access token (teste)', MP_TEST_PUBLIC_KEY: 'Mercado Pago: public key (teste)',
   SITE_URL: 'Endereço do site (SITE_URL)', RESEND_API_KEY: 'E-mails (Resend)', MELHOR_ENVIO_TOKEN: 'Melhor Envio',
 };
 async function cobranca() {
   const c = await api('/config/cobranca');
   const ok = (v) => (v ? '<span style="color: #24704B; font-weight: 600">✓ configurada</span>' : '<span style="color: #9A3A1E; font-weight: 600">✕ faltando</span>');
-  const opcao = (id, titulo, desc) => `<label style="flex: 1 1 220px; display: flex; gap: 12px; align-items: flex-start; border: ${c.ambiente === id ? '2px solid #1E3A5F' : '1.5px solid #DCD3BF'}; border-radius: 12px; padding: 14px 16px; cursor: pointer; background: ${c.ambiente === id ? '#F4F7FB' : '#FFFFFF'}">
-      <input type="radio" name="amb" value="${id}" ${c.ambiente === id ? 'checked' : ''} style="margin: 3px 0 0; width: 18px; height: 18px; accent-color: #1E3A5F">
+  const opcao = (nome, id, atual, titulo, desc) => `<label style="flex: 1 1 220px; display: flex; gap: 12px; align-items: flex-start; border: ${atual === id ? '2px solid #1E3A5F' : '1.5px solid #DCD3BF'}; border-radius: 12px; padding: 14px 16px; cursor: pointer; background: ${atual === id ? '#F4F7FB' : '#FFFFFF'}">
+      <input type="radio" name="${nome}" value="${id}" ${atual === id ? 'checked' : ''} style="margin: 3px 0 0; width: 18px; height: 18px; accent-color: #1E3A5F">
       <span style="display: flex; flex-direction: column; gap: 4px"><b style="font-size: 15px">${titulo}</b><span style="${NOTA}">${desc}</span></span></label>`;
+  const ap = c.ativas_provedor || {};
   conteudo.innerHTML = `
     <section style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
-      <div style="flex: 2 1 460px; min-width: 0; ${SECAO}; gap: 16px">
-        <h2 style="${H2}">Onde o carrinho cobra</h2>
-        <span style="${DESC}">Vale para assinaturas novas, links de pagamento e de reativação gerados daqui pra frente. Cada assinatura que já existe continua no ambiente em que foi criada.</span>
-        <div style="display: flex; flex-wrap: wrap; gap: 12px">
-          ${opcao('sandbox', 'Teste', 'Cobra pelo sandbox do Asaas. Nenhuma cobrança é de verdade.')}
-          ${opcao('producao', 'Produção', 'Cobra de verdade, pelo Asaas de produção.')}
+      <div style="flex: 2 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <div style="${SECAO}; gap: 16px">
+          <h2 style="${H2}">Onde o carrinho cobra</h2>
+          <span style="${DESC}">Vale para assinaturas novas, links de pagamento e de reativação gerados daqui pra frente. Cada assinatura que já existe continua no provedor e no ambiente em que foi criada.</span>
+          <span style="${LBL}">Provedor</span>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px">
+            ${opcao('prov', 'asaas', c.provedor, 'Asaas', 'Página segura do Asaas.')}
+            ${opcao('prov', 'mercadopago', c.provedor, 'Mercado Pago', 'Página segura do Mercado Pago. Por enquanto só em Teste.')}
+          </div>
+          <span style="${LBL}">Ambiente</span>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px">
+            ${opcao('amb', 'sandbox', c.ambiente, 'Teste', 'Nenhuma cobrança é de verdade.')}
+            ${opcao('amb', 'producao', c.ambiente, 'Produção', 'Cobra de verdade.')}
+          </div>
+          <div id="bloco-mp" style="display: flex; flex-direction: column; gap: 6px" ${c.provedor === 'mercadopago' ? '' : 'hidden'}>
+            <label for="mp-email" style="${LBL}">E-mail do comprador de teste (Mercado Pago)</label>
+            <span style="${NOTA}">No teste, o Mercado Pago só aceita pagamento de um usuário de teste. Crie um comprador de teste no painel de desenvolvedor do MP e coloque o e-mail dele aqui. Na hora de pagar, entre na página do MP com esse usuário.</span>
+            <input id="mp-email" type="email" value="${h(c.mp_email_teste || '')}" placeholder="test_user_123@testuser.com" style="${CAMPO}">
+          </div>
+          <div><button type="button" id="cb-salvar" style="${BTN_SALVAR}">Salvar</button></div>
         </div>
-        <div><button type="button" id="cb-salvar" style="${BTN_SALVAR}">Salvar</button></div>
       </div>
       <div style="flex: 1 1 300px; min-width: 0; ${SECAO}; gap: 12px">
         <h2 style="${H2}">Variáveis no Railway</h2>
@@ -662,19 +677,31 @@ async function cobranca() {
         <dl style="margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
           ${Object.entries(c.variaveis).map(([k, v]) => `<div style="display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #F0EBDF; padding-top: 8px"><dt>${h(NOMES_VARS[k] || k)}</dt><dd style="margin: 0; white-space: nowrap">${ok(v)}</dd></div>`).join('')}
         </dl>
-        <span style="${NOTA}">Assinaturas ativas: ${c.ativas.producao} em produção · ${c.ativas.sandbox} em teste.</span>
+        <span style="${NOTA}">Assinaturas ativas: ${c.ativas.producao} em produção · ${c.ativas.sandbox} em teste${ap.mercadopago ? ` · ${ap.mercadopago} no Mercado Pago` : ''}.</span>
       </div>
     </section>`;
-  $$('[name=amb]').forEach((r) => r.onchange = () => $$('[name=amb]').forEach((x) => {
+  const pintar = (nome) => $$(`[name=${nome}]`).forEach((x) => {
     const l = x.closest('label'); l.style.border = x.checked ? '2px solid #1E3A5F' : '1.5px solid #DCD3BF'; l.style.background = x.checked ? '#F4F7FB' : '#FFFFFF';
-  }));
+  });
+  $$('[name=amb]').forEach((r) => r.onchange = () => pintar('amb'));
+  $$('[name=prov]').forEach((r) => r.onchange = () => { pintar('prov'); $('#bloco-mp').hidden = document.querySelector('[name=prov]:checked').value !== 'mercadopago'; });
   $('#cb-salvar').onclick = async () => {
-    const novo = document.querySelector('[name=amb]:checked')?.value;
-    if (!novo || novo === c.ambiente) return avisar('Nada mudou');
-    const ir = novo === 'producao'
-      ? await confirmar('Passar para Produção?', 'A partir de agora, o carrinho e os links novos cobram de verdade pelo Asaas de produção. As assinaturas de teste continuam no sandbox.', 'Passar para Produção', true)
-      : await confirmar('Voltar para Teste?', 'O carrinho e os links novos passam a cobrar pelo sandbox (sem cobrança de verdade). As assinaturas de produção continuam cobrando normalmente.', 'Voltar para Teste');
-    if (!ir) return;
-    try { await api('/config/cobranca', { metodo: 'PUT', corpo: { ambiente: novo } }); avisar(novo === 'producao' ? 'Carrinho em Produção' : 'Carrinho em Teste'); location.reload(); } catch (err) { avisar(err.message, true); }
+    const amb = document.querySelector('[name=amb]:checked')?.value;
+    const prov = document.querySelector('[name=prov]:checked')?.value;
+    const email = $('#mp-email').value.trim();
+    const mudou = amb !== c.ambiente || prov !== c.provedor;
+    if (!mudou && email === (c.mp_email_teste || '')) return avisar('Nada mudou');
+    if (mudou) {
+      const nomeProv = prov === 'mercadopago' ? 'Mercado Pago' : 'Asaas';
+      const ir = amb === 'producao'
+        ? await confirmar(`Cobrar de verdade pelo ${nomeProv}?`, `A partir de agora, o carrinho e os links novos cobram de verdade pelo ${nomeProv}. As assinaturas que já existem continuam onde estão.`, 'Confirmar', true)
+        : await confirmar(`Carrinho em Teste pelo ${nomeProv}?`, `O carrinho e os links novos passam a usar o ${nomeProv} em modo de teste (sem cobrança de verdade). As assinaturas que já existem continuam cobrando normalmente onde estão.`, 'Confirmar');
+      if (!ir) return;
+    }
+    try {
+      await api('/config/cobranca', { metodo: 'PUT', corpo: { ambiente: amb, provedor: prov, mp_email_teste: email } });
+      avisar('Cobrança salva');
+      location.reload();
+    } catch (err) { avisar(err.message, true); }
   };
 }
