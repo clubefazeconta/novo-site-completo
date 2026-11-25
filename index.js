@@ -21,6 +21,10 @@ app.get(['/minha-conta', '/minha-conta/dados'], (req, res) => res.sendFile(path.
 app.get('/pesquisa/:token', (req, res) => res.sendFile(path.join(__dirname, 'public/site/pesquisa.html')));
 app.get('/obrigado', (req, res) => res.sendFile(path.join(__dirname, 'public/site/obrigado.html')));
 app.use('/images', express.static(path.join(__dirname, 'public/images')));
+app.use('/img', express.static(path.join(__dirname, 'public/img'), { maxAge: '7d' }));
+app.use(express.static(path.join(__dirname, 'public/raiz'))); // favicons na raiz do site
+app.get('/politica-de-privacidade', (req, res) => res.sendFile(path.join(__dirname, 'public/site/politica-de-privacidade.html')));
+app.get('/trocas-e-cancelamento', (req, res) => res.sendFile(path.join(__dirname, 'public/site/trocas-e-cancelamento.html')));
 
 app.use('/api/admin', require('./src/routes/admin'));
 app.use('/arquivos', require('./src/routes/arquivos'));
