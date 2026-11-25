@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faz&amp;Conta · Box mensal para viver e guardar a infância</title>
+<meta name="description" content="Box por assinatura para famílias com crianças de 1 a 8 anos: uma atividade surpresa por mês, sem telas, e o Diário da Família para guardar as histórias.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--coral:#F47C5A;--creme:#FDF9EF;--azul:#1E3A5F;--manteiga:#F5CE66;--celeste:#8CC9F0;--sub:#4A5D78;--linha:#ECE6D8}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--creme);color:var(--azul);font-family:'Inter','Segoe UI',sans-serif;font-size:16px;line-height:1.55}
+a{color:var(--azul)}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--celeste);outline-offset:3px;border-radius:6px}
+h1,h2,h3{font-family:'Fredoka',sans-serif;font-weight:600;line-height:1.15;margin:0}
+p{margin:0}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--coral);color:var(--azul);text-decoration:none;font-weight:600;font-size:17px;padding:15px 28px;border-radius:14px;transition:transform .15s}
+.btn:hover{transform:translateY(-2px);color:var(--azul)}
+.btn.leve{background:transparent;border:2px solid var(--azul)}
+.selo{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
+.selo::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--coral)}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#C24E2E}
+section{padding:80px 0}
+/* topo */
+.topo{position:sticky;top:0;z-index:10;background:var(--azul);color:var(--creme)}
+.topo .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px}
+.topo nav{display:flex;gap:26px;font-size:15px;font-weight:500}
+.topo nav a{color:var(--creme);text-decoration:none}
+.topo nav a:hover{color:var(--manteiga)}
+.topo .acoes{display:flex;align-items:center;gap:18px}
+.topo .entrar{color:var(--creme);font-size:15px;font-weight:500;text-decoration:none}
+.topo .btn{padding:10px 18px;font-size:15px;border-radius:10px}
+/* hero */
+.hero{padding:64px 0 72px;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center}
+.hero h1{font-size:clamp(38px,5.4vw,62px)}
+.hero h1 em{font-style:normal;color:#C24E2E}
+.hero .lead{font-size:19px;color:var(--sub);margin-top:20px;max-width:540px}
+.hero .ctas{display:flex;flex-wrap:wrap;gap:14px;margin-top:32px}
+.hero .selos{display:flex;flex-wrap:wrap;gap:12px 24px;margin-top:28px}
+.foto{position:relative}
+.foto::before{content:"";position:absolute;inset:8% -10% -6% 12%;background:var(--celeste);border-radius:46% 54% 40% 60%/55% 45% 55% 45%;opacity:.55}
+.foto img{position:relative;width:100%;height:auto;max-width:400px;aspect-ratio:2/3;object-fit:cover;display:block;margin:0 auto;border-radius:28px;box-shadow:0 24px 60px rgba(30,58,95,.22);transform:rotate(2deg)}
+.etiqueta{position:absolute;left:-4%;bottom:10%;background:var(--manteiga);border-radius:16px;padding:12px 16px;font-family:'Fredoka',sans-serif;font-weight:600;font-size:17px;transform:rotate(-4deg);box-shadow:0 10px 24px rgba(30,58,95,.15)}
+/* frase */
+.frase{background:var(--azul);color:var(--creme);padding:56px 0;text-align:center}
+.frase h2{font-size:clamp(28px,4vw,42px)}
+.frase h2 span{color:var(--manteiga)}
+.frase p{margin-top:10px;color:#C9D6E6;font-size:17px}
+/* cartões */
+.titulo-secao{max-width:640px;display:flex;flex-direction:column;gap:10px;margin-bottom:40px}
+.titulo-secao h2{font-size:clamp(30px,3.6vw,42px)}
+.titulo-secao p{color:var(--sub);font-size:17px}
+.grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.cartao{background:#FFFFFF;border:1px solid var(--linha);border-radius:20px;padding:28px;display:flex;flex-direction:column;gap:10px}
+.cartao h3{font-size:22px}
+.cartao p{color:var(--sub)}
+.num{width:44px;height:44px;border-radius:50%;background:var(--manteiga);display:flex;align-items:center;justify-content:center;font-family:'Fredoka',sans-serif;font-weight:600;font-size:20px}
+.ico{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+/* jornada */
+.jornada{background:#FFFFFF;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
+.trilha{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
+.passo{flex:1 1 150px;border-radius:18px;padding:20px;min-height:132px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.passo b{font-family:'Fredoka',sans-serif;font-weight:600;font-size:22px}
+.passo span{font-size:14px}
+/* cores */
+.cores{display:flex;flex-wrap:wrap;gap:18px;margin-top:28px}
+.cor{display:flex;flex-direction:column;align-items:center;gap:8px;width:120px;font-size:14px;font-weight:500;text-align:center}
+.cor img,.cor i{width:120px;height:120px;border-radius:18px;object-fit:cover;display:block;border:1px solid var(--linha);background:#FFFFFF}
+.cor i{border-radius:50%;width:56px;height:56px;margin:32px}
+/* preço */
+.preco{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:stretch}
+.plano{background:var(--azul);color:var(--creme);border-radius:24px;padding:36px;display:flex;flex-direction:column;gap:18px}
+.plano .valor{font-family:'Fredoka',sans-serif;font-weight:600;font-size:56px;line-height:1}
+.plano .valor small{font-size:20px;font-weight:500}
+.plano ul{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}
+.plano li{display:flex;gap:10px;align-items:flex-start}
+.plano li::before{content:"✓";color:var(--manteiga);font-weight:700}
+.plano .btn{margin-top:auto}
+.primeira{background:#FFFFFF;border:1px solid var(--linha);border-radius:24px;padding:32px;display:flex;flex-direction:column;gap:16px}
+.primeira h3{font-size:24px}
+.primeira .linha{display:flex;gap:14px;align-items:flex-start}
+.primeira .linha b{display:block}
+.primeira .linha span{color:var(--sub);font-size:15px}
+.bolinha{flex:0 0 auto;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px}
+/* faq */
+.faq{max-width:820px}
+details{background:#FFFFFF;border:1px solid var(--linha);border-radius:16px;padding:0 22px;margin-bottom:12px}
+summary{cursor:pointer;list-style:none;padding:18px 0;font-weight:600;font-size:17px;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:'Fredoka',sans-serif;font-size:24px;line-height:1;color:#C24E2E}
+details[open] summary::after{content:"–"}
+details p{padding:0 0 18px;color:var(--sub)}
+/* final */
+.final{background:var(--coral);text-align:center;padding:72px 0}
+.final h2{font-size:clamp(30px,4vw,46px)}
+.final p{font-size:18px;margin-top:10px}
+.final .btn{background:var(--azul);color:var(--creme);margin-top:28px}
+footer{background:var(--azul);color:#C9D6E6;padding:48px 0 32px;font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:32px;justify-content:space-between}
+footer a{color:var(--creme)}
+footer .slogan{font-family:'Fredoka',sans-serif;font-weight:500;font-size:22px;color:var(--creme);max-width:320px}
+.teste{background:var(--manteiga);text-align:center;font-size:13px;padding:6px 16px}
+@media (max-width:900px){
+  .topo nav{display:none}
+  .hero .wrap,.preco{grid-template-columns:1fr}
+  .hero{padding-top:40px}
+  .foto{max-width:380px;margin:0 auto}
+  .grade{grid-template-columns:1fr}
+  section{padding:60px 0}
+}
+@media (max-width:520px){
+  .wrap{padding:0 16px}
+  .topo .entrar{display:none}
+  .hero .ctas .btn{flex:1 1 100%}
+  .plano,.primeira{padding:26px}
+  .plano .valor{font-size:46px}
+  .cor{width:96px}.cor img{width:96px;height:96px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+<div class="teste" id="aviso-teste" hidden>Versão preliminar do site.</div>
+<header class="topo">
+  <div class="wrap">
+    <a href="/" aria-label="Faz&amp;Conta, início"><img src="/images/logo.png" alt="Faz&amp;Conta" style="height:34px;width:auto;display:block"></a>
+    <nav aria-label="Seções">
+      <a href="#como-funciona">Como funciona</a>
+      <a href="#na-box">O que vem</a>
+      <a href="#jornada">A jornada</a>
+      <a href="#assinatura">Assinatura</a>
+      <a href="#perguntas">Perguntas</a>
+    </nav>
+    <div class="acoes">
+      <a class="entrar" href="/minha-conta">Minha conta</a>
+      <a class="btn" href="/carrinho" data-assinar>Assinar</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <span class="eyebrow">Box mensal para famílias</span>
+        <h1 style="margin-top:14px">Um jeito leve de guardar a infância <em>enquanto ela acontece.</em></h1>
+        <p class="lead">Todo mês chega uma box com uma atividade surpresa para fazer juntos, sem telas, e um novo capítulo do Diário da Família para registrar as histórias de vocês.</p>
+        <div class="ctas">
+          <a class="btn" href="/carrinho" data-assinar>Quero assinar</a>
+          <a class="btn leve" href="#como-funciona">Como funciona</a>
+        </div>
+        <div class="selos">
+          <span class="selo">Para crianças de 1 a 8 anos</span>
+          <span class="selo">Frete grátis</span>
+          <span class="selo">Cancele quando quiser</span>
+        </div>
+      </div>
+      <div class="foto">
+        <img src="/images/diario-familia.png" alt="Diário da Família, com capa colorida e argolas amarelas e azuis" width="1024" height="1536">
+        <span class="etiqueta">A infância passa.<br>As memórias ficam.</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="frase">
+    <div class="wrap">
+      <h2>Viver ou guardar? <span>A gente prefere os dois.</span></h2>
+      <p>Um momento de qualidade por mês, com tudo pronto. Vocês só precisam sentar juntos.</p>
+    </div>
+  </div>
+
+  <section id="como-funciona">
+    <div class="wrap">
+      <div class="titulo-secao">
+        <span class="eyebrow">Como funciona</span>
+        <h2>Assina uma vez. A box chega todo mês.</h2>
+        <p>Sem escolher tema, sem caçar material, sem planejar. A gente pensa em tudo para o tempo juntos ser só de vocês.</p>
+      </div>
+      <div class="grade">
+        <div class="cartao"><span class="num">1</span><h3>Monte sua família</h3><p>Conte quem participa: até 2 pessoas já estão no plano e dá para incluir mais membros. Escolha a cor do seu Diário da Família.</p></div>
+        <div class="cartao"><span class="num">2</span><h3>A box sai em 5 dias úteis</h3><p>Depois de cada pagamento, a box é montada para a sua família e enviada em até 5 dias úteis, com rastreio para acompanhar.</p></div>
+        <div class="cartao"><span class="num">3</span><h3>Façam e contem juntos</h3><p>Abram a atividade surpresa, vivam o momento e registrem no Diário as frases, descobertas e histórias que vocês não querem esquecer.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="na-box" style="padding-top:0">
+    <div class="wrap">
+      <div class="titulo-secao">
+        <span class="eyebrow">O que vem na box</span>
+        <h2>Uma atividade, um capítulo e um diário que cresce com vocês.</h2>
+      </div>
+      <div class="grade">
+        <div class="cartao">
+          <span class="ico" style="background:#FDE3D9" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C24E2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 21V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg></span>
+          <h3>Atividade surpresa</h3><p>Uma brincadeira nova a cada mês, com tudo o que precisa dentro da caixa. É surpresa até abrir!</p>
+        </div>
+        <div class="cartao">
+          <span class="ico" style="background:#FBEFC9" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#8A6A00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg></span>
+          <h3>Capítulo da vida</h3><p>Folhas novas para o Diário com o capítulo do mês: perguntas e espaços que puxam as histórias da família.</p>
+        </div>
+        <div class="cartao">
+          <span class="ico" style="background:#E2F1FB" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+          <h3>Diário da Família</h3><p>Chega na primeira box, na cor que você escolher. As folhas de cada mês se encaixam nele, e a cada 12 meses vem um diário novo.</p>
+        </div>
+      </div>
+      <div id="bloco-cores" hidden style="margin-top:44px">
+        <h3 style="font-size:24px">Escolha a cor do seu diário</h3>
+        <div class="cores" id="cores"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="jornada" class="jornada">
+    <div class="wrap">
+      <div class="titulo-secao">
+        <span class="eyebrow">A jornada</span>
+        <h2>Cada família tem a sua jornada.</h2>
+        <p>Toda família começa pela Box 1, não importa o mês em que assinou, e segue box a box. Em datas especiais, todo mundo recebe uma box temática e depois volta para a própria jornada.</p>
+      </div>
+      <div class="trilha">
+        <div class="passo" style="background:#FDE3D9"><b>Box 1</b><span>Diário da Família, a primeira atividade e o primeiro capítulo</span></div>
+        <div class="passo" style="background:#FBEFC9"><b>Box 2, 3, 4…</b><span>Atividade nova e capítulo novo todo mês</span></div>
+        <div class="passo" style="background:#E2F1FB"><b>Datas especiais</b><span>Box temática para todas as famílias</span></div>
+        <div class="passo" style="background:#E3F2EA"><b>A cada 12 meses</b><span>Um Diário da Família novo para continuar a história</span></div>
+      </div>
+      <div class="cartao" style="margin-top:28px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:18px">
+        <span class="ico" style="background:#FDE3D9" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C24E2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg></span>
+        <p style="flex:1 1 320px;color:var(--azul)"><b>A foto do momento volta impressa.</b> <span style="color:var(--sub)">Depois de cada box, contem como foi na pesquisa da sua conta e mandem uma foto: ela vem impressa na próxima box, pronta para o Diário.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="assinatura">
+    <div class="wrap">
+      <div class="titulo-secao">
+        <span class="eyebrow">Assinatura</span>
+        <h2>Um plano só, simples assim.</h2>
+      </div>
+      <div class="preco">
+        <div class="plano">
+          <span style="font-weight:500;color:#C9D6E6">Plano mensal</span>
+          <div class="valor" id="valor-plano">R$ —<small>/mês</small></div>
+          <ul>
+            <li id="li-membros">Inclui 2 membros da família</li>
+            <li>Frete grátis</li>
+            <li>Cobrança mensal no cartão, com pagamento seguro</li>
+            <li>Cancele quando quiser</li>
+          </ul>
+          <span id="promo" hidden style="background:var(--manteiga);color:var(--azul);border-radius:10px;padding:10px 14px;font-weight:600"></span>
+          <a class="btn" href="/carrinho" data-assinar>Quero assinar</a>
+        </div>
+        <div class="primeira">
+          <h3>O que vem em cada box</h3>
+          <div class="linha"><span class="bolinha" style="background:#FDE3D9" aria-hidden="true">1</span><div><b>Primeira box</b><span>Diário da Família na cor escolhida, a primeira atividade e as folhas do primeiro capítulo.</span></div></div>
+          <div class="linha"><span class="bolinha" style="background:#FBEFC9" aria-hidden="true">→</span><div><b>Próximas boxes</b><span>Atividade nova e folhas do capítulo do mês, para encaixar no diário.</span></div></div>
+          <div class="linha"><span class="bolinha" style="background:#E2F1FB" aria-hidden="true">✦</span><div><b>Na sua conta</b><span>Acompanhe a produção e o rastreio da box, veja o histórico e responda a pesquisa do mês.</span></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="perguntas" style="padding-top:0">
+    <div class="wrap faq">
+      <div class="titulo-secao"><span class="eyebrow">Perguntas frequentes</span><h2>Ficou alguma dúvida?</h2></div>
+      <details><summary>Para qual idade é a box?</summary><p>Para famílias com crianças de 1 a 8 anos. As atividades são pensadas para adultos e crianças fazerem juntos.</p></details>
+      <details><summary>Quem são os "membros" da assinatura?</summary><p>São as pessoas da família que participam da atividade, adultos e crianças. O plano já inclui 2 membros e, se quiserem participar mais pessoas, dá para incluir na hora de assinar.</p></details>
+      <details><summary>Quando a box chega?</summary><p>A box é enviada em até 5 dias úteis depois de cada pagamento confirmado. Você recebe o rastreio por e-mail e acompanha tudo na sua conta.</p></details>
+      <details><summary>Como funciona o pagamento?</summary><p>A cobrança é mensal no cartão de crédito, feita pela página segura do Asaas. Os dados do cartão não passam pelo nosso site.</p></details>
+      <details><summary>Posso cancelar?</summary><p>Pode, quando quiser. É só falar com a gente pelo WhatsApp.</p></details>
+      <details><summary>Comecei agora. Vou receber a box do mês?</summary><p>Toda família começa pela Box 1, com o Diário da Família. Se você assinar no período de uma box temática, ela vem primeiro e depois a sua jornada começa.</p></details>
+      <details><summary>Como entro na minha conta?</summary><p>Em "Minha conta", digite o e-mail da assinatura e entre com o código de 6 números que chega no seu e-mail. Não precisa de senha.</p></details>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="wrap">
+      <h2>A infância passa. As memórias ficam.</h2>
+      <p>Comece a guardar as de vocês ainda este mês.</p>
+      <a class="btn" href="/carrinho" data-assinar>Quero assinar</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <img src="/images/logo.png" alt="Faz&amp;Conta" style="height:34px;width:auto;align-self:flex-start">
+      <p class="slogan">Momentos de qualidade, sem telas, para guardar para sempre.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <b style="color:var(--creme)">Fale com a gente</b>
+      <a href="https://wa.me/5511947239640" target="_blank" rel="noopener">WhatsApp (11) 94723-9640</a>
+      <a href="mailto:contato@clubefazeconta.com.br">contato@clubefazeconta.com.br</a>
+      <a href="https://instagram.com/boxfazeconta" target="_blank" rel="noopener">Instagram @boxfazeconta</a>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <b style="color:var(--creme)">Faz&amp;Conta</b>
+      <a href="/minha-conta">Minha conta</a>
+      <a href="/carrinho" data-assinar>Assinar</a>
+      <a href="mailto:parceiros@clubefazeconta.com.br">Seja parceira</a>
+    </div>
+    <p style="flex:1 1 100%;font-size:13px;border-top:1px solid rgba(253,249,239,.15);padding-top:20px">© 2026 Faz&amp;Conta</p>
+  </div>
+</footer>
+
+<script>
+// Cupom do link (?cupom=) segue para o carrinho em todos os botões "Assinar".
+const cupom = new URLSearchParams(location.search).get('cupom');
+if (cupom) document.querySelectorAll('[data-assinar]').forEach((a) => { a.href = `/carrinho?cupom=${encodeURIComponent(cupom)}`; });
+
+const reais = (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+fetch('/api/carrinho/config').then((r) => r.json()).then((c) => {
+  if (c.precos?.plano) document.getElementById('valor-plano').innerHTML = `${reais(c.precos.plano)}<small>/mês</small>`;
+  if (c.precos?.extra) document.getElementById('li-membros').textContent = `Inclui 2 membros da família, e cada membro a mais custa ${reais(c.precos.extra)}/mês`;
+  if (c.promocao?.nome) { const p = document.getElementById('promo'); p.textContent = c.promocao.nome; p.hidden = false; }
+  if (c.cores?.length) {
+    document.getElementById('cores').innerHTML = c.cores.map((x) => `<div class="cor"><img src="/arquivos/${x.foto_id}" alt="Diário na cor ${h(x.nome)}" loading="lazy">${h(x.nome)}</div>`).join('');
+    document.getElementById('bloco-cores').hidden = false;
+  }
+  if (c.teste) document.getElementById('aviso-teste').hidden = false;
+}).catch(() => {});
+</script>
+</body>
+</html>

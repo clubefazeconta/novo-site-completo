@@ -33,7 +33,7 @@ app.use('/api/pesquisa', require('./src/routes/pesquisa'));
 // Links de cupom já enviados apontam para a raiz (/?cupom=...): levam ao carrinho com o cupom.
 app.get('/', (req, res) => (req.query.cupom
   ? res.redirect(`/carrinho?cupom=${encodeURIComponent(String(req.query.cupom).slice(0, 40))}`)
-  : res.redirect('/painel/')));
+  : res.sendFile(path.join(__dirname, 'public/site/inicio.html'))));
 
 app.get('/health', async (req, res) => {
   try {
