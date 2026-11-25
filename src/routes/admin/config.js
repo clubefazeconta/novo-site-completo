@@ -240,6 +240,29 @@ router.delete('/config/embalagem/:id', rota(async (req, res) => {
 }));
 
 // ---------- E-mails ----------
+// ---------- Cobrança: Teste (sandbox do Asaas) ou Produção ----------
+// Vale para as assinaturas novas e links novos. Cada assinatura continua no ambiente em que foi criada.
+const VARS_COBRANCA = ['ASAAS_API_KEY', 'ASAAS_WEBHOOK_TOKEN', 'ASAAS_SANDBOX_API_KEY', 'ASAAS_SANDBOX_WEBHOOK_TOKEN', 'SITE_URL', 'RESEND_API_KEY', 'MELHOR_ENVIO_TOKEN'];
+router.get('/config/cobranca', rota(async (req, res) => {
+  const amb = (await one(`SELECT valor FROM configuracoes WHERE chave = 'asaas_ambiente_cobranca'`))?.valor === 'producao' ? 'producao' : 'sandbox';
+  const cont = await many(`SELECT asaas_ambiente, count(*)::int AS n FROM assinaturas WHERE status = 'ativa' GROUP BY asaas_ambiente`);
+  res.json({
+    ambiente: amb,
+    variaveis: Object.fromEntries(VARS_COBRANCA.map((v) => [v, !!process.env[v]])), // só diz se existe, nunca o valor
+    ativas: { sandbox: cont.find((c) => c.asaas_ambiente === 'sandbox')?.n || 0, producao: cont.find((c) => c.asaas_ambiente === 'producao')?.n || 0 },
+  });
+}));
+router.put('/config/cobranca', rota(async (req, res) => {
+  const amb = req.body.ambiente;
+  exigir(['sandbox', 'producao'].includes(amb), 'Escolha Teste ou Produção.');
+  if (amb === 'producao') {
+    exigir(process.env.ASAAS_API_KEY, 'Falta a variável ASAAS_API_KEY (chave de produção do Asaas) no Railway.');
+    exigir(process.env.ASAAS_WEBHOOK_TOKEN, 'Falta a variável ASAAS_WEBHOOK_TOKEN (token do webhook de produção) no Railway.');
+  }
+  await q(`INSERT INTO configuracoes (chave, valor) VALUES ('asaas_ambiente_cobranca', $1) ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, atualizado_em = now()`, [JSON.stringify(amb)]);
+  res.json({ ok: true });
+}));
+
 // ---------- Atendimento (WhatsApp mostrado no painel do assinante) ----------
 router.get('/config/atendimento', rota(async (req, res) => {
   const v = (await one(`SELECT valor FROM configuracoes WHERE chave = 'atendimento'`))?.valor || {};

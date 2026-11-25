@@ -3,7 +3,7 @@ import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, paginacao,
 const main = montarPagina('config', 'Configurações');
 const ABAS = [
   ['precos', 'Preços'], ['cores', 'Cores do diário'], ['promocoes', 'Promoções'], ['cupons', 'Cupons'],
-  ['comissoes', 'Comissões'], ['pesquisa', 'Pesquisa'], ['embalagem', 'Embalagem'], ['envios', 'Envios'], ['emails', 'E-mails'],
+  ['comissoes', 'Comissões'], ['pesquisa', 'Pesquisa'], ['embalagem', 'Embalagem'], ['envios', 'Envios'], ['emails', 'E-mails'], ['cobranca', 'Cobrança'],
 ];
 let aba = new URLSearchParams(location.search).get('aba') || 'precos';
 if (!ABAS.some(([id]) => id === aba)) aba = 'precos';
@@ -64,7 +64,7 @@ function render() {
   $('#abas').innerHTML = ABAS.map(([id, n]) => `<button type="button" role="tab" data-aba="${id}" aria-selected="${aba === id}" style="${aba === id ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F; font-weight: 500;'} font-family: inherit; font-size: 14px; border: 0; padding: 9px 14px; border-radius: 7px; cursor: pointer">${n}</button>`).join('');
   $$('#abas [data-aba]').forEach((b) => b.onclick = () => { aba = b.dataset.aba; history.replaceState(null, '', `?aba=${aba}`); render(); });
   conteudo.innerHTML = '';
-  ({ precos, cores, promocoes, cupons, comissoes, pesquisa, embalagem, envios: remetente, emails })[aba]().catch((e) => avisar(e.message, true));
+  ({ precos, cores, promocoes, cupons, comissoes, pesquisa, embalagem, envios: remetente, emails, cobranca })[aba]().catch((e) => avisar(e.message, true));
 }
 
 // ---------- Preços ----------
@@ -632,3 +632,49 @@ async function remetente() {
 }
 
 render();
+
+// ---------- Cobrança: Teste ou Produção ----------
+const NOMES_VARS = {
+  ASAAS_API_KEY: 'Chave do Asaas (produção)', ASAAS_WEBHOOK_TOKEN: 'Token do webhook (produção)',
+  ASAAS_SANDBOX_API_KEY: 'Chave do Asaas (teste)', ASAAS_SANDBOX_WEBHOOK_TOKEN: 'Token do webhook (teste)',
+  SITE_URL: 'Endereço do site (SITE_URL)', RESEND_API_KEY: 'E-mails (Resend)', MELHOR_ENVIO_TOKEN: 'Melhor Envio',
+};
+async function cobranca() {
+  const c = await api('/config/cobranca');
+  const ok = (v) => (v ? '<span style="color: #24704B; font-weight: 600">✓ configurada</span>' : '<span style="color: #9A3A1E; font-weight: 600">✕ faltando</span>');
+  const opcao = (id, titulo, desc) => `<label style="flex: 1 1 220px; display: flex; gap: 12px; align-items: flex-start; border: ${c.ambiente === id ? '2px solid #1E3A5F' : '1.5px solid #DCD3BF'}; border-radius: 12px; padding: 14px 16px; cursor: pointer; background: ${c.ambiente === id ? '#F4F7FB' : '#FFFFFF'}">
+      <input type="radio" name="amb" value="${id}" ${c.ambiente === id ? 'checked' : ''} style="margin: 3px 0 0; width: 18px; height: 18px; accent-color: #1E3A5F">
+      <span style="display: flex; flex-direction: column; gap: 4px"><b style="font-size: 15px">${titulo}</b><span style="${NOTA}">${desc}</span></span></label>`;
+  conteudo.innerHTML = `
+    <section style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+      <div style="flex: 2 1 460px; min-width: 0; ${SECAO}; gap: 16px">
+        <h2 style="${H2}">Onde o carrinho cobra</h2>
+        <span style="${DESC}">Vale para assinaturas novas, links de pagamento e de reativação gerados daqui pra frente. Cada assinatura que já existe continua no ambiente em que foi criada.</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px">
+          ${opcao('sandbox', 'Teste', 'Cobra pelo sandbox do Asaas. Nenhuma cobrança é de verdade.')}
+          ${opcao('producao', 'Produção', 'Cobra de verdade, pelo Asaas de produção.')}
+        </div>
+        <div><button type="button" id="cb-salvar" style="${BTN_SALVAR}">Salvar</button></div>
+      </div>
+      <div style="flex: 1 1 300px; min-width: 0; ${SECAO}; gap: 12px">
+        <h2 style="${H2}">Variáveis no Railway</h2>
+        <span style="${DESC}">Só mostra se existem. Os valores nunca aparecem aqui.</span>
+        <dl style="margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+          ${Object.entries(c.variaveis).map(([k, v]) => `<div style="display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #F0EBDF; padding-top: 8px"><dt>${h(NOMES_VARS[k] || k)}</dt><dd style="margin: 0; white-space: nowrap">${ok(v)}</dd></div>`).join('')}
+        </dl>
+        <span style="${NOTA}">Assinaturas ativas: ${c.ativas.producao} em produção · ${c.ativas.sandbox} em teste.</span>
+      </div>
+    </section>`;
+  $$('[name=amb]').forEach((r) => r.onchange = () => $$('[name=amb]').forEach((x) => {
+    const l = x.closest('label'); l.style.border = x.checked ? '2px solid #1E3A5F' : '1.5px solid #DCD3BF'; l.style.background = x.checked ? '#F4F7FB' : '#FFFFFF';
+  }));
+  $('#cb-salvar').onclick = async () => {
+    const novo = document.querySelector('[name=amb]:checked')?.value;
+    if (!novo || novo === c.ambiente) return avisar('Nada mudou');
+    const ir = novo === 'producao'
+      ? await confirmar('Passar para Produção?', 'A partir de agora, o carrinho e os links novos cobram de verdade pelo Asaas de produção. As assinaturas de teste continuam no sandbox.', 'Passar para Produção', true)
+      : await confirmar('Voltar para Teste?', 'O carrinho e os links novos passam a cobrar pelo sandbox (sem cobrança de verdade). As assinaturas de produção continuam cobrando normalmente.', 'Voltar para Teste');
+    if (!ir) return;
+    try { await api('/config/cobranca', { metodo: 'PUT', corpo: { ambiente: novo } }); avisar(novo === 'producao' ? 'Carrinho em Produção' : 'Carrinho em Teste'); location.reload(); } catch (err) { avisar(err.message, true); }
+  };
+}
