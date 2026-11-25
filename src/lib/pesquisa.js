@@ -1,5 +1,6 @@
 // Pesquisa de satisfação: uma por envio entregue (menos os envios antigos, cadastrados à mão).
-// - Abre na entrega e fecha no dia do próximo pagamento da assinatura (o dia conta).
+// - Abre na entrega e fecha no dia do próximo pagamento da assinatura (o dia conta),
+//   com no mínimo 5 dias depois da entrega.
 // - O link é próprio do envio e abre sem código (token assinado, não fica no banco).
 // - A foto enviada vai impressa na próxima box da mesma assinatura.
 const crypto = require('crypto');
@@ -16,7 +17,9 @@ function envioDoToken(t) {
   return certo.length === dado.length && crypto.timingSafeEqual(certo, dado) ? Number(m[1]) : null;
 }
 
-// Primeiro dia de pagamento depois da entrega (dia 31 vira o último dia do mês).
+const PRAZO_MINIMO = 5; // dias depois da entrega
+
+// Primeiro dia de pagamento depois da entrega (dia 31 vira o último dia do mês), ou entrega + 5 dias se for depois.
 function prazo(entregueEm, diaPagamento) {
   if (!entregueEm || !diaPagamento) return null;
   const ent = String(entregueEm).slice(0, 10);
@@ -24,7 +27,12 @@ function prazo(entregueEm, diaPagamento) {
   for (let i = 0; i < 3; i++) {
     const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const d = `${y}-${String(m).padStart(2, '0')}-${String(Math.min(diaPagamento, ultimo)).padStart(2, '0')}`;
-    if (d > ent) return d;
+    if (d > ent) {
+      const minimo = new Date(`${ent}T12:00:00Z`);
+      minimo.setUTCDate(minimo.getUTCDate() + PRAZO_MINIMO);
+      const m5 = minimo.toISOString().slice(0, 10);
+      return d > m5 ? d : m5;
+    }
     m += 1;
     if (m > 12) { m = 1; y += 1; }
   }
