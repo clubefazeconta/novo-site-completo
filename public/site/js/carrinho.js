@@ -183,7 +183,7 @@ function etapa2() {
         ${carrossel()}
       </div>
       <div style="display: flex; flex-direction: column; gap: 12px">
-        <span style="font-size: 15px; font-weight: 600">Quem vai viver a box</span>
+        <span style="font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 19px">Quem vai viver a box</span>
         ${S.membros.map((m, i) => {
     const titulo = i === 0 ? 'Adulto' : i === 1 ? 'Criança' : `Membro extra ${i - 1}`;
     const id = idadeDe(m.nasc);
