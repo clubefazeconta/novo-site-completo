@@ -11,7 +11,15 @@ const COB = {
     ? '<span style="color: #7A5A00; font-weight: 600">Aguardando pagamento</span>'
     : '<span style="color: #6B7A90">Próxima cobrança</span>'),
   paga: () => '<span style="color: #24704B; font-weight: 600">Pago</span>',
-  recusada: () => '<span style="color: #9A3A1E; font-weight: 600">Recusada</span>',
+  recusada: (c) => {
+    // Mercado Pago: mostra se ele ainda está tentando cobrar de novo e quantas tentativas já fez.
+    const extra = [];
+    if (c.mp_status === 'processed') extra.push('o Mercado Pago não vai tentar de novo');
+    if (c.tentativas) extra.push(`${c.tentativas} nova${c.tentativas > 1 ? 's' : ''} tentativa${c.tentativas > 1 ? 's' : ''} feita${c.tentativas > 1 ? 's' : ''}`);
+    if (c.ultima_tentativa_em) extra.push(`última em ${ddmm(String(c.ultima_tentativa_em).slice(0, 10))}`);
+    if (c.motivo) extra.push(h(c.motivo));
+    return `<span style="color: #9A3A1E; font-weight: 600">${c.mp_status === 'recycling' ? 'Recusada · tentando de novo' : 'Recusada'}</span>${extra.length ? `<div style="font-size: 12px; color: #6B7A90; margin-top: 2px; line-height: 1.4">${extra.join(' · ')}</div>` : ''}`;
+  },
   vencida_sem_resposta: () => '<span style="color: #7A5A00; font-weight: 600">Vencida sem resposta</span>',
   atrasada: () => '<span style="color: #B4541F; font-weight: 600">Atrasado</span>',
   estornada: () => '<span style="color: #55525F; font-weight: 600">Estornada</span>',

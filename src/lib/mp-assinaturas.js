@@ -74,12 +74,17 @@ async function puxarCobrancasMP(assinaturaId) {
       // Se esse pagamento já entrou como pagamento comum, a linha passa a ser a da fatura.
       await q(`UPDATE cobrancas SET mp_cobranca_id = $1 WHERE mp_pagamento_id = $2 AND mp_cobranca_id LIKE 'pay-%'`, [String(ap.id), String(ap.payment.id)]);
     }
-    await q(`INSERT INTO cobrancas (assinatura_id, mp_cobranca_id, mp_pagamento_id, vencimento, pago_em, valor_cheio, desconto, valor_pago, situacao, motivo, forma_pagamento)
-             VALUES ($1,$2,$3,$4,$5,$6,0,$7,$8,$9,'CREDIT_CARD')
+    // retry_attempt: quantas vezes o MP já tentou cobrar de novo; status 'recycling' = ele ainda vai tentar.
+    await q(`INSERT INTO cobrancas (assinatura_id, mp_cobranca_id, mp_pagamento_id, vencimento, pago_em, valor_cheio, desconto, valor_pago, situacao, motivo, forma_pagamento,
+               tentativas, ultima_tentativa_em, mp_status)
+             VALUES ($1,$2,$3,$4,$5,$6,0,$7,$8,$9,'CREDIT_CARD',$10,$11,$12)
              ON CONFLICT (mp_cobranca_id) DO UPDATE SET mp_pagamento_id=EXCLUDED.mp_pagamento_id, vencimento=EXCLUDED.vencimento, pago_em=EXCLUDED.pago_em,
-               valor_cheio=EXCLUDED.valor_cheio, valor_pago=EXCLUDED.valor_pago, situacao=EXCLUDED.situacao, motivo=EXCLUDED.motivo, atualizado_em=now()`,
+               valor_cheio=EXCLUDED.valor_cheio, valor_pago=EXCLUDED.valor_pago, situacao=EXCLUDED.situacao, motivo=EXCLUDED.motivo,
+               tentativas=EXCLUDED.tentativas, ultima_tentativa_em=EXCLUDED.ultima_tentativa_em, mp_status=EXCLUDED.mp_status, atualizado_em=now()`,
     [a.id, String(ap.id), ap.payment?.id ? String(ap.payment.id) : null, dia(ap.debit_date), situacao === 'paga' ? dia(ap.debit_date || ap.last_modified) : null,
-      valor, situacao === 'paga' ? valor : null, situacao, situacao === 'recusada' ? (ap.payment?.status_detail || null) : null]);
+      valor, situacao === 'paga' ? valor : null, situacao,
+      situacao === 'recusada' ? (MOTIVO_RECUSA[ap.payment?.status_detail] || ap.payment?.status_detail || null) : null,
+      Number.isInteger(ap.retry_attempt) ? ap.retry_attempt : null, ap.payment?.id ? (ap.last_modified || null) : null, ap.status || null]);
     total += 1;
   }
   // Pagamentos com a referência do checkout que ainda não apareceram como fatura.
