@@ -367,6 +367,16 @@ a{text-decoration:none}
 .faq-icon{width:28px;height:28px;border-radius:50%;background:#FDE3DA;display:flex;align-items:center;justify-content:center;flex:0 0 auto;font-size:18px;line-height:1}
 .faq-a{margin:0;padding:0 18px 16px;color:#4A5D75;font-size:14px;display:none}
 .faq-item.open .faq-a{display:block}
+@media (max-width: 420px) {
+  .lp-acessar { padding: 3px 11px !important; }
+  .lp-acessar span:first-child { font-size: 13px !important; }
+  .lp-acessar-sub { font-size: 10px !important; }
+  .lp-assinar { padding: 10px 14px !important; font-size: 13px !important; }
+  #lp-header { gap: 6px !important; }
+  #lp-header > div:last-child { gap: 6px !important; }
+  #lp-header > a:first-child img { width: 42px !important; }
+  #lp-menu-btn { width: 34px !important; }
+}
 </style>
 </head>
 <body>
@@ -382,7 +392,8 @@ a{text-decoration:none}
 <a href="#faq" style="color: #1E3A5F; text-decoration: none; font-size: 15px; font-weight: 500">FAQ</a>
 </nav>
 <div style="display: flex; align-items: center; gap: 12px; flex: none">
-<a href="#planos" style="background: #F47C5A; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; padding: 10px 22px; border-radius: 999px; min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center">Assinar</a>
+<a href="/minha-conta" class="lp-acessar" aria-label="Acessar o Painel do Assinante" style="border: 2px solid #1E3A5F; color: #1E3A5F; text-decoration: none; border-radius: 999px; padding: 4px 18px; min-height: 44px; box-sizing: border-box; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15"><span style="font-weight: 700; font-size: 15px">Acessar</span><span class="lp-acessar-sub" style="font-weight: 500; font-size: 11px; color: #4A5D78">Painel do Assinante</span></a>
+<a href="#planos" style="background: #F47C5A; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; padding: 10px 22px; border-radius: 999px; min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center" class="lp-assinar">Assinar</a>
 <button id="lp-menu-btn" aria-label="Abrir menu" onclick="lpToggleMenu()" style="padding: 0; width: 44px; height: 44px; border: none; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
 </div>
 </header>
