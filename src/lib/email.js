@@ -19,7 +19,7 @@ function rotuloBotao(url) {
   if (/wa\.me|whatsapp/.test(url)) return 'Falar com a gente';
   return 'Abrir';
 }
-const botao = (url) => `<p style="margin:4px 0 18px"><a href="${esc(url)}" style="display:inline-block;background:#F47C5A;color:#1E3A5F;font-weight:bold;font-size:15px;text-decoration:none;padding:12px 26px;border-radius:999px">${rotuloBotao(url)}</a></p>`;
+const botao = (url) => `<p style="margin:4px 0 18px;text-align:center"><a href="${esc(url)}" style="display:inline-block;background:#F47C5A;color:#1E3A5F;font-weight:bold;font-size:15px;text-decoration:none;padding:12px 26px;border-radius:999px">${rotuloBotao(url)}</a></p>`;
 
 // HTML com a cara da Faz&Conta: topo azul com o logo, parágrafos e, no lugar de cada link escrito, um botão.
 // O texto dos templates continua com o link ({link_painel} etc.); a versão só-texto do e-mail mantém o link por extenso.
