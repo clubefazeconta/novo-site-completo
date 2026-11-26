@@ -31,16 +31,30 @@ async function faturas(preapprovalId, c) {
   return todas;
 }
 
+// Pagamentos aprovados com a nossa referência (checkout-N). O MP às vezes registra a 1ª cobrança da assinatura
+// como pagamento comum antes (ou em vez) de aparecer como fatura; por isso olhamos os dois lugares.
+async function pagamentosDaReferencia(ref, c) {
+  const r = await mp.get('/v1/payments/search', { external_reference: ref, sort: 'date_created', criteria: 'asc', limit: 50 }, c);
+  return r?.results || [];
+}
+const SIT_PAGAMENTO = { approved: 'paga', authorized: 'paga', refunded: 'estornada', charged_back: 'estornada', rejected: 'recusada', cancelled: null, pending: 'prevista', in_process: 'prevista' };
+
 // Lê as faturas da assinatura no MP e grava no nosso banco; depois ajusta status e cria envios.
 async function puxarCobrancasMP(assinaturaId) {
   const a = await one('SELECT id, mp_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [assinaturaId]);
   if (!a?.mp_assinatura_id) throw new Error('Essa assinatura não tem o código do Mercado Pago.');
   const c = mp.cfg(a.asaas_ambiente);
   let total = 0;
+  const vistos = new Set();
   for (const ap of await faturas(a.mp_assinatura_id, c)) {
     const situacao = situacaoFatura(ap);
     if (!situacao) continue;
     const valor = Number(ap.transaction_amount);
+    if (ap.payment?.id) {
+      vistos.add(String(ap.payment.id));
+      // Se esse pagamento já entrou como pagamento comum, a linha passa a ser a da fatura.
+      await q(`UPDATE cobrancas SET mp_cobranca_id = $1 WHERE mp_pagamento_id = $2 AND mp_cobranca_id LIKE 'pay-%'`, [String(ap.id), String(ap.payment.id)]);
+    }
     await q(`INSERT INTO cobrancas (assinatura_id, mp_cobranca_id, mp_pagamento_id, vencimento, pago_em, valor_cheio, desconto, valor_pago, situacao, motivo, forma_pagamento)
              VALUES ($1,$2,$3,$4,$5,$6,0,$7,$8,$9,'CREDIT_CARD')
              ON CONFLICT (mp_cobranca_id) DO UPDATE SET mp_pagamento_id=EXCLUDED.mp_pagamento_id, vencimento=EXCLUDED.vencimento, pago_em=EXCLUDED.pago_em,
@@ -48,6 +62,27 @@ async function puxarCobrancasMP(assinaturaId) {
     [a.id, String(ap.id), ap.payment?.id ? String(ap.payment.id) : null, dia(ap.debit_date), situacao === 'paga' ? dia(ap.debit_date || ap.last_modified) : null,
       valor, situacao === 'paga' ? valor : null, situacao, situacao === 'recusada' ? (ap.payment?.status_detail || null) : null]);
     total += 1;
+  }
+  // Pagamentos com a referência do checkout que ainda não apareceram como fatura.
+  const ck = await one('SELECT id FROM checkouts WHERE mp_assinatura_id = $1 ORDER BY id DESC LIMIT 1', [a.mp_assinatura_id]);
+  if (ck) {
+    for (const p of await pagamentosDaReferencia(`checkout-${ck.id}`, c)) {
+      const situacao = SIT_PAGAMENTO[p.status];
+      if (!situacao || vistos.has(String(p.id))) continue;
+      const existe = await one('SELECT 1 FROM cobrancas WHERE mp_pagamento_id = $1', [String(p.id)]);
+      const valor = Number(p.transaction_amount);
+      const pago = situacao === 'paga' ? dia(p.date_approved || p.date_created) : null;
+      if (existe) {
+        await q(`UPDATE cobrancas SET situacao = $2, pago_em = $3, valor_pago = $4, atualizado_em = now() WHERE mp_pagamento_id = $1`,
+          [String(p.id), situacao, pago, situacao === 'paga' ? valor : null]);
+      } else {
+        await q(`INSERT INTO cobrancas (assinatura_id, mp_cobranca_id, mp_pagamento_id, vencimento, pago_em, valor_cheio, desconto, valor_pago, situacao, motivo, forma_pagamento)
+                 VALUES ($1,$2,$3,$4,$5,$6,0,$7,$8,$9,'CREDIT_CARD') ON CONFLICT (mp_cobranca_id) DO NOTHING`,
+        [a.id, `pay-${p.id}`, String(p.id), dia(p.date_created), pago, valor, situacao === 'paga' ? valor : null, situacao,
+          situacao === 'recusada' ? (p.status_detail || null) : null]);
+      }
+      total += 1;
+    }
   }
   const envios = await finalizar(a.id);
   return { total, ambiente: c.ambiente, envios, provedor: 'mercadopago' };
@@ -65,11 +100,13 @@ async function concluirCheckoutMP(ck) {
   if (ck.assinatura_id || !ck.mp_assinatura_id) return null;
   const c = mp.cfg(ck.ambiente);
   const sub = await mp.get(`/preapproval/${encodeURIComponent(ck.mp_assinatura_id)}`, null, c);
-  const paga = (await faturas(sub.id, c)).find((ap) => situacaoFatura(ap) === 'paga');
-  if (!paga) return null;
+  const fatura = (await faturas(sub.id, c)).find((ap) => situacaoFatura(ap) === 'paga');
+  const pagamento = fatura ? null : (await pagamentosDaReferencia(`checkout-${ck.id}`, c)).find((p) => SIT_PAGAMENTO[p.status] === 'paga');
+  if (!fatura && !pagamento) return null;
+  const pagoEm = fatura ? dia(fatura.debit_date) : dia(pagamento.date_approved || pagamento.date_created);
   const a = await concluirExt(ck, {
     provedor: 'mercadopago', ambiente: ck.ambiente, assinaturaExterna: sub.id,
-    clienteExterno: sub.payer_id ? String(sub.payer_id) : null, pagoEm: dia(paga.debit_date) || hojeISO(),
+    clienteExterno: sub.payer_id ? String(sub.payer_id) : null, pagoEm: pagoEm || hojeISO(),
   });
   try {
     await ajustarValorSeguinte(ck, sub, c);
@@ -93,6 +130,16 @@ async function preapprovalDoEvento(ev, c) {
 
 async function processarEventoMP(ev) {
   const c = mp.cfg(ev.ambiente);
+  // Aviso de pagamento comum: acha o checkout pela referência (checkout-N).
+  if (ev.tipo === 'payment' && ev.recurso_id) {
+    const p = await mp.get(`/v1/payments/${encodeURIComponent(ev.recurso_id)}`, null, c);
+    const m = /^checkout-(\d+)$/.exec(String(p?.external_reference || ''));
+    if (!m) return 'pagamento de fora do sistema';
+    const ck = await one('SELECT * FROM checkouts WHERE id = $1', [Number(m[1])]);
+    if (!ck?.mp_assinatura_id) return 'checkout sem assinatura do MP';
+    if (ck.assinatura_id) { await puxarCobrancasMP(ck.assinatura_id); return 'ok'; }
+    return (await concluirCheckoutMP(ck)) ? 'convertido' : 'ainda sem pagamento';
+  }
   const pre = await preapprovalDoEvento(ev, c);
   if (!pre) return 'ignorado';
   const a = await one('SELECT id FROM assinaturas WHERE mp_assinatura_id = $1', [pre]);
