@@ -54,6 +54,7 @@ function membrosDoCorpo(lista) {
     const nasc = data(m.nascimento);
     exigir(nasc, `Confira a data de nascimento d${titulo.slice(0, 1) === 'o' ? 'o' : 'a'}${titulo.slice(1)} (dd/mm/aaaa).`);
     exigir(nasc <= hojeISO() && nasc >= '1900-01-01', `A data de nascimento d${titulo.slice(0, 1) === 'o' ? 'o' : 'a'}${titulo.slice(1)} parece errada.`);
+    if (i === 0) exigir(idade(nasc) >= 18, 'O adulto precisa ter 18 anos ou mais.');
     exigir(GENEROS.includes(m.genero), `Escolha o gênero d${titulo.slice(0, 1) === 'o' ? 'o' : 'a'}${titulo.slice(1)}.`);
     return { nome, nascimento: nasc, genero: m.genero, tipo: i === 0 ? 'adulto' : i === 1 ? 'crianca' : 'extra', ordem: i };
   });

@@ -378,6 +378,7 @@ async function continuar2() {
     if (!m.nome.trim()) { erro[2] = `Preencha o nome ${quem}.`; desenhar(); return marcar(`#m${i}-nome`); }
     const id = idadeDe(m.nasc);
     if (id === null || id < 0 || id > 120) { erro[2] = `Preencha a data de nascimento ${quem} (dd/mm/aaaa).`; desenhar(); return marcar(`#m${i}-nasc`); }
+    if (i === 0 && id < 18) { erro[2] = 'O adulto precisa ter 18 anos ou mais.'; desenhar(); return marcar('#m0-nasc'); }
     if (!m.genero) { erro[2] = `Escolha o gênero ${quem}.`; desenhar(); return marcar(`#m${i}-gen`); }
   }
   ocupado = true; desenhar();
