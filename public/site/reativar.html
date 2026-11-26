@@ -45,15 +45,16 @@ async function carregar() {
   fetch('/api/carrinho/config').then((r) => r.json()).then((c) => { $('#teste').hidden = !c.teste; }).catch(() => {});
   const r = await fetch('/api/carrinho/reativar/' + encodeURIComponent(token)).then((x) => x.json());
   if (r.erro) return aviso('Link não encontrado', 'Confira se o link está completo ou fale com a gente pelo WhatsApp.');
-  if (r.situacao === 'pago' || r.situacao === 'ativa') return aviso('Sua assinatura já está ativa', 'Esse link já foi usado. Qualquer dúvida, fale com a gente pelo WhatsApp.');
+  if (r.situacao === 'pago' || r.situacao === 'ativa') return aviso('Sua assinatura já está em dia', 'Esse link já foi usado. Qualquer dúvida, fale com a gente pelo WhatsApp.');
   if (r.situacao === 'vencido') return aviso('Esse link venceu', 'Os links valem 7 dias. Peça um novo para a equipe Faz&amp;Conta pelo WhatsApp.');
   const v = r.valores;
+  const pendente = r.tipo === 'pendente';
   const e = r.endereco;
   const tipo = { adulto: 'adulto', crianca: 'criança', extra: 'extra' };
   app.innerHTML = `
     <div style="display: flex; flex-direction: column; gap: 8px">
-      <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 34px; line-height: 1.15">Que bom ter você de volta, ${h(r.nome.split(' ')[0])}!</h1>
-      <p style="margin: 0; font-size: 16px; line-height: 1.6; color: #4A5D78">Confira os dados da sua assinatura ${h(r.codigo)}. A história continua de onde parou.</p>
+      <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 34px; line-height: 1.15">${pendente ? `Vamos colocar sua assinatura em dia, ${h(r.nome.split(' ')[0])}?` : `Que bom ter você de volta, ${h(r.nome.split(' ')[0])}!`}</h1>
+      <p style="margin: 0; font-size: 16px; line-height: 1.6; color: #4A5D78">${pendente ? `A última mensalidade da assinatura ${h(r.codigo)} não foi paga. Pague com outro cartão e a sua box segue normalmente, de onde parou.` : `Confira os dados da sua assinatura ${h(r.codigo)}. A história continua de onde parou.`}</p>
     </div>
 
     <section class="cartao" style="${CARTAO}">
@@ -74,7 +75,7 @@ async function carregar() {
     <section class="cartao" style="${CARTAO}; gap: 10px">
       ${v.promocao ? `<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: #24704B"><span>${h(v.promocao.nome)}</span><span style="white-space: nowrap">${v.promocao.valor_primeira ? '− ' + dinheiro(v.promocao.valor_primeira) : ''}</span></div>` : ''}
       ${v.desconto ? `<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: #24704B"><span>${h(v.desconto.rotulo)}</span><span style="white-space: nowrap">${v.desconto.valor_primeira ? '− ' + dinheiro(v.desconto.valor_primeira) : ''}</span></div>` : ''}
-      <div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline"><b style="font-size: 16px">Primeira mensalidade</b><b style="font-family: 'Fredoka', sans-serif; font-size: 26px">${dinheiro(v.primeira)}</b></div>
+      <div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline"><b style="font-size: 16px">${pendente ? 'Pagar agora' : 'Primeira mensalidade'}</b><b style="font-family: 'Fredoka', sans-serif; font-size: 26px">${dinheiro(v.primeira)}</b></div>
       ${Number(v.seguintes) !== Number(v.primeira) || v.manter ? `<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: #4A5D78"><span>Depois, todo mês</span><span>${dinheiro(v.seguintes)}</span></div>` : '<span style="font-size: 14px; color: #4A5D78">O mesmo valor todo mês.</span>'}
     </section>
 

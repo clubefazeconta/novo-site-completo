@@ -137,6 +137,8 @@ async function concluirCheckoutMP(ck) {
     return null;
   }
   const pagoEm = fatura ? dia(fatura.debit_date) : dia(pagamento.date_approved || pagamento.date_created);
+  // Link de mensalidade pendente: a assinatura antiga do MP (a que recusou) é cancelada depois que a nova pagar.
+  const antiga = ck.reativa_assinatura_id ? (await one('SELECT mp_assinatura_id, provedor FROM assinaturas WHERE id = $1', [ck.reativa_assinatura_id])) : null;
   const a = await concluirExt(ck, {
     provedor: 'mercadopago', ambiente: ck.ambiente, assinaturaExterna: sub.id,
     clienteExterno: sub.payer_id ? String(sub.payer_id) : null, pagoEm: pagoEm || hojeISO(),
@@ -146,6 +148,14 @@ async function concluirCheckoutMP(ck) {
   } catch (err) {
     await q(`UPDATE assinaturas SET observacoes = concat_ws(E'\\n', observacoes, $1) WHERE id = $2`,
       [`Atenção: não foi possível ajustar no Mercado Pago o valor das próximas mensalidades para R$ ${Number(ck.valor_seguintes).toFixed(2)} (${err.message}).`, a.id]);
+  }
+  if (antiga?.provedor === 'mercadopago' && antiga.mp_assinatura_id && antiga.mp_assinatura_id !== sub.id) {
+    try {
+      await mp.put(`/preapproval/${encodeURIComponent(antiga.mp_assinatura_id)}`, { status: 'cancelled' }, c);
+    } catch (err) {
+      await q(`UPDATE assinaturas SET observacoes = concat_ws(E'\\n', observacoes, $1) WHERE id = $2`,
+        [`Atenção: não foi possível cancelar no Mercado Pago a assinatura antiga ${antiga.mp_assinatura_id} (${err.message}). Cancele lá para não cobrar duas vezes.`, a.id]);
+    }
   }
   await puxarCobrancasMP(a.id);
   return a;

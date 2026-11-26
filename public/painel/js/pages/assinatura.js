@@ -1,4 +1,4 @@
-import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, dinheiro, dataBR, lerForm, params, pessoa, opcoesGenero, idade, ICONE, copiar, hojeISO, debounce } from '/painel/js/core.js';
+import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, dinheiro, dataBR, lerForm, params, pessoa, opcoesGenero, idade, ICONE, copiar, hojeISO, debounce, linkPendente } from '/painel/js/core.js';
 
 const main = montarPagina('assinantes', 'Ficha da assinatura');
 const { id } = params();
@@ -163,7 +163,7 @@ async function carregar() {
   };
   obs.addEventListener('blur', salvarObs);
   obs.addEventListener('input', () => { $('#obs-st').textContent = ''; });
-  $('#link')?.addEventListener('click', () => avisar('O link de pagamento entra junto com a integração do Asaas.'));
+  $('#link')?.addEventListener('click', () => linkPendente(a.id, `${a.nome || ''} · ${a.codigo}`));
   const noMp = a.provedor === 'mercadopago' && !!a.mp_assinatura_id;
   const noAsaas = a.provedor !== 'mercadopago' && !!a.asaas_assinatura_id?.startsWith('sub_');
   if (noAsaas || noMp) {

@@ -209,3 +209,23 @@ export const GENERO = { feminino: 'Feminino', masculino: 'Masculino', nao_inform
 export function opcoesGenero(atual) {
   return Object.entries(GENERO).map(([v, n]) => `<option value="${v}"${v === atual ? ' selected' : ''}>${n}</option>`).join('');
 }
+
+// Link para a família pagar a mensalidade pendente (Problemas de pagamento / ficha da assinatura).
+export async function linkPendente(assinaturaId, nome = '') {
+  let r;
+  try { r = await api(`/assinaturas/${assinaturaId}/link-pendente`, { metodo: 'POST' }); } catch (e) { avisar(e.message, true); return; }
+  const j = abrirJanela({
+    titulo: 'Link da mensalidade pendente',
+    subtitulo: nome,
+    conteudo: `<div style="display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 14px; line-height: 1.5">${r.tipo === 'mercadopago'
+        ? 'A família paga com outro cartão numa assinatura nova do Mercado Pago, com o mesmo valor. Quando pagar, a assinatura volta para Ativa e a assinatura antiga do Mercado Pago é cancelada. O link vale 7 dias.'
+        : 'É a fatura pendente no Asaas: a família paga com outro cartão ou outro meio. Quando pagar, a assinatura volta para Ativa sozinha.'}</span>
+      <div style="display: flex; gap: 8px"><input aria-label="Link de pagamento" readonly value="${h(r.url)}" style="flex: 1 1 auto; min-width: 0; border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 11px 12px; font-family: ui-monospace, monospace; font-size: 13px; color: #1E3A5F; background: #FAF7EF"><button type="button" id="lp-cl" style="border: 1.5px solid #1E3A5F; background: #FFFFFF; color: #1E3A5F; padding: 10px 14px; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Copiar</button></div>
+      <button type="button" id="lp-cw" style="align-self: flex-start; border: 0; background: #1E3A5F; color: #FDF9EF; padding: 10px 16px; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Copiar mensagem para o WhatsApp</button>
+    </div>`,
+  });
+  j.el.querySelector('.modal')?.style.setProperty('max-width', '520px');
+  $('#lp-cl', j.el).onclick = () => copiar(r.url, 'Link copiado');
+  $('#lp-cw', j.el).onclick = () => copiar(r.mensagem, 'Mensagem copiada');
+}

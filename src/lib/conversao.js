@@ -73,7 +73,9 @@ async function reativar(ck, ext) {
       WHERE id = $1 RETURNING *`,
     [ck.reativa_assinatura_id, ext.assinaturaExterna, ext.ambiente, Number(String(pagoEm).slice(8, 10)), ck.valor_seguintes,
       manter, ck.cupom_id, ck.promocao_id, await regraComissao(db, ck.cupom_id),
-      `Reativada em ${String(pagoEm).split('-').reverse().join('/')} pelo link de reativação${manter ? ' (valor anterior mantido)' : ''}${ext.provedor === 'mercadopago' ? ', no Mercado Pago' : ''}.`, ext.provedor]);
+      link?.tipo === 'pendente'
+        ? `Mensalidade pendente paga em ${String(pagoEm).split('-').reverse().join('/')} pelo link de pagamento, com outro cartão${ext.provedor === 'mercadopago' ? ' (nova assinatura no Mercado Pago)' : ''}.`
+        : `Reativada em ${String(pagoEm).split('-').reverse().join('/')} pelo link de reativação${manter ? ' (valor anterior mantido)' : ''}${ext.provedor === 'mercadopago' ? ', no Mercado Pago' : ''}.`, ext.provedor]);
     if (ext.provedor === 'asaas' && ext.clienteExterno) await db.q('UPDATE assinantes SET asaas_cliente_id = $1, atualizado_em = now() WHERE id = $2', [ext.clienteExterno, a.assinante_id]);
     await db.q('UPDATE checkouts SET pago_em = now(), assinatura_id = $1 WHERE id = $2', [a.id, ck.id]);
     if (ck.link_id) await db.q('UPDATE links_pagamento SET pago_em = now() WHERE id = $1', [ck.link_id]);

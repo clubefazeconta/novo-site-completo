@@ -292,14 +292,14 @@ router.post('/pagar', rota(async (req, res) => {
 
 // ---------- Reativação: link gerado na ficha de uma assinatura cancelada ----------
 async function linkReativacao(token) {
-  const link = await one(`SELECT * FROM links_pagamento WHERE token = $1 AND tipo = 'reativacao'`, [texto(token, 60)]);
+  const link = await one(`SELECT * FROM links_pagamento WHERE token = $1 AND tipo IN ('reativacao', 'pendente')`, [texto(token, 60)]);
   exigir(link, 'Link não encontrado.');
   const a = await one(`SELECT a.*, s.nome, s.cpf, s.email, s.whatsapp, cd.nome AS cor_nome
     FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id LEFT JOIN cores_diario cd ON cd.id = a.cor_diario_id WHERE a.id = $1`, [link.assinatura_id]);
   exigir(a, 'Assinatura não encontrada.');
   let situacao = 'ok';
   if (link.pago_em) situacao = 'pago';
-  else if (a.status !== 'cancelada') situacao = 'ativa';
+  else if (a.status !== (link.tipo === 'pendente' ? 'aguardando_pagamento' : 'cancelada')) situacao = 'ativa';
   else if (new Date(link.expira_em) < new Date()) situacao = 'vencido';
   const membros = await many('SELECT nome, nascimento, genero, tipo FROM membros WHERE assinatura_id = $1 ORDER BY ordem, id', [a.id]);
   const r = link.valor_fixo
@@ -309,10 +309,10 @@ async function linkReativacao(token) {
 }
 
 router.get('/reativar/:token', rota(async (req, res) => {
-  const { a, membros, r, situacao } = await linkReativacao(req.params.token);
+  const { link, a, membros, r, situacao } = await linkReativacao(req.params.token);
   if (situacao !== 'ok') return res.json({ situacao });
   res.json({
-    situacao, nome: a.nome, codigo: a.codigo, cor: a.cor_nome,
+    situacao, tipo: link.tipo, nome: a.nome, codigo: a.codigo, cor: a.cor_nome,
     membros: membros.map((m) => ({ nome: m.nome, idade: idade(m.nascimento), tipo: m.tipo })),
     endereco: { rua: a.rua, numero: a.numero, complemento: a.complemento, bairro: a.bairro, cidade: a.cidade, uf: a.uf, cep: a.cep },
     valores: r.publico,
@@ -322,11 +322,12 @@ router.get('/reativar/:token', rota(async (req, res) => {
 router.post('/reativar/:token/pagar', rota(async (req, res) => {
   limitar(req, 20);
   const { link, a, membros, r, situacao } = await linkReativacao(req.params.token);
-  if (situacao === 'pago' || situacao === 'ativa') throw new Erro('Essa assinatura já foi reativada.', 410);
+  if (situacao === 'pago' || situacao === 'ativa') throw new Erro(link.tipo === 'pendente' ? 'Essa mensalidade já foi paga.' : 'Essa assinatura já foi reativada.', 410);
   if (situacao === 'vencido') throw new Erro('Esse link venceu. Peça um novo para a equipe Faz&Conta.', 410);
   exigir(r.calc.primeira.valor > 0, 'Valor inválido. Fale com a gente pelo WhatsApp.');
-  const ambiente = await ambienteCobranca();
-  const provedor = await provedorCobranca();
+  // Mensalidade pendente: paga no mesmo provedor e ambiente da assinatura (hoje, só Mercado Pago).
+  const ambiente = link.tipo === 'pendente' ? a.asaas_ambiente : await ambienteCobranca();
+  const provedor = link.tipo === 'pendente' ? a.provedor : await provedorCobranca();
   (provedor === 'mercadopago' ? mp : asaas).cfg(ambiente);
   const nosso = await one(`INSERT INTO checkouts (ambiente, reativa_assinatura_id, link_id, cupom_id, promocao_id, desconto, total_membros, valor_primeira, valor_seguintes, provedor)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,

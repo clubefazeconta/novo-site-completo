@@ -387,6 +387,32 @@ router.post('/assinaturas/:id/reativacao/link', rota(async (req, res) => {
   res.json({ url, calc, mensagem: `Oi, ${a.nome.split(' ')[0]}! Seu link para reativar a assinatura da Faz&Conta: ${url}` });
 }));
 
+// ---------- Link para pagar a mensalidade pendente (Problemas de pagamento) ----------
+// Asaas: a própria fatura pendente do Asaas (a família paga com outro cartão ou outro meio).
+// Mercado Pago: página nossa (/reativar/P-…) que abre uma assinatura nova no MP com outro cartão, mesmo valor;
+// quando ela pagar, a assinatura volta a ficar ativa e a assinatura antiga do MP é cancelada.
+router.post('/assinaturas/:id/link-pendente', rota(async (req, res) => {
+  const a = await one(`SELECT a.*, s.nome FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id WHERE a.id = $1`, [req.params.id]);
+  exigir(a, 'Assinatura não encontrada.');
+  exigir(a.status !== 'cancelada', 'Essa assinatura está cancelada: use o link de reativação.');
+  const primeiro = String(a.nome || '').trim().split(/\s+/)[0];
+  if (a.provedor === 'mercadopago') {
+    exigir(a.status === 'aguardando_pagamento', 'No Mercado Pago, esse link é para mensalidade recusada (assinatura aguardando pagamento).');
+    exigir(a.cep && a.rua, 'Preencha o endereço da assinatura antes de gerar o link.');
+    const token = 'P-' + crypto.randomBytes(6).toString('base64url');
+    await q(`INSERT INTO links_pagamento (token, tipo, assinatura_id, valor_fixo, expira_em) VALUES ($1, 'pendente', $2, $3, now() + interval '7 days')`,
+      [token, a.id, a.valor_mensal]);
+    const base = `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
+    const url = `${base}/reativar/${token}`;
+    return res.json({ url, tipo: 'mercadopago', mensagem: `Oi, ${primeiro}! A mensalidade da sua assinatura Faz&Conta não foi paga. Por esse link você paga com outro cartão e a sua box segue normalmente: ${url}` });
+  }
+  const c = await one(`SELECT link_fatura, vencimento, coalesce(valor_cheio - desconto, valor_cheio) AS valor FROM cobrancas
+    WHERE assinatura_id = $1 AND situacao IN ('recusada', 'atrasada', 'prevista') AND vencimento <= $2 AND link_fatura IS NOT NULL
+    ORDER BY vencimento DESC LIMIT 1`, [a.id, hojeISO()]);
+  exigir(c, 'Não achei mensalidade pendente com fatura no Asaas. Clique em "Atualizar do Asaas" na ficha da assinatura e tente de novo.');
+  res.json({ url: c.link_fatura, tipo: 'asaas', mensagem: `Oi, ${primeiro}! A mensalidade da sua assinatura Faz&Conta não foi paga. Por esse link você paga com outro cartão ou outro meio e a sua box segue normalmente: ${c.link_fatura}` });
+}));
+
 // ---------- Cadastrar assinante que já existe (já assina e paga pelo Asaas) ----------
 router.post('/assinantes/existente', rota(async (req, res) => {
   const b = req.body;

@@ -1,4 +1,4 @@
-import { api, h, $$, montarPagina, avisar, dataBR } from '/painel/js/core.js';
+import { api, h, $$, montarPagina, avisar, dataBR, linkPendente } from '/painel/js/core.js';
 
 const main = montarPagina('hoje', 'Hoje');
 const TEMPS = [['', 'Definir'], ['frio', 'Frio'], ['morno', 'Morno'], ['quente', 'Quente'], ['perdido', 'Perdido']];
@@ -70,9 +70,9 @@ async function carregar() {
       </section>
       <div style="display: flex; flex-direction: column; gap: 18px">
         <section class="hj-panel" aria-labelledby="h-pag">
-          <div class="hj-ph"><h2 id="h-pag">Problemas de pagamento${info('O Asaas tentou cobrar e o cartão foi recusado (vencido, sem limite…). A assinatura fica "Aguardando pagamento". O que fazer: falar com a família e gerar um link ou pedir para trocar o cartão.')}</h2><span class="hj-sub">assinaturas aguardando pagamento</span></div>
+          <div class="hj-ph"><h2 id="h-pag">Problemas de pagamento${info('O Asaas ou o Mercado Pago tentou cobrar a mensalidade e o cartão foi recusado (vencido, sem limite…). A assinatura fica "Aguardando pagamento". O que fazer: falar com a família e gerar um link ou pedir para trocar o cartão.')}</h2><span class="hj-sub">assinaturas aguardando pagamento</span></div>
           ${d.problemas.map((p) => `<div class="hj-row"><div style="flex: 1 1 180px"><a href="/painel/assinatura?id=${p.id}" style="font-weight: 600">${h(p.nome)} · ${h(p.codigo)}</a><div class="hj-sub">${p.motivo ? h(p.motivo) + ' · ' : ''}${p.vencimento ? `cobrança de ${dataBR(p.vencimento)} ${p.situacao === 'atrasada' ? 'atrasada' : 'falhou'} · ${diasAtras(p.vencimento)}` : 'aguardando pagamento'}</div></div>
-            ${tag('background: #FDE3D9; color: #9A3A1E;', 'Aguardando pagamento')}<button type="button" class="hj-act" data-linkpag>Gerar link</button></div>`).join('') || '<div class="hj-vazio">Nenhum problema de pagamento.</div>'}
+            ${tag('background: #FDE3D9; color: #9A3A1E;', 'Aguardando pagamento')}<button type="button" class="hj-act" data-linkpag="${p.id}" data-nome="${h(p.nome)} · ${h(p.codigo)}">Gerar link</button></div>`).join('') || '<div class="hj-vazio">Nenhum problema de pagamento.</div>'}
         </section>
         <section class="hj-panel" id="conferir" aria-labelledby="h-conf">
           <div class="hj-ph"><h2 id="h-conf">Cobranças para conferir${info('O Asaas não deu notícia: a cobrança venceu sem "pago" nem "recusado", ou a assinatura ativa não tem próxima cobrança. O que fazer: conferir no Asaas. Se foi só um aviso atrasado, o sistema resolve sozinho na conferência diária.')}</h2><span class="hj-sub">conferência diária com o Asaas</span></div>
@@ -85,7 +85,7 @@ async function carregar() {
   $$('[data-temp]').forEach((s) => s.onchange = async () => {
     try { await api(`/leads/${s.dataset.temp}/temperatura`, { metodo: 'PATCH', corpo: { temperatura: s.value || null } }); avisar('Temperatura salva'); carregar(); } catch (e) { avisar(e.message, true); }
   });
-  $$('[data-linkpag]').forEach((b) => b.onclick = () => avisar('O link da mensalidade pendente entra junto com a integração do Asaas.'));
+  $$('[data-linkpag]').forEach((b) => b.onclick = () => linkPendente(b.dataset.linkpag, b.dataset.nome));
 }
 
 carregar().catch((e) => avisar(e.message, true));
