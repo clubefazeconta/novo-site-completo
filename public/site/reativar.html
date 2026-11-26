@@ -53,7 +53,7 @@ async function carregar() {
   const tipo = { adulto: 'adulto', crianca: 'criança', extra: 'extra' };
   app.innerHTML = `
     <div style="display: flex; flex-direction: column; gap: 8px">
-      <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 34px; line-height: 1.15">${pendente ? `Vamos colocar sua assinatura em dia, ${h(r.nome.split(' ')[0])}?` : `Que bom ter você de volta, ${h(r.nome.split(' ')[0])}!`}</h1>
+      <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 34px; line-height: 1.15">${pendente ? `Vamos continuar guardando histórias, ${h(r.nome.split(' ')[0])}?` : `Que bom ter você de volta, ${h(r.nome.split(' ')[0])}!`}</h1>
       <p style="margin: 0; font-size: 16px; line-height: 1.6; color: #4A5D78">${pendente ? `A última mensalidade da assinatura ${h(r.codigo)} não foi paga. Pague com outro cartão e a sua box segue normalmente, de onde parou.` : `Confira os dados da sua assinatura ${h(r.codigo)}. A história continua de onde parou.`}</p>
     </div>
 
