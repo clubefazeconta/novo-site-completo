@@ -161,7 +161,7 @@ function etapa3() {
     ? `<div style="display: flex; flex-direction: column; gap: 14px">
         <div style="display: flex; flex-direction: column; gap: 6px"><label for="c-nome" style="${LBL_G}">Nome completo</label><input id="c-nome" data-d="nome" value="${h(d.nome)}" autocomplete="name" style="${INPUT_G}"></div>
         <div style="display: flex; flex-direction: column; gap: 6px"><label for="c-cpf" style="${LBL_G}">CPF</label><input id="c-cpf" data-d="cpf" value="${h(d.cpf)}" inputmode="numeric" maxlength="14" autocomplete="off" style="${INPUT_G}">
-          <span id="cpf-msg" style="font-size: 12px; ${cpfAviso ? 'color: #9A3A1E; font-weight: 600' : 'color: #6B7A90'}">${cpfAviso ? h(cpfAviso) : 'Se o CPF já tiver cadastro, avisamos aqui para você entrar na sua conta.'}</span></div>
+          <span id="cpf-msg" ${cpfAviso ? '' : 'hidden'} style="font-size: 12px; color: #9A3A1E; font-weight: 600">${h(cpfAviso)}</span></div>
         <div style="display: flex; flex-direction: column; gap: 6px"><label for="c-whats" style="${LBL_G}">WhatsApp</label><input id="c-whats" data-d="whatsapp" type="tel" value="${h(d.whatsapp)}" autocomplete="tel" maxlength="15" style="${INPUT_G}"></div>
         ${caixaErro(3)}
         <button type="button" id="ir4" ${ocupado ? 'disabled' : ''} style="align-self: flex-end; ${BTN}">${ocupado ? 'Salvando…' : 'Continuar'}</button>
@@ -340,7 +340,7 @@ async function verificarCpf() {
     if (r.assinante) cpfAviso = JA_ASSINANTE;
   } catch (e) { cpfAviso = e.message; }
   const msg = $('#cpf-msg');
-  if (msg) { msg.textContent = cpfAviso || 'Se o CPF já tiver cadastro, avisamos aqui para você entrar na sua conta.'; msg.style.color = cpfAviso ? '#9A3A1E' : '#6B7A90'; msg.style.fontWeight = cpfAviso ? '600' : '400'; }
+  if (msg) { msg.textContent = cpfAviso; msg.hidden = !cpfAviso; }
 }
 
 async function continuar3() {
