@@ -1,5 +1,5 @@
 // Carrinho público da Faz&Conta: 4 etapas uma embaixo da outra.
-// 1 Bem-vindo (e-mail, já vira lead) · 2 Cor do caderno + família · 3 Meus dados · 4 Pagamento e entrega.
+// 1 E-mail (já vira lead) · 2 Minha box (cor do caderno + família) · 3 Meus dados · 4 Pagamento e entrega.
 // O cartão é digitado só na página segura de pagamento; nada de cartão passa por aqui.
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -84,7 +84,7 @@ function idadeDe(nasc) {
 const avisoIdade = (i, id) => id !== null && id >= 0 && (i === 1 ? (id < 3 || id > 8) : i >= 2 && id < 3);
 const corAtual = () => CFG.cores.find((c) => c.id === S.cor) || null;
 
-// ---------- Etapa 1: Bem-vindo ----------
+// ---------- Etapa 1: e-mail ----------
 function etapa1() {
   const corpo = S.step === 1
     ? `<div style="display: flex; flex-direction: column; gap: 14px">
@@ -94,10 +94,10 @@ function etapa1() {
         <button type="button" id="ir2" ${ocupado ? 'disabled' : ''} style="align-self: flex-end; ${BTN}">${ocupado ? 'Salvando…' : 'Continuar'}</button>
       </div>`
     : `<span style="font-size: 14px; color: #4A5D78; padding-left: 42px">${h(S.dados.email)}</span>`;
-  return `<section aria-labelledby="et1" style="${SECAO}; gap: 16px">${cabecalho(1, 'Bem-vindo')}${corpo}</section>`;
+  return `<section aria-labelledby="et1" style="${SECAO}; gap: 16px">${cabecalho(1, 'E-mail')}${corpo}</section>`;
 }
 
-// ---------- Etapa 2: cor do caderno + família ----------
+// ---------- Etapa 2: minha box (cor do caderno + família) ----------
 function etapa2() {
   if (S.max < 2) return '';
   const aberta = S.step === 2;
@@ -144,9 +144,9 @@ function etapa2() {
       <button type="button" id="ir3" ${ocupado ? 'disabled' : ''} style="align-self: flex-end; ${BTN}">${ocupado ? 'Salvando…' : 'Continuar'}</button>
     </div>`;
   } else {
-    corpo = `<span style="font-size: 14px; color: #4A5D78; padding-left: 42px">Caderno Faz e Conta ${h(c?.nome || '')} · ${S.membros.length} membros</span>`;
+    corpo = `<div style="font-size: 14px; color: #4A5D78; padding-left: 42px; display: flex; flex-direction: column; gap: 2px"><span>Caderno ${h(c?.nome || '')}</span><span>${S.membros.length} membros</span></div>`;
   }
-  return `<section aria-labelledby="et2" style="${SECAO}; gap: 16px">${cabecalho(2, 'Cor do caderno e família')}${corpo}</section>`;
+  return `<section aria-labelledby="et2" style="${SECAO}; gap: 16px">${cabecalho(2, 'Minha box')}${corpo}</section>`;
 }
 
 // ---------- Etapa 3: meus dados ----------

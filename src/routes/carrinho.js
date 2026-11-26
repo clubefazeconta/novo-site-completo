@@ -1,4 +1,4 @@
-// API pública do carrinho, em 4 etapas: Bem-vindo (o e-mail já cria o lead), cor do caderno + família,
+// API pública do carrinho, em 4 etapas: e-mail (já cria o lead), minha box (cor do caderno + família),
 // meus dados e, por fim, endereço e página segura de pagamento (Asaas ou Mercado Pago). Cartão nunca passa por aqui.
 const fs = require('fs');
 const path = require('path');
@@ -143,7 +143,7 @@ router.post('/resumo', rota(async (req, res) => {
   res.json((await resumo(total, link, texto(req.body.cupom, 40))).publico);
 }));
 
-// ---------- Etapa 1: Bem-vindo (o e-mail já cria o lead) ----------
+// ---------- Etapa 1: e-mail (já cria o lead) ----------
 const tokenLead = (id) => jwt.sign({ tipo: 'lead', lead: id }, process.env.JWT_SECRET, { expiresIn: '7d' });
 const MSG_JA_ASSINANTE = 'Você já tem um cadastro na Faz&Conta. Entre no Painel do Assinante para fazer uma nova assinatura.';
 
@@ -169,7 +169,7 @@ router.post('/inicio', rota(async (req, res) => {
   res.json({ token: req.get('x-link-carrinho') ? null : tokenLead(l.id) });
 }));
 
-// ---------- Etapa 2: cor do caderno + família ----------
+// ---------- Etapa 2: minha box (cor do caderno + família) ----------
 router.put('/familia', rota(async (req, res) => {
   const l = await leadAberto(req);
   if (!l) throw new Erro('Digite seu e-mail de novo para continuar.', 401);
