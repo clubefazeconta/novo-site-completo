@@ -22,7 +22,9 @@ const COBRANCAS_COM_COMISSAO = `
   SELECT *, date_trunc('month', pago_em)::date AS mes,
          CASE WHEN coalesce(regra_comissao->>'regra', 'todas') = 'primeira' AND ordem > 1 THEN 0
               ELSE round(valor_pago * coalesce((regra_comissao->>'percentual')::numeric, 0) / 100, 2) END AS comissao
-  FROM pagas`;
+  FROM pagas
+  -- Regra "só a primeira": as mensalidades seguintes não geram comissão e nem entram no relatório.
+  WHERE NOT (coalesce(regra_comissao->>'regra', 'todas') = 'primeira' AND ordem > 1)`;
 
 router.get('/', rota(async (req, res) => {
   const { limite, offset } = req.query.todos ? { limite: 1000, offset: 0 } : paginacao(req);
