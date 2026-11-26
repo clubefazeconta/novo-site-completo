@@ -349,7 +349,7 @@ router.post('/config/emails/:chave/teste', rota(async (req, res) => {
   const site = email.siteUrl();
   const exemplo = {
     nome: 'Mariana', resumo_cadastro: 'Membros: Mariana, Lia\nCor do diário: Rosa', link_pagamento: `${site}/carrinho`,
-    link_painel: `${site}/minha-conta`, rastreio: 'AB123456789BR', prazo_pesquisa: '20/11', link_pesquisa: `${site}/minha-conta`, codigo: '483920',
+    link_painel: `${site}/minha-conta`, rastreio: 'AB123456789BR', link_rastreio: 'https://www.melhorrastreio.com.br/rastreio/AB123456789BR', prazo_pesquisa: '20/11', link_pesquisa: `${site}/minha-conta`, codigo: '483920',
     assinatura: 'A1001', link_contato: `${site}/minha-conta`,
   };
   await email.enviar(req.params.chave, para, exemplo, null, { forcar: true });

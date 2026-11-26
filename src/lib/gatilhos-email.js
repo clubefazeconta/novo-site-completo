@@ -48,10 +48,11 @@ async function pedidosDespachados() {
       AND NOT EXISTS (SELECT 1 FROM emails_enviados x WHERE x.chave = 'pedido_despachado' AND x.referencia = 'envio:' || e.id AND x.status = 'enviado')
     ORDER BY e.id LIMIT 50`);
   for (const e of envios) {
-    const rastreio = e.logistica === 'propria'
-      ? 'a entrega é feita pela nossa equipe, sem código de rastreio.'
-      : `${e.rastreio} (acompanhe em https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(e.rastreio)})`;
-    await email.enviar('pedido_despachado', e.email, { nome: primeiro(e.nome), rastreio }, `envio:${e.id}`);
+    // {rastreio}: o código (ou o aviso da entrega própria). {link_rastreio}: o link do rastreio, que vira o botão "Rastrear pedido".
+    const propria = e.logistica === 'propria';
+    const rastreio = propria ? 'a entrega é feita pela nossa equipe, sem código de rastreio.' : e.rastreio;
+    const linkRastreio = propria ? '' : `https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(e.rastreio)}`;
+    await email.enviar('pedido_despachado', e.email, { nome: primeiro(e.nome), rastreio, link_rastreio: linkRastreio }, `envio:${e.id}`);
   }
 }
 

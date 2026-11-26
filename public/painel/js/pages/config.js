@@ -491,7 +491,7 @@ async function embalagem() {
 const CAMPOS_EMAIL = {
   cadastro_recebido: ['{nome}', '{resumo_cadastro}', '{link_pagamento}'],
   pagamento_confirmado: ['{nome}', '{link_painel}'],
-  pedido_despachado: ['{nome}', '{rastreio}'],
+  pedido_despachado: ['{nome}', '{rastreio}', '{link_rastreio}'],
   entregue: ['{nome}', '{prazo_pesquisa}', '{link_pesquisa}'],
   lembrete_pesquisa: ['{nome}', '{prazo_pesquisa}', '{link_pesquisa}'],
   codigo_acesso: ['{codigo}'],
