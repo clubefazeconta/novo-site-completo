@@ -173,11 +173,12 @@ async function carregar() {
     const j = abrirJanela({
       titulo: `Cancelar ${a.codigo}?`,
       conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55">${noMp ? 'A assinatura também é <b>cancelada no Mercado Pago</b> e para de cobrar. Lá ela não volta: para reativar depois, use o link de reativação.' : noAsaas ? 'A assinatura também fica <b>inativa no Asaas</b>: para de gerar cobranças, e as cobranças pendentes ou atrasadas dela são excluídas lá. Dá para reativar depois.' : 'Esta assinatura não está vinculada a uma assinatura do Asaas. Se houver cobrança lá, cancele também no Asaas.'}${pagos.length ? ` A box ${pagos.join(', ')}, que já foi paga, continua sendo produzida e enviada.` : ''}</p>
-        <div style="display: flex; flex-direction: column; gap: 4px"><label for="c-mot" style="${LBL}">Motivo (opcional)</label><input id="c-mot" name="motivo" style="${CAMPO}"></div>`,
+        <div style="display: flex; flex-direction: column; gap: 4px"><label for="c-mot" style="${LBL}">Motivo (opcional)</label><input id="c-mot" name="motivo" style="${CAMPO}"></div>
+        <label style="display: flex; gap: 10px; align-items: center; font-size: 14px; cursor: pointer"><input type="checkbox" name="avisar" checked style="width: 18px; height: 18px; margin: 0; accent-color: #1E3A5F">Avisar a família por e-mail (Assinatura cancelada)</label>`,
       rodape: `<button type="button" data-fechar style="${BTN_SEC}">Voltar</button><button type="button" id="ok" style="border: 0; background: #C24E2E; color: #FFFFFF; padding: 11px 20px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Cancelar assinatura</button>`,
     });
     j.el.querySelector('.modal')?.style.setProperty('max-width', '480px');
-    $('#ok', j.el).onclick = async () => { try { await api(`/assinaturas/${id}/cancelar`, { metodo: 'POST', corpo: lerForm(j.el) }); j.fechar(); avisar(noMp ? 'Assinatura cancelada aqui e no Mercado Pago' : noAsaas ? 'Assinatura cancelada aqui e inativada no Asaas' : 'Assinatura cancelada'); carregar(); } catch (e) { avisar(e.message, true); } };
+    $('#ok', j.el).onclick = async () => { try { const r = await api(`/assinaturas/${id}/cancelar`, { metodo: 'POST', corpo: lerForm(j.el) }); j.fechar(); avisar((noMp ? 'Assinatura cancelada aqui e no Mercado Pago' : noAsaas ? 'Assinatura cancelada aqui e inativada no Asaas' : 'Assinatura cancelada') + (r.email === 'enviado' ? ' · e-mail enviado' : '')); carregar(); } catch (e) { avisar(e.message, true); } };
   });
   $('#link-reat')?.addEventListener('click', () => linkReativacao(a));
   $('#reativar')?.addEventListener('click', async () => {

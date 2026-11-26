@@ -495,6 +495,7 @@ const CAMPOS_EMAIL = {
   entregue: ['{nome}', '{prazo_pesquisa}', '{link_pesquisa}'],
   lembrete_pesquisa: ['{nome}', '{prazo_pesquisa}', '{link_pesquisa}'],
   codigo_acesso: ['{codigo}'],
+  assinatura_cancelada: ['{nome}', '{assinatura}', '{link_contato}'],
 };
 let emailSel = null;
 async function emails() {

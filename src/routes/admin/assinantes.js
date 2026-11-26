@@ -304,7 +304,23 @@ router.post('/assinaturas/:id/cancelar', rota(async (req, res) => {
     [texto(req.body.motivo, 500), a.id, falhas.length ? `Atenção: ao cancelar, não foi possível excluir no Asaas a(s) cobrança(s) ${falhas.join(', ')}. Confira no Asaas.` : null]);
     if (apagadas.length) await db.q('DELETE FROM cobrancas WHERE assinatura_id = $1 AND asaas_cobranca_id = ANY($2)', [a.id, apagadas]);
   });
-  res.json({ ok: true, asaas: temSubAsaas(a), mercadopago: temSubMp(a), cobrancas_excluidas: apagadas.length, falhas });
+  // E-mail "Assinatura cancelada" para a família (a equipe pode desmarcar na janela).
+  let avisoEmail = null;
+  if (req.body.avisar !== false) {
+    try {
+      const d = await one(`SELECT s.nome, s.email, x.codigo FROM assinaturas x JOIN assinantes s ON s.id = x.assinante_id WHERE x.id = $1`, [a.id]);
+      const email = require('../../lib/email');
+      const w = (await one(`SELECT valor FROM configuracoes WHERE chave = 'atendimento'`))?.valor?.whatsapp;
+      avisoEmail = await email.enviar('assinatura_cancelada', d.email, {
+        nome: String(d.nome || '').trim().split(/\s+/)[0], assinatura: d.codigo,
+        link_contato: w ? `https://wa.me/55${w}` : `${email.siteUrl()}/minha-conta`,
+      }, `assinatura:${a.id}:cancelada:${Date.now()}`);
+    } catch (err) {
+      console.error('e-mail de cancelamento:', err.message);
+      avisoEmail = 'erro';
+    }
+  }
+  res.json({ ok: true, asaas: temSubAsaas(a), mercadopago: temSubMp(a), cobrancas_excluidas: apagadas.length, falhas, email: avisoEmail });
 }));
 
 // Reativar: com assinatura no Asaas, volta para ativa lá, com a próxima cobrança no cartão salvo na data escolhida.
