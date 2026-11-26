@@ -106,8 +106,9 @@ router.get('/config', rota(async (req, res) => {
     precosAtuais(), promocaoAtiva(),
   ]);
   const amb = (await one(`SELECT valor FROM configuracoes WHERE chave = 'asaas_ambiente_cobranca'`))?.valor;
+  const whatsapp = soDigitos((await one(`SELECT valor FROM configuracoes WHERE chave = 'atendimento'`))?.valor?.whatsapp || '') || null;
   res.json({
-    cores, precos,
+    cores, precos, whatsapp,
     promocao: promo ? { nome: promo.nome, tipo: promo.tipo, brinde_frase: promo.brinde_frase, brinde_imagem_id: promo.brinde_imagem_id } : null,
     teste: amb !== 'producao',
   });
@@ -145,7 +146,7 @@ router.post('/resumo', rota(async (req, res) => {
 
 // ---------- Etapa 1: e-mail (já cria o lead) ----------
 const tokenLead = (id) => jwt.sign({ tipo: 'lead', lead: id }, process.env.JWT_SECRET, { expiresIn: '7d' });
-const MSG_JA_ASSINANTE = 'Você já tem um cadastro na Faz&Conta. Entre no Painel do Assinante para fazer uma nova assinatura.';
+const MSG_JA_ASSINANTE = 'Você já tem um cadastro na Faz e Conta. Entre no Painel do Assinante para fazer uma nova assinatura.';
 
 // Lead do token ou do link, se ainda está aberto. Sem token (ou token velho): null.
 async function leadAberto(req) {

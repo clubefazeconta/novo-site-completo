@@ -36,7 +36,7 @@ let RES = null;
 const ERRO_VAZIO = () => ({ 1: '', 2: '', 3: '', 4: '' });
 let erro = ERRO_VAZIO();
 let entrar = 0; // etapa cujo erro é "você já é assinante" (mostra o botão do Painel do Assinante)
-const JA_ASSINANTE = 'Você já tem um cadastro na Faz&Conta. Entre no Painel do Assinante para fazer uma nova assinatura.';
+const JA_ASSINANTE = 'Você já tem um cadastro na Faz e Conta. Entre no Painel do Assinante para fazer uma nova assinatura.';
 let cpfAviso = '';
 let ocupado = false;
 
@@ -68,7 +68,11 @@ function badge(n) {
   return `<span style="${n === S.step ? 'background: #1E3A5F; color: #FDF9EF;' : 'background: #ECE6D8; color: #6B7A90;'} width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; flex: 0 0 auto">${n}</span>`;
 }
 const cabecalho = (n, titulo) => `<div style="display: flex; align-items: center; gap: 12px">${badge(n)}<h2 id="et${n}" style="margin: 0; flex: 1 1 auto; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 21px">${titulo}</h2>${S.step !== n && S.max > n ? `<button type="button" data-ir="${n}" style="${EDITAR}">Editar</button>` : ''}</div>`;
-const caixaErro = (n) => (erro[n] ? `<div role="alert" style="background: #FDE3D9; color: #9A3A1E; border-radius: 10px; padding: 10px 14px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between"><span>${h(erro[n])}</span>${entrar === n ? '<a href="/minha-conta" style="background: #1E3A5F; color: #FDF9EF; padding: 8px 14px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px">Entrar no Painel do Assinante</a>' : ''}</div>` : '');
+// Já é assinante: entrar no painel ou falar com o suporte.
+const botoesAssinante = () => `<span style="display: flex; flex-wrap: wrap; gap: 8px">
+  <a href="/minha-conta" style="background: #1E3A5F; color: #FDF9EF; padding: 8px 14px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px">Entrar no Painel do Assinante</a>
+  ${CFG?.whatsapp ? `<a href="https://wa.me/55${h(CFG.whatsapp)}" target="_blank" rel="noopener" style="background: #FFFFFF; color: #1E3A5F; border: 1.5px solid #1E3A5F; padding: 6.5px 14px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px">Suporte via WhatsApp</a>` : ''}</span>`;
+const caixaErro = (n) => (erro[n] ? `<div role="alert" style="background: #FDE3D9; color: #9A3A1E; border-radius: 10px; padding: 10px 14px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between"><span>${h(erro[n])}</span>${entrar === n ? botoesAssinante() : ''}</div>` : '');
 
 function idadeDe(nasc) {
   const m = String(nasc).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
