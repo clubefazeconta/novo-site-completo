@@ -64,7 +64,7 @@ async function carregar() {
           ${r.membros.map((m) => `<li>${h(m.nome)}<span style="color: #6B7A90">${m.idade !== null ? ` · ${m.idade} ${m.idade === 1 ? 'ano' : 'anos'}` : ''} · ${tipo[m.tipo] || ''}</span></li>`).join('')}
         </ul>
       </div>
-      ${r.cor ? `<div style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Cor do diário</span><span style="font-size: 15px">${h(r.cor)}</span></div>` : ''}
+      ${r.cor ? `<div style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Cor do Caderno Faz e Conta</span><span style="font-size: 15px">${h(r.cor)}</span></div>` : ''}
       <div style="display: flex; flex-direction: column; gap: 6px">
         <span class="lbl">Entrega</span>
         <span style="font-size: 15px; line-height: 1.5">${h(e.rua)}, ${h(e.numero)}${e.complemento ? `, ${h(e.complemento)}` : ''}<br>${h(e.bairro)} · ${h(e.cidade)}/${h(e.uf)} · CEP ${h(String(e.cep || '').replace(/^(\d{5})(\d{3})$/, '$1-$2'))}</span>

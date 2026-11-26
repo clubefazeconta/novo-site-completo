@@ -22,7 +22,7 @@ async function cadastrosRecebidos() {
     // Link do carrinho já preenchido, válido por 7 dias (o mesmo da tela de Leads).
     const token = 'L-' + crypto.randomBytes(6).toString('base64url');
     await q(`INSERT INTO links_pagamento (token, tipo, lead_id, expira_em) VALUES ($1, 'primeira', $2, now() + interval '7 days')`, [token, l.id]);
-    const resumo = [`Membros: ${membros.map((m) => primeiro(m.nome)).join(', ') || '—'}`, l.cor ? `Cor do diário: ${l.cor}` : null].filter(Boolean).join('\n');
+    const resumo = [`Membros: ${membros.map((m) => primeiro(m.nome)).join(', ') || '—'}`, l.cor ? `Cor do Caderno Faz e Conta: ${l.cor}` : null].filter(Boolean).join('\n');
     const r = await email.enviar('cadastro_recebido', l.email, {
       nome: primeiro(l.nome), resumo_cadastro: resumo, link_pagamento: `${email.siteUrl()}/carrinho/${token}`,
     }, `lead:${l.id}`);

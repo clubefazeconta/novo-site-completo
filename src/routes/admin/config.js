@@ -348,7 +348,7 @@ router.post('/config/emails/:chave/teste', rota(async (req, res) => {
   exigir(para && /.+@.+\..+/.test(para), 'Informe um e-mail para receber o teste.');
   const site = email.siteUrl();
   const exemplo = {
-    nome: 'Mariana', resumo_cadastro: 'Membros: Mariana, Lia\nCor do diário: Rosa', link_pagamento: `${site}/carrinho`,
+    nome: 'Mariana', resumo_cadastro: 'Membros: Mariana, Lia\nCor do Caderno Faz e Conta: Rosa', link_pagamento: `${site}/carrinho`,
     link_painel: `${site}/minha-conta`, rastreio: 'AB123456789BR', link_rastreio: 'https://www.melhorrastreio.com.br/rastreio/AB123456789BR', prazo_pesquisa: '20/11', link_pesquisa: `${site}/minha-conta`, codigo: '483920',
     assinatura: 'A1001', link_contato: `${site}/minha-conta`,
   };
