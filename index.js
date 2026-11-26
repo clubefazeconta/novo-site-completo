@@ -81,6 +81,8 @@ setInterval(() => {
   ultimoRastreio = chave;
   require('./src/routes/admin/producao').atualizarRastreioMe().catch((e) => console.error('rastreio melhor envio:', e.message));
 }, 10 * 60 * 1000).unref();
+// Asaas: a cada 6 horas confere se alguma assinatura ativa foi inativada ou excluída direto no Asaas.
+setInterval(() => require('./src/lib/conversao').conferirCanceladasAsaas().catch((e) => console.error('conferir canceladas asaas:', e)), 6 * 60 * 60 * 1000).unref();
 // Mercado Pago: uma vez por hora relê as faturas das assinaturas ativas (pega mensalidades cujo aviso não chegou).
 setInterval(() => require('./src/lib/mp-assinaturas').sincronizarAtivasMP().catch((e) => console.error('sincronizar mp:', e)), 60 * 60 * 1000).unref();
 // Logo depois de subir, confere também (pega pagamentos cujo aviso não chegou).

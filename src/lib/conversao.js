@@ -96,6 +96,12 @@ async function processarEvento(evento) {
   const b = evento.payload || {};
   const ambiente = evento.ambiente;
   const pagamento = b.payment;
+  // Assinatura inativada ou excluída direto no Asaas: cancela aqui também e avisa a família.
+  if (['SUBSCRIPTION_INACTIVATED', 'SUBSCRIPTION_DELETED'].includes(b.event) && b.subscription?.id) {
+    const x = await one('SELECT id FROM assinaturas WHERE asaas_assinatura_id = $1', [b.subscription.id]);
+    if (!x) return 'assinatura de fora do sistema';
+    return (await require('./cancelamento').canceladaNoProvedor(x.id, 'Asaas')) ? 'cancelada' : 'já cancelada';
+  }
   if (!pagamento || !pagamento.subscription) return 'ignorado';
   const c = asaas.cfg(ambiente);
 
@@ -190,4 +196,19 @@ async function processarPendentes() {
   }
 }
 
-module.exports = { processarPendentes, processarEvento, converter, concluirExt, verificarCheckout, verificarCheckoutsAbertos };
+// Confere no Asaas se alguma assinatura ativa foi inativada ou excluída lá (quando o aviso não chega).
+async function conferirCanceladasAsaas() {
+  const lista = await many(`SELECT id, asaas_assinatura_id, asaas_ambiente FROM assinaturas
+    WHERE provedor = 'asaas' AND status IN ('ativa', 'aguardando_pagamento') AND asaas_assinatura_id LIKE 'sub_%'`);
+  for (const a of lista) {
+    try {
+      const sub = await asaas.get(`/subscriptions/${a.asaas_assinatura_id}`, null, asaas.cfg(a.asaas_ambiente));
+      if (sub?.deleted || sub?.status === 'INACTIVE') await require('./cancelamento').canceladaNoProvedor(a.id, 'Asaas');
+    } catch (err) {
+      if (err.statusAsaas === 404) await require('./cancelamento').canceladaNoProvedor(a.id, 'Asaas');
+      else console.error('conferir cancelada asaas', a.id, err.message);
+    }
+  }
+}
+
+module.exports = { conferirCanceladasAsaas, processarPendentes, processarEvento, converter, concluirExt, verificarCheckout, verificarCheckoutsAbertos };

@@ -50,6 +50,11 @@ async function puxarCobrancasMP(assinaturaId) {
   const a = await one('SELECT id, mp_assinatura_id, asaas_ambiente FROM assinaturas WHERE id = $1', [assinaturaId]);
   if (!a?.mp_assinatura_id) throw new Error('Essa assinatura não tem o código do Mercado Pago.');
   const c = mp.cfg(a.asaas_ambiente);
+  // Cancelada direto no Mercado Pago (pela família, por exemplo): cancela aqui e avisa por e-mail.
+  try {
+    const sub = await mp.get(`/preapproval/${encodeURIComponent(a.mp_assinatura_id)}`, null, c);
+    if (sub?.status === 'cancelled') await require('./cancelamento').canceladaNoProvedor(a.id, 'Mercado Pago');
+  } catch (err) { console.error('mp: status da assinatura', a.id, err.message); }
   let total = 0;
   const vistos = new Set();
   for (const ap of await faturas(a.mp_assinatura_id, c)) {

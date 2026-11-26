@@ -271,6 +271,10 @@ const cfgDa = (a) => asaas.cfg(a.asaas_ambiente || asaas.ambienteDeLeitura().amb
 router.post('/assinaturas/:id/cancelar', rota(async (req, res) => {
   const a = await one('SELECT id, status, asaas_assinatura_id, asaas_ambiente, provedor, mp_assinatura_id FROM assinaturas WHERE id = $1', [req.params.id]);
   exigir(a && a.status !== 'cancelada', 'Assinatura não encontrada ou já cancelada.');
+  // Marca que o cancelamento vem do painel: o aviso do provedor que chega em seguida não manda e-mail de novo.
+  const canc = require('../../lib/cancelamento');
+  canc.pelPainel.add(Number(a.id));
+  canc.soltar(a.id);
   const apagadas = [];
   const falhas = [];
   // Mercado Pago: cancela a assinatura lá (para de cobrar). Cancelada no MP não volta; reativar é pelo link.
@@ -307,18 +311,7 @@ router.post('/assinaturas/:id/cancelar', rota(async (req, res) => {
   // E-mail "Assinatura cancelada" para a família (a equipe pode desmarcar na janela).
   let avisoEmail = null;
   if (req.body.avisar !== false) {
-    try {
-      const d = await one(`SELECT s.nome, s.email, x.codigo FROM assinaturas x JOIN assinantes s ON s.id = x.assinante_id WHERE x.id = $1`, [a.id]);
-      const email = require('../../lib/email');
-      const w = (await one(`SELECT valor FROM configuracoes WHERE chave = 'atendimento'`))?.valor?.whatsapp;
-      avisoEmail = await email.enviar('assinatura_cancelada', d.email, {
-        nome: String(d.nome || '').trim().split(/\s+/)[0], assinatura: d.codigo,
-        link_contato: w ? `https://wa.me/55${w}` : `${email.siteUrl()}/minha-conta`,
-      }, `assinatura:${a.id}:cancelada:${Date.now()}`);
-    } catch (err) {
-      console.error('e-mail de cancelamento:', err.message);
-      avisoEmail = 'erro';
-    }
+    try { avisoEmail = await canc.avisarCancelamento(a.id); } catch (err) { console.error('e-mail de cancelamento:', err.message); avisoEmail = 'erro'; }
   }
   res.json({ ok: true, asaas: temSubAsaas(a), mercadopago: temSubMp(a), cobrancas_excluidas: apagadas.length, falhas, email: avisoEmail });
 }));
