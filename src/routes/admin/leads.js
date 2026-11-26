@@ -28,8 +28,9 @@ router.get('/', rota(async (req, res) => {
       l.email_cadastro_enviado_em,
       (SELECT count(*) FROM membros m WHERE m.lead_id = l.id)::int AS membros,
       a.codigo AS assinatura, a.origem,
-      lk.expira_em AS link_expira_em, lk.pago_em AS link_pago_em
+      lk.expira_em AS link_expira_em, lk.pago_em AS link_pago_em, ck.recusado_em, ck.recusa_motivo
     FROM leads l
+    LEFT JOIN LATERAL (SELECT recusado_em, recusa_motivo FROM checkouts WHERE lead_id = l.id ORDER BY id DESC LIMIT 1) ck ON true
     LEFT JOIN assinaturas a ON a.id = l.assinatura_id
     LEFT JOIN LATERAL (SELECT expira_em, pago_em FROM links_pagamento WHERE lead_id = l.id ORDER BY criado_em DESC LIMIT 1) lk ON true
     WHERE ${where} ORDER BY ${aba === 'conv' ? 'l.convertido_em' : aba === 'perd' ? 'l.perdido_em' : 'l.criado_em'} DESC

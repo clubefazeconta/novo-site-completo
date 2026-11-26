@@ -43,6 +43,14 @@ async function pagamentosDaReferencia(ref, c) {
   const r = await mp.get('/v1/payments/search', { external_reference: ref, sort: 'date_created', criteria: 'asc' }, c);
   return r?.results || [];
 }
+// Motivos de recusa do MP em português (os que não estão aqui aparecem como o MP manda).
+const MOTIVO_RECUSA = {
+  cc_rejected_insufficient_amount: 'saldo insuficiente', cc_rejected_bad_filled_security_code: 'código de segurança errado',
+  cc_rejected_bad_filled_date: 'validade errada', cc_rejected_bad_filled_other: 'dados do cartão errados',
+  cc_rejected_bad_filled_card_number: 'número do cartão errado', cc_rejected_call_for_authorize: 'precisa autorizar com o banco',
+  cc_rejected_card_disabled: 'cartão bloqueado', cc_rejected_duplicated_payment: 'pagamento duplicado',
+  cc_rejected_high_risk: 'recusado por segurança', cc_rejected_max_attempts: 'tentativas demais', cc_rejected_other_reason: 'recusado pelo banco',
+};
 const SIT_PAGAMENTO = { approved: 'paga', authorized: 'paga', refunded: 'estornada', charged_back: 'estornada', rejected: 'recusada', cancelled: null, pending: 'prevista', in_process: 'prevista' };
 
 // Lê as faturas da assinatura no MP e grava no nosso banco; depois ajusta status e cria envios.
@@ -112,8 +120,17 @@ async function concluirCheckoutMP(ck) {
   const c = mp.cfg(ck.ambiente);
   const sub = await mp.get(`/preapproval/${encodeURIComponent(ck.mp_assinatura_id)}`, null, c);
   const fatura = (await faturas(sub.id, c)).find((ap) => situacaoFatura(ap) === 'paga');
-  const pagamento = fatura ? null : (await pagamentosDaReferencia(ck.mp_referencia || `checkout-${ck.id}`, c)).find((p) => SIT_PAGAMENTO[p.status] === 'paga');
-  if (!fatura && !pagamento) return null;
+  const pagamentos = fatura ? [] : await pagamentosDaReferencia(ck.mp_referencia || `checkout-${ck.id}`, c);
+  const pagamento = pagamentos.find((p) => SIT_PAGAMENTO[p.status] === 'paga');
+  if (!fatura && !pagamento) {
+    // Cartão recusado: marca no checkout para aparecer em Leads › Parou em.
+    const recusado = [...pagamentos].reverse().find((p) => p.status === 'rejected');
+    if (recusado) {
+      await q(`UPDATE checkouts SET recusado_em = coalesce(recusado_em, $2), recusa_motivo = $3 WHERE id = $1`,
+        [ck.id, recusado.date_created || new Date().toISOString(), MOTIVO_RECUSA[recusado.status_detail] || recusado.status_detail || null]);
+    }
+    return null;
+  }
   const pagoEm = fatura ? dia(fatura.debit_date) : dia(pagamento.date_approved || pagamento.date_created);
   const a = await concluirExt(ck, {
     provedor: 'mercadopago', ambiente: ck.ambiente, assinaturaExterna: sub.id,

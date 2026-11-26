@@ -74,7 +74,7 @@ async function carregar() {
         <td style="${TD}">${tempSelect(l)}</td>
         <td style="${TD}">${h(fone(l.whatsapp))}</td>
         <td style="${TD}">${l.membros} membros</td>
-        <td style="${TD}">${PAROU[l.etapa]}</td>
+        <td style="${TD}">${l.recusado_em ? `<span title="${h(l.recusa_motivo ? `Motivo: ${l.recusa_motivo}` : 'O cartão foi recusado na página de pagamento')}" style="display: inline-block; background: #FDE3D9; color: #9A3A1E; padding: 3px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; white-space: nowrap">Cartão recusado</span>` : PAROU[l.etapa]}</td>
         ${linkStatus(l)}
         <td style="padding: 8px; text-align: right; white-space: nowrap"><button type="button" data-ed="${l.id}" style="${BTN_EDITAR}">Editar</button><button type="button" data-link="${l.id}" style="${BTN_LINK}">Gerar link</button></td></tr>`).join('') || vazio(8, 'Nenhum lead aqui.')) + '</tbody></table></div>';
   } else if (estado.aba === 'conv') {
