@@ -45,9 +45,17 @@ function numero(v) {
 function data(v) {
   if (!v) return null;
   const s = String(v).trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+  let iso = null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) iso = s;
+  else {
+    const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (m) iso = `${m[3]}-${m[2]}-${m[1]}`;
+  }
+  if (!iso) return null;
+  // Só aceita data que existe no calendário (20/20/2020 ou 31/02 voltam como inválidas).
+  const [y, mo, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? iso : null;
 }
 
 // Paginação padrão do painel: 10 por página.

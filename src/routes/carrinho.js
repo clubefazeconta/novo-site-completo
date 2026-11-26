@@ -52,7 +52,7 @@ function membrosDoCorpo(lista) {
     const nome = texto(m.nome, 120);
     exigir(nome, `Preencha o nome d${titulo.slice(0, 1) === 'o' ? 'o' : 'a'}${titulo.slice(1)}.`);
     const nasc = data(m.nascimento);
-    exigir(nasc, `Preencha a data de nascimento d${titulo.slice(0, 1) === 'o' ? 'o' : 'a'}${titulo.slice(1)} (dd/mm/aaaa).`);
+    exigir(nasc, `Confira a data de nascimento d${titulo.slice(0, 1) === 'o' ? 'o' : 'a'}${titulo.slice(1)} (dd/mm/aaaa).`);
     exigir(nasc <= hojeISO() && nasc >= '1900-01-01', `A data de nascimento d${titulo.slice(0, 1) === 'o' ? 'o' : 'a'}${titulo.slice(1)} parece errada.`);
     exigir(GENEROS.includes(m.genero), `Escolha o gênero d${titulo.slice(0, 1) === 'o' ? 'o' : 'a'}${titulo.slice(1)}.`);
     return { nome, nascimento: nasc, genero: m.genero, tipo: i === 0 ? 'adulto' : i === 1 ? 'crianca' : 'extra', ordem: i };
