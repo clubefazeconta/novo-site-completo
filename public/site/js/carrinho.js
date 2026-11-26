@@ -1,4 +1,4 @@
-// Carrinho público da Faz&Conta: 4 etapas uma embaixo da outra.
+// Carrinho público da Faz e Conta: 4 etapas uma embaixo da outra.
 // 1 E-mail (já vira lead) · 2 Minha box (cor do caderno + família) · 3 Meus dados · 4 Pagamento e entrega.
 // O cartão é digitado só na página segura de pagamento; nada de cartão passa por aqui.
 
@@ -197,7 +197,7 @@ function etapa2() {
               <div style="flex: 1 1 170px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><label for="m${i}-gen" style="${LBL}">Gênero</label><select id="m${i}-gen" data-m="${i}" data-f="genero" style="${INPUT}">
                 <option value=""${m.genero ? '' : ' selected'} disabled>Selecione</option>${[['feminino', 'Feminino'], ['masculino', 'Masculino'], ['nao_informado', 'Prefiro não responder']].map(([v, n]) => `<option value="${v}"${m.genero === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
             </div>
-            <div data-aviso="${i}" role="status" ${aviso ? '' : 'hidden'} style="display: flex; gap: 8px; align-items: flex-start; background: #FFF3CF; color: #6B4E00; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45">${AVISO_SVG}<span>A box Faz&amp;Conta é indicada para crianças de <b>3 a 8 anos</b>.</span></div>
+            <div data-aviso="${i}" role="status" ${aviso ? '' : 'hidden'} style="display: flex; gap: 8px; align-items: flex-start; background: #FFF3CF; color: #6B4E00; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45">${AVISO_SVG}<span>A box Faz e Conta é indicada para crianças de <b>3 a 8 anos</b>.</span></div>
           </div>`;
   }).join('')}
         <button type="button" id="add" style="align-self: flex-start; border: 1.5px dashed #DCD3BF; background: #FAF7EF; color: #1E3A5F; padding: 11px 16px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">+ Adicionar membro extra <span style="font-weight: 400; color: #6B7A90">· ${reais(CFG.precos.extra)}/mês</span></button>
@@ -475,7 +475,7 @@ async function iniciar() {
     try {
       const r = await api(`/link/${linkToken}`);
       if (r.situacao !== 'ok') {
-        $('#etapas').innerHTML = `<section style="${SECAO}; gap: 10px"><h2 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 21px">${r.situacao === 'pago' ? 'Esse link já foi pago' : 'Esse link venceu'}</h2><p style="margin: 0; font-size: 15px; color: #4A5D78">${r.situacao === 'pago' ? 'Sua assinatura já está feita. Qualquer dúvida, fale com a gente pelo WhatsApp.' : 'Os links valem 7 dias. Peça um novo para a equipe Faz&amp;Conta pelo WhatsApp.'}</p></section>`;
+        $('#etapas').innerHTML = `<section style="${SECAO}; gap: 10px"><h2 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 21px">${r.situacao === 'pago' ? 'Esse link já foi pago' : 'Esse link venceu'}</h2><p style="margin: 0; font-size: 15px; color: #4A5D78">${r.situacao === 'pago' ? 'Sua assinatura já está feita. Qualquer dúvida, fale com a gente pelo WhatsApp.' : 'Os links valem 7 dias. Peça um novo para a equipe Faz e Conta pelo WhatsApp.'}</p></section>`;
         return;
       }
       const l = r.lead;

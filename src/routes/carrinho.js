@@ -32,7 +32,7 @@ async function quem(req) {
     const link = await one(`SELECT * FROM links_pagamento WHERE token = $1 AND tipo = 'primeira'`, [linkToken]);
     exigir(link, 'Link não encontrado.');
     if (link.pago_em) throw new Erro('Esse link já foi pago.', 410);
-    if (new Date(link.expira_em) < new Date()) throw new Erro('Esse link venceu. Peça um novo para a equipe Faz&Conta.', 410);
+    if (new Date(link.expira_em) < new Date()) throw new Erro('Esse link venceu. Peça um novo para a equipe Faz e Conta.', 410);
     return { leadId: link.lead_id, link };
   }
   try {
@@ -261,7 +261,7 @@ async function abrirCheckout({ nosso, ambiente, base, voltar, total, valor, clie
     minutesToExpire: 120,
     externalReference: `checkout-${nosso.id}`,
     callback: { successUrl: `${base}/obrigado?c=${nosso.id}`, cancelUrl: voltar, expiredUrl: voltar },
-    items: [{ name: 'Assinatura Faz&Conta', description: `Box mensal · ${total} membros`, quantity: 1, value: valor, imageBase64: IMAGEM_PRODUTO }],
+    items: [{ name: 'Assinatura Faz e Conta', description: `Box mensal · ${total} membros`, quantity: 1, value: valor, imageBase64: IMAGEM_PRODUTO }],
     subscription: { cycle: 'MONTHLY', nextDueDate: hojeISO() },
     customerData: {
       name: cliente.nome, cpfCnpj: cliente.cpf, email: cliente.email, phone: cliente.whatsapp,
@@ -288,7 +288,7 @@ async function abrirCheckoutMP({ nosso, ambiente, base, total, valor, cliente })
   const referencia = nome ? `checkout-${nosso.id}-${nome}` : `checkout-${nosso.id}`;
   await q('UPDATE checkouts SET mp_referencia = $1 WHERE id = $2', [referencia, nosso.id]);
   const sub = await mp.post('/preapproval', {
-    reason: `Assinatura Faz&Conta · ${total} membros`,
+    reason: `Assinatura Faz e Conta · ${total} membros`,
     external_reference: referencia,
     payer_email: email,
     auto_recurring: { frequency: 1, frequency_type: 'months', transaction_amount: Number(valor), currency_id: 'BRL' },
@@ -371,7 +371,7 @@ router.post('/reativar/:token/pagar', rota(async (req, res) => {
   limitar(req, 20);
   const { link, a, membros, r, situacao } = await linkReativacao(req.params.token);
   if (situacao === 'pago' || situacao === 'ativa') throw new Erro(link.tipo === 'pendente' ? 'Essa mensalidade já foi paga.' : 'Essa assinatura já foi reativada.', 410);
-  if (situacao === 'vencido') throw new Erro('Esse link venceu. Peça um novo para a equipe Faz&Conta.', 410);
+  if (situacao === 'vencido') throw new Erro('Esse link venceu. Peça um novo para a equipe Faz e Conta.', 410);
   exigir(r.calc.primeira.valor > 0, 'Valor inválido. Fale com a gente pelo WhatsApp.');
   // Mensalidade pendente: paga no mesmo provedor e ambiente da assinatura (hoje, só Mercado Pago).
   const ambiente = link.tipo === 'pendente' ? a.asaas_ambiente : await ambienteCobranca();
