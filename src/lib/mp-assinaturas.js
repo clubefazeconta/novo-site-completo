@@ -173,9 +173,11 @@ async function processarPendentesMP() {
 async function verificarMP() {
   const abertos = await many(`SELECT * FROM checkouts WHERE provedor = 'mercadopago' AND assinatura_id IS NULL AND mp_assinatura_id IS NOT NULL
     AND criado_em > now() - interval '48 hours' ORDER BY id`);
+  let convertidos = 0;
   for (const ck of abertos) {
-    try { await concluirCheckoutMP(ck); } catch (err) { console.error('verificar checkout mp', ck.id, err.message); }
+    try { if (await concluirCheckoutMP(ck)) convertidos += 1; } catch (err) { console.error('verificar checkout mp', ck.id, err.message); }
   }
+  if (abertos.length) console.log(`mp: ${abertos.length} checkout(s) aberto(s) conferido(s), ${convertidos} pago(s) agora`);
 }
 async function sincronizarAtivasMP() {
   const lista = await many(`SELECT id FROM assinaturas WHERE provedor = 'mercadopago' AND status IN ('ativa', 'aguardando_pagamento') AND mp_assinatura_id IS NOT NULL`);

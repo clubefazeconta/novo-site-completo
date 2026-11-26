@@ -84,7 +84,10 @@ setInterval(() => {
 // Mercado Pago: uma vez por hora relê as faturas das assinaturas ativas (pega mensalidades cujo aviso não chegou).
 setInterval(() => require('./src/lib/mp-assinaturas').sincronizarAtivasMP().catch((e) => console.error('sincronizar mp:', e)), 60 * 60 * 1000).unref();
 // Logo depois de subir, confere também (pega pagamentos cujo aviso não chegou).
-setTimeout(() => require('./src/lib/conversao').verificarCheckoutsAbertos().catch((e) => console.error('verificar checkouts:', e)), 20 * 1000).unref();
+setTimeout(() => {
+  require('./src/lib/conversao').verificarCheckoutsAbertos().catch((e) => console.error('verificar checkouts:', e));
+  require('./src/lib/mp-assinaturas').verificarMP().catch((e) => console.error('verificar checkouts mp:', e));
+}, 20 * 1000).unref();
 
 process.on('unhandledRejection', (err) => console.error('unhandledRejection:', err));
 process.on('uncaughtException', (err) => console.error('uncaughtException:', err));
