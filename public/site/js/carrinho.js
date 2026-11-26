@@ -197,7 +197,7 @@ function etapa2() {
               <div style="flex: 1 1 170px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><label for="m${i}-gen" style="${LBL}">Gênero</label><select id="m${i}-gen" data-m="${i}" data-f="genero" style="${INPUT}">
                 <option value=""${m.genero ? '' : ' selected'} disabled>Selecione</option>${[['feminino', 'Feminino'], ['masculino', 'Masculino'], ['nao_informado', 'Prefiro não responder']].map(([v, n]) => `<option value="${v}"${m.genero === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
             </div>
-            <div data-aviso="${i}" role="status" ${aviso ? '' : 'hidden'} style="display: flex; gap: 8px; align-items: flex-start; background: #FFF3CF; color: #6B4E00; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45">${AVISO_SVG}<span>A box Faz&amp;Conta é indicada para crianças de <b>3 a 8 anos</b>. Você pode continuar normalmente.</span></div>
+            <div data-aviso="${i}" role="status" ${aviso ? '' : 'hidden'} style="display: flex; gap: 8px; align-items: flex-start; background: #FFF3CF; color: #6B4E00; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45">${AVISO_SVG}<span>A box Faz&amp;Conta é indicada para crianças de <b>3 a 8 anos</b>.</span></div>
           </div>`;
   }).join('')}
         <button type="button" id="add" style="align-self: flex-start; border: 1.5px dashed #DCD3BF; background: #FAF7EF; color: #1E3A5F; padding: 11px 16px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">+ Adicionar membro extra <span style="font-weight: 400; color: #6B7A90">· ${reais(CFG.precos.extra)}/mês</span></button>
