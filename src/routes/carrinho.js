@@ -235,9 +235,14 @@ async function abrirCheckoutMP({ nosso, ambiente, base, total, valor, cliente })
     email = (await one(`SELECT valor FROM configuracoes WHERE chave = 'mp_email_teste'`))?.valor;
     if (!email) throw new Error('Falta o e-mail do comprador de teste do Mercado Pago (Configurações › Cobrança).');
   }
+  // Referência legível no painel do MP: checkout-14-nome-da-familia (sem acento).
+  const nome = String(cliente.nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const referencia = nome ? `checkout-${nosso.id}-${nome}` : `checkout-${nosso.id}`;
+  await q('UPDATE checkouts SET mp_referencia = $1 WHERE id = $2', [referencia, nosso.id]);
   const sub = await mp.post('/preapproval', {
     reason: `Assinatura Faz&Conta · ${total} membros`,
-    external_reference: `checkout-${nosso.id}`,
+    external_reference: referencia,
     payer_email: email,
     auto_recurring: { frequency: 1, frequency_type: 'months', transaction_amount: Number(valor), currency_id: 'BRL' },
     back_url: `${base}/obrigado?c=${nosso.id}`,

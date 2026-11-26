@@ -64,9 +64,9 @@ async function puxarCobrancasMP(assinaturaId) {
     total += 1;
   }
   // Pagamentos com a referência do checkout que ainda não apareceram como fatura.
-  const ck = await one('SELECT id FROM checkouts WHERE mp_assinatura_id = $1 ORDER BY id DESC LIMIT 1', [a.mp_assinatura_id]);
+  const ck = await one('SELECT id, mp_referencia FROM checkouts WHERE mp_assinatura_id = $1 ORDER BY id DESC LIMIT 1', [a.mp_assinatura_id]);
   if (ck) {
-    for (const p of await pagamentosDaReferencia(`checkout-${ck.id}`, c)) {
+    for (const p of await pagamentosDaReferencia(ck.mp_referencia || `checkout-${ck.id}`, c)) {
       const situacao = SIT_PAGAMENTO[p.status];
       if (!situacao || vistos.has(String(p.id))) continue;
       const existe = await one('SELECT 1 FROM cobrancas WHERE mp_pagamento_id = $1', [String(p.id)]);
@@ -101,7 +101,7 @@ async function concluirCheckoutMP(ck) {
   const c = mp.cfg(ck.ambiente);
   const sub = await mp.get(`/preapproval/${encodeURIComponent(ck.mp_assinatura_id)}`, null, c);
   const fatura = (await faturas(sub.id, c)).find((ap) => situacaoFatura(ap) === 'paga');
-  const pagamento = fatura ? null : (await pagamentosDaReferencia(`checkout-${ck.id}`, c)).find((p) => SIT_PAGAMENTO[p.status] === 'paga');
+  const pagamento = fatura ? null : (await pagamentosDaReferencia(ck.mp_referencia || `checkout-${ck.id}`, c)).find((p) => SIT_PAGAMENTO[p.status] === 'paga');
   if (!fatura && !pagamento) return null;
   const pagoEm = fatura ? dia(fatura.debit_date) : dia(pagamento.date_approved || pagamento.date_created);
   const a = await concluirExt(ck, {
@@ -133,7 +133,7 @@ async function processarEventoMP(ev) {
   // Aviso de pagamento comum: acha o checkout pela referência (checkout-N).
   if (ev.tipo === 'payment' && ev.recurso_id) {
     const p = await mp.get(`/v1/payments/${encodeURIComponent(ev.recurso_id)}`, null, c);
-    const m = /^checkout-(\d+)$/.exec(String(p?.external_reference || ''));
+    const m = /^checkout-(\d+)(?:-|$)/.exec(String(p?.external_reference || ''));
     if (!m) return 'pagamento de fora do sistema';
     const ck = await one('SELECT * FROM checkouts WHERE id = $1', [Number(m[1])]);
     if (!ck?.mp_assinatura_id) return 'checkout sem assinatura do MP';
