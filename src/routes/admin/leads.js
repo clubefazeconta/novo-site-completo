@@ -24,7 +24,7 @@ router.get('/', rota(async (req, res) => {
   }
   const { limite, offset } = paginacao(req);
   const total = (await one(`SELECT count(*)::int AS n FROM leads l WHERE ${where}`, params)).n;
-  const itens = await many(`SELECT l.id, l.nome, l.whatsapp, l.email, l.etapa, l.temperatura, l.perdido_em, l.observacoes, l.criado_em, l.convertido_em,
+  const itens = await many(`SELECT l.id, coalesce(l.nome, l.email) AS nome, l.whatsapp, l.email, l.etapa, l.temperatura, l.perdido_em, l.observacoes, l.criado_em, l.convertido_em,
       l.email_cadastro_enviado_em,
       (SELECT count(*) FROM membros m WHERE m.lead_id = l.id)::int AS membros,
       a.codigo AS assinatura, a.origem,
@@ -80,15 +80,15 @@ function membrosDoCorpo(lista) {
 
 router.put('/:id', rota(async (req, res) => {
   const b = req.body;
+  // Lead que só deixou o e-mail no carrinho ainda não tem nome nem CPF.
   const nome = texto(b.nome, 120);
-  const cpf = soDigitos(b.cpf);
-  exigir(nome, 'Informe o nome.');
-  exigir(cpfValido(cpf), 'CPF inválido.');
+  const cpf = soDigitos(b.cpf) || null;
+  exigir(!cpf || cpfValido(cpf), 'CPF inválido.');
   const email = texto(b.email, 160);
   exigir(email && /.+@.+\..+/.test(email), 'E-mail inválido.');
   const t = b.temperatura || null;
   exigir(t === null || TEMPERATURAS.includes(t), 'Temperatura inválida.');
-  const membros = b.membros ? membrosDoCorpo(b.membros) : null;
+  const membros = b.membros?.length ? membrosDoCorpo(b.membros) : null;
   await tx(async (db) => {
     const atual = await db.one('SELECT temperatura FROM leads WHERE id = $1', [req.params.id]);
     exigir(atual, 'Lead não encontrado.');
@@ -147,8 +147,8 @@ router.post('/:id/link', rota(async (req, res) => {
   [token, lead.id, desconto?.cupom_id || null, avulso ? avulso.tipo : null, avulso ? avulso.valor : null, avulso ? avulso.aplica_em : null]);
   const base = `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
   const url = `${base}/carrinho/${token}`;
-  const primeiroNome = lead.nome.split(' ')[0];
-  res.json({ url, calc, mensagem: `Oi, ${primeiroNome}! Seu link para finalizar a assinatura da Faz&Conta: ${url}` });
+  const primeiroNome = String(lead.nome || '').split(' ')[0];
+  res.json({ url, calc, mensagem: `Oi${primeiroNome ? `, ${primeiroNome}` : ''}! Seu link para finalizar a assinatura da Faz&Conta: ${url}` });
 }));
 
 module.exports = router;

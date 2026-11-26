@@ -1,5 +1,5 @@
-// API pública do carrinho. A família escolhe a box, vira lead em "Meus dados",
-// completa o endereço e vai para a página segura do Asaas (checkout). Cartão nunca passa por aqui.
+// API pública do carrinho, em 4 etapas: Bem-vindo (o e-mail já cria o lead), cor do caderno + família,
+// meus dados e, por fim, endereço e página segura de pagamento (Asaas ou Mercado Pago). Cartão nunca passa por aqui.
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
@@ -25,7 +25,7 @@ function limitar(req, max = 40) {
   if (atual.n > max) throw new Erro('Muitas tentativas. Espere alguns minutos e tente de novo.', 429);
 }
 
-// Quem está preenchendo: o lead criado em "Meus dados" (token) ou o link gerado pela equipe.
+// Quem está preenchendo: o lead criado em "Bem-vindo" (token) ou o link gerado pela equipe.
 async function quem(req) {
   const linkToken = texto(req.get('x-link-carrinho'), 60);
   if (linkToken) {
@@ -40,7 +40,7 @@ async function quem(req) {
     if (p.tipo !== 'lead') throw new Error();
     return { leadId: p.lead, link: null };
   } catch {
-    throw new Erro('Preencha "Meus dados" de novo para continuar.', 401);
+    throw new Erro('Digite seu e-mail de novo para continuar.', 401);
   }
 }
 
@@ -132,7 +132,7 @@ router.get('/link/:token', rota(async (req, res) => {
   const membros = await many('SELECT nome, nascimento, genero, tipo FROM membros WHERE lead_id = $1 ORDER BY ordem, id', [l.id]);
   res.json({
     situacao: 'ok',
-    lead: { nome: l.nome, cpf: l.cpf, email: l.email, whatsapp: l.whatsapp, cor_diario_id: l.cor_diario_id, endereco: l.endereco, membros },
+    lead: { nome: l.nome, cpf: l.cpf, email: l.email, whatsapp: l.whatsapp, cor_diario_id: l.cor_diario_id, endereco: l.endereco, etapa: l.etapa, membros },
   });
 }));
 
@@ -143,47 +143,92 @@ router.post('/resumo', rota(async (req, res) => {
   res.json((await resumo(total, link, texto(req.body.cupom, 40))).publico);
 }));
 
-// ---------- Etapa 2: vira lead ----------
-router.post('/lead', rota(async (req, res) => {
+// ---------- Etapa 1: Bem-vindo (o e-mail já cria o lead) ----------
+const tokenLead = (id) => jwt.sign({ tipo: 'lead', lead: id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+const MSG_JA_ASSINANTE = 'Você já tem um cadastro na Faz&Conta. Entre no Painel do Assinante para fazer uma nova assinatura.';
+
+// Lead do token ou do link, se ainda está aberto. Sem token (ou token velho): null.
+async function leadAberto(req) {
+  let id = null;
+  try { id = (await quem(req)).leadId; } catch (e) { if (req.get('x-link-carrinho')) throw e; return null; }
+  return one('SELECT * FROM leads WHERE id = $1 AND convertido_em IS NULL', [id]);
+}
+
+router.post('/inicio', rota(async (req, res) => {
   limitar(req, 30);
+  const email = texto(req.body?.email, 160)?.toLowerCase();
+  exigir(email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Confira o e-mail.');
+  if (await one('SELECT 1 FROM assinantes WHERE lower(email) = $1', [email])) throw new Erro(MSG_JA_ASSINANTE, 409);
+  const cupom = texto(req.body.cupom, 40)?.toUpperCase() || null;
+  const atual = await leadAberto(req);
+  // Mesmo carrinho trocando o e-mail: atualiza o lead. Nunca reaproveita um lead só pelo e-mail
+  // (quem digita o e-mail de outra pessoa não pode ver nem mexer nos dados dela).
+  const l = atual
+    ? await one(`UPDATE leads SET email = $1, cupom_codigo = coalesce($2, cupom_codigo), atualizado_em = now() WHERE id = $3 RETURNING id`, [email, cupom, atual.id])
+    : await one(`INSERT INTO leads (email, cupom_codigo, etapa) VALUES ($1, $2, 'familia') RETURNING id`, [email, cupom]);
+  res.json({ token: req.get('x-link-carrinho') ? null : tokenLead(l.id) });
+}));
+
+// ---------- Etapa 2: cor do caderno + família ----------
+router.put('/familia', rota(async (req, res) => {
+  const l = await leadAberto(req);
+  if (!l) throw new Erro('Digite seu e-mail de novo para continuar.', 401);
   const b = req.body || {};
   const membros = membrosDoCorpo(b.membros);
   const cor = parseInt(b.cor_diario_id, 10);
   exigir(cor && await one('SELECT 1 FROM cores_diario WHERE id = $1 AND ativa AND foto_id IS NOT NULL', [cor]), 'Escolha a cor do Caderno Faz e Conta.');
-  const nome = texto(b.nome, 120);
-  exigir(nome && nome.includes(' '), 'Preencha o nome completo.');
-  const cpf = soDigitos(b.cpf);
-  exigir(cpfValido(cpf), 'CPF inválido. Confira os números.');
-  const email = texto(b.email, 160)?.toLowerCase();
-  exigir(email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Confira o e-mail.');
-  const whatsapp = soDigitos(b.whatsapp);
-  exigir(whatsapp.length >= 10 && whatsapp.length <= 11, 'Confira o WhatsApp, com DDD.');
-  if (await one('SELECT 1 FROM assinantes WHERE cpf = $1', [cpf])) {
-    throw new Erro('Você já tem um cadastro na Faz&Conta. Entre na sua conta para fazer uma nova assinatura.', 409);
-  }
-  const cupom = texto(b.cupom, 40)?.toUpperCase() || null;
-  const lead = await tx(async (db) => {
-    // Mesmo CPF preenchendo de novo sem pagar: atualiza o lead que já existe.
-    const l = await db.one(`INSERT INTO leads (nome, cpf, email, whatsapp, cor_diario_id, cupom_codigo, etapa)
-        VALUES ($1,$2,$3,$4,$5,$6,'endereco')
-        ON CONFLICT (cpf) WHERE convertido_em IS NULL
-        DO UPDATE SET nome = EXCLUDED.nome, email = EXCLUDED.email, whatsapp = EXCLUDED.whatsapp, cor_diario_id = EXCLUDED.cor_diario_id,
-          cupom_codigo = coalesce(EXCLUDED.cupom_codigo, leads.cupom_codigo), etapa = 'endereco',
-          temperatura = CASE WHEN leads.temperatura = 'perdido' THEN NULL ELSE leads.temperatura END,
-          perdido_em = CASE WHEN leads.temperatura = 'perdido' THEN NULL ELSE leads.perdido_em END, atualizado_em = now()
-        RETURNING *`, [nome, cpf, email, whatsapp, cor, cupom]);
+  await tx(async (db) => {
+    await db.q(`UPDATE leads SET cor_diario_id = $1, etapa = CASE WHEN etapa = 'familia' THEN 'dados' ELSE etapa END, atualizado_em = now() WHERE id = $2`, [cor, l.id]);
     await db.q('DELETE FROM membros WHERE lead_id = $1', [l.id]);
     for (const m of membros) {
       await db.q('INSERT INTO membros (lead_id, nome, nascimento, genero, tipo, ordem) VALUES ($1,$2,$3,$4,$5,$6)',
         [l.id, m.nome, m.nascimento, m.genero, m.tipo, m.ordem]);
     }
-    return l;
   });
-  const token = jwt.sign({ tipo: 'lead', lead: lead.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
-  res.json({ token, endereco: lead.endereco });
+  res.json({ ok: true });
 }));
 
-// ---------- Etapa 3: endereço ----------
+// ---------- Etapa 3: meus dados ----------
+router.post('/dados', rota(async (req, res) => {
+  limitar(req, 30);
+  const l = await leadAberto(req);
+  if (!l) throw new Erro('Digite seu e-mail de novo para continuar.', 401);
+  const b = req.body || {};
+  const nome = texto(b.nome, 120);
+  exigir(nome && nome.includes(' '), 'Preencha o nome completo.');
+  const cpf = soDigitos(b.cpf);
+  exigir(cpfValido(cpf), 'CPF inválido. Confira os números.');
+  const whatsapp = soDigitos(b.whatsapp);
+  exigir(whatsapp.length >= 10 && whatsapp.length <= 11, 'Confira o WhatsApp, com DDD.');
+  if (await one('SELECT 1 FROM assinantes WHERE cpf = $1', [cpf])) throw new Erro(MSG_JA_ASSINANTE, 409);
+  const ficou = await tx(async (db) => {
+    // O mesmo CPF já tinha um carrinho aberto (outro dia, outro aparelho): junta tudo no lead antigo.
+    const outro = await db.one('SELECT id FROM leads WHERE cpf = $1 AND convertido_em IS NULL AND id <> $2', [cpf, l.id]);
+    if (!outro) {
+      return db.one(`UPDATE leads SET nome = $1, cpf = $2, whatsapp = $3, etapa = CASE WHEN etapa IN ('familia', 'dados') THEN 'endereco' ELSE etapa END,
+          temperatura = CASE WHEN temperatura = 'perdido' THEN NULL ELSE temperatura END,
+          perdido_em = CASE WHEN temperatura = 'perdido' THEN NULL ELSE perdido_em END, atualizado_em = now()
+        WHERE id = $4 RETURNING *`, [nome, cpf, whatsapp, l.id]);
+    }
+    const r = await db.one(`UPDATE leads SET nome = $1, whatsapp = $2, email = $3, cor_diario_id = coalesce($4, cor_diario_id),
+        cupom_codigo = coalesce($5, cupom_codigo), etapa = CASE WHEN etapa IN ('familia', 'dados') THEN 'endereco' ELSE etapa END,
+        temperatura = CASE WHEN temperatura = 'perdido' THEN NULL ELSE temperatura END,
+        perdido_em = CASE WHEN temperatura = 'perdido' THEN NULL ELSE perdido_em END,
+        email_cadastro_enviado_em = coalesce(email_cadastro_enviado_em, $6), atualizado_em = now()
+      WHERE id = $7 RETURNING *`, [nome, whatsapp, l.email, l.cor_diario_id, l.cupom_codigo, l.email_cadastro_enviado_em, outro.id]);
+    if ((await db.one('SELECT count(*)::int AS n FROM membros WHERE lead_id = $1', [l.id])).n) {
+      await db.q('DELETE FROM membros WHERE lead_id = $1', [outro.id]);
+      await db.q('UPDATE membros SET lead_id = $1 WHERE lead_id = $2', [outro.id, l.id]);
+    }
+    await db.q('UPDATE links_pagamento SET lead_id = $1 WHERE lead_id = $2', [outro.id, l.id]);
+    await db.q('UPDATE checkouts SET lead_id = $1 WHERE lead_id = $2', [outro.id, l.id]);
+    await db.q('DELETE FROM leads WHERE id = $1', [l.id]);
+    return r;
+  });
+  res.json({ token: req.get('x-link-carrinho') ? null : tokenLead(ficou.id), endereco: ficou.endereco });
+}));
+
+// ---------- Etapa 4: endereço ----------
 function enderecoDoCorpo(b) {
   const cep = soDigitos(b.cep);
   exigir(cep.length === 8, 'Confira o CEP.');
@@ -260,12 +305,13 @@ async function falhaCheckout(nosso, err) {
   throw new Erro('Não foi possível abrir a página de pagamento agora. Tente de novo em alguns minutos ou fale com a gente pelo WhatsApp.', 502);
 }
 
-// ---------- Etapa 4: página segura do Asaas ----------
+// ---------- Etapa 4: página segura de pagamento ----------
 router.post('/pagar', rota(async (req, res) => {
   limitar(req, 20);
   const { leadId, link } = await quem(req);
   const l = await one('SELECT * FROM leads WHERE id = $1', [leadId]);
   exigir(l && !l.convertido_em, 'Esse cadastro já virou assinatura.');
+  exigir(l.nome && l.cpf && l.whatsapp, 'Preencha "Meus dados" para continuar.');
   exigir(l.endereco, 'Preencha o endereço de entrega.');
   const total = (await one('SELECT count(*)::int AS n FROM membros WHERE lead_id = $1', [l.id])).n;
   const r = await resumo(total, link, link ? null : (texto(req.body.cupom, 40) || l.cupom_codigo));

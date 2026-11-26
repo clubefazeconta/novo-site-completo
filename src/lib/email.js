@@ -8,7 +8,10 @@ const siteUrl = () => (process.env.SITE_URL || 'https://novo-site-completo-produ
 const configurado = () => !!process.env.RESEND_API_KEY;
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const preencher = (t, vars) => String(t || '').replace(/\{([a-z_]+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m));
+// Sem nome (lead que só deixou o e-mail): "Oi, {nome}!" vira "Oi!".
+const preencher = (t, vars) => String(t || '')
+  .replace(/,?[ \t]*\{nome\}/g, (m) => (String(vars.nome ?? '').trim() ? m : ''))
+  .replace(/\{([a-z_]+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m));
 
 // Texto do botão conforme o destino do link.
 function rotuloBotao(url) {

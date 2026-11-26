@@ -11,7 +11,7 @@ const ESTILO_TEMP = {
   quente: 'border: 1px solid #F6B9A5; background: #FDE3D9; color: #9A3A1E;',
   perdido: 'border: 1px solid #DCD3BF; background: #EDEBE6; color: #55525F;',
 };
-const PAROU = { endereco: 'Endereço', pagamento: 'Pagamento' };
+const PAROU = { familia: 'Família', dados: 'Meus dados', endereco: 'Endereço', pagamento: 'Pagamento' };
 const TH = 'padding: 12px 8px; font-weight: 600';
 const TD = 'padding: 12px 8px';
 const BTN_EDITAR = 'border: 0; background: transparent; color: #1E3A5F; padding: 8px 10px; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer';
@@ -130,7 +130,7 @@ async function editar(id) {
   const btnExcluir = $('#excluir', j.el);
   if (btnExcluir) btnExcluir.onclick = async () => {
     j.fechar();
-    if (!await confirmar('Excluir lead?', `O lead <b>${h(l.nome)}</b> será apagado de vez, com os membros e os links de pagamento. Não dá para desfazer.`, 'Excluir lead', true)) return editar(id);
+    if (!await confirmar('Excluir lead?', `O lead <b>${h(l.nome || l.email)}</b> será apagado de vez, com os membros e os links de pagamento. Não dá para desfazer.`, 'Excluir lead', true)) return editar(id);
     try { await api(`/leads/${id}`, { metodo: 'DELETE' }); avisar('Lead excluído'); carregar(); } catch (e) { avisar(e.message, true); }
   };
   const MINI = 'border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; color: #1E3A5F; background: #FFFFFF; display: block; width: 100%; box-sizing: border-box; margin-top: 4px';
@@ -178,7 +178,7 @@ async function gerarLink(id) {
   const DESC = [['nenhum', 'Sem desconto'], ['cupom', 'Cupom cadastrado'], ['avulso', 'Desconto avulso']];
   const j = abrirJanela({
     titulo: 'Link de pagamento',
-    subtitulo: `${h(l.nome)} · ${l.membros.length} membros${cor ? ` · diário ${h(cor.nome.toLowerCase())}` : ''}`,
+    subtitulo: `${h(l.nome || l.email)} · ${l.membros.length} membros${cor ? ` · diário ${h(cor.nome.toLowerCase())}` : ''}`,
     conteudo: `<div style="display: flex; flex-direction: column; gap: 8px">
         <span id="lk-desc" style="font-size: 14px; font-weight: 600">Desconto</span>
         <div role="radiogroup" aria-labelledby="lk-desc" id="descs" style="display: flex; flex-wrap: wrap; gap: 8px"></div>
@@ -233,7 +233,7 @@ async function gerarLink(id) {
       p.innerHTML = `<span style="font-size: 14px; font-weight: 600">Link gerado · vale 7 dias</span>
         <div style="display: flex; gap: 8px"><input aria-label="Link de pagamento" readonly value="${h(r.url)}" style="flex: 1 1 auto; min-width: 0; border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 11px 12px; font-family: ui-monospace, monospace; font-size: 13px; color: #1E3A5F; background: #FAF7EF"><button type="button" id="cl" style="border: 1.5px solid #1E3A5F; background: #FFFFFF; color: #1E3A5F; padding: 10px 14px; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Copiar link</button></div>
         <button type="button" id="cw" style="align-self: flex-start; border: 0; background: #1E3A5F; color: #FDF9EF; padding: 10px 16px; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Copiar mensagem para o WhatsApp</button>
-        <span style="font-size: 12px; color: #6B7A90">O link abre o carrinho de ${h(l.nome.split(' ')[0])} já preenchido, na etapa de endereço, com o desconto aplicado.</span>`;
+        <span style="font-size: 12px; color: #6B7A90">O link abre o carrinho de ${h(String(l.nome || l.email).split(' ')[0])} já preenchido, na etapa onde parou, com o desconto aplicado.</span>`;
       $('#cl', j.el).onclick = () => copiar(r.url, 'Link copiado');
       $('#cw', j.el).onclick = () => copiar(r.mensagem, 'Mensagem copiada');
       $('#gerar', j.el).hidden = true;

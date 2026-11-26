@@ -1,5 +1,6 @@
-// Carrinho público da Faz&Conta: 4 etapas uma embaixo da outra (markup do canvas aprovado).
-// O cartão é digitado só na página segura do Asaas; nada de cartão passa por aqui.
+// Carrinho público da Faz&Conta: 4 etapas uma embaixo da outra.
+// 1 Bem-vindo (e-mail, já vira lead) · 2 Cor do caderno + família · 3 Meus dados · 4 Pagamento e entrega.
+// O cartão é digitado só na página segura de pagamento; nada de cartão passa por aqui.
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -8,7 +9,7 @@ const reais = (v) => `R$ ${Number(v || 0).toFixed(2).replace('.', ',').replace(/
 const soDigitos = (v) => String(v || '').replace(/\D/g, '');
 
 const linkToken = (location.pathname.match(/^\/carrinho\/([^/]+)/) || [])[1] || null;
-const CHAVE = linkToken ? `carrinho-link-${linkToken}` : 'carrinho-faz-conta';
+const CHAVE = linkToken ? `carrinho-v2-link-${linkToken}` : 'carrinho-faz-conta-v2';
 const lerLocal = (k, def) => { try { const v = JSON.parse(sessionStorage.getItem(k)); return v ?? def; } catch { return def; } };
 const gravarLocal = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* sem armazenamento */ } };
 
@@ -32,7 +33,10 @@ const S = Object.assign({
 }, lerLocal(CHAVE, {}));
 let CFG = null;
 let RES = null;
-let erro = { 1: '', 2: '', 3: '' };
+const ERRO_VAZIO = () => ({ 1: '', 2: '', 3: '', 4: '' });
+let erro = ERRO_VAZIO();
+let entrar = 0; // etapa cujo erro é "você já é assinante" (mostra o botão do Painel do Assinante)
+const JA_ASSINANTE = 'Você já tem um cadastro na Faz&Conta. Entre no Painel do Assinante para fazer uma nova assinatura.';
 let cpfAviso = '';
 let ocupado = false;
 
@@ -64,7 +68,7 @@ function badge(n) {
   return `<span style="${n === S.step ? 'background: #1E3A5F; color: #FDF9EF;' : 'background: #ECE6D8; color: #6B7A90;'} width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; flex: 0 0 auto">${n}</span>`;
 }
 const cabecalho = (n, titulo) => `<div style="display: flex; align-items: center; gap: 12px">${badge(n)}<h2 id="et${n}" style="margin: 0; flex: 1 1 auto; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 21px">${titulo}</h2>${S.step !== n && S.max > n ? `<button type="button" data-ir="${n}" style="${EDITAR}">Editar</button>` : ''}</div>`;
-const caixaErro = (n) => (erro[n] ? `<div role="alert" style="background: #FDE3D9; color: #9A3A1E; border-radius: 10px; padding: 10px 14px; font-size: 14px">${h(erro[n])}</div>` : '');
+const caixaErro = (n) => (erro[n] ? `<div role="alert" style="background: #FDE3D9; color: #9A3A1E; border-radius: 10px; padding: 10px 14px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between"><span>${h(erro[n])}</span>${entrar === n ? '<a href="/minha-conta" style="background: #1E3A5F; color: #FDF9EF; padding: 8px 14px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px">Entrar no Painel do Assinante</a>' : ''}</div>` : '');
 
 function idadeDe(nasc) {
   const m = String(nasc).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
@@ -80,9 +84,23 @@ function idadeDe(nasc) {
 const avisoIdade = (i, id) => id !== null && id >= 0 && (i === 1 ? (id < 3 || id > 8) : i >= 2 && id < 3);
 const corAtual = () => CFG.cores.find((c) => c.id === S.cor) || null;
 
-// ---------- Etapa 1 ----------
+// ---------- Etapa 1: Bem-vindo ----------
 function etapa1() {
-  const aberta = S.step === 1;
+  const corpo = S.step === 1
+    ? `<div style="display: flex; flex-direction: column; gap: 14px">
+        <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #4A5D78">Que bom ter vocês por aqui! Para começar, digite seu e-mail.</p>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="c-email" style="${LBL_G}">E-mail</label><input id="c-email" data-d="email" type="email" value="${h(S.dados.email)}" autocomplete="email" inputmode="email" style="${INPUT_G}"></div>
+        ${caixaErro(1)}
+        <button type="button" id="ir2" ${ocupado ? 'disabled' : ''} style="align-self: flex-end; ${BTN}">${ocupado ? 'Salvando…' : 'Continuar'}</button>
+      </div>`
+    : `<span style="font-size: 14px; color: #4A5D78; padding-left: 42px">${h(S.dados.email)}</span>`;
+  return `<section aria-labelledby="et1" style="${SECAO}; gap: 16px">${cabecalho(1, 'Bem-vindo')}${corpo}</section>`;
+}
+
+// ---------- Etapa 2: cor do caderno + família ----------
+function etapa2() {
+  if (S.max < 2) return '';
+  const aberta = S.step === 2;
   const c = corAtual();
   let corpo = '';
   if (aberta) {
@@ -122,36 +140,33 @@ function etapa1() {
   }).join('')}
         <button type="button" id="add" style="align-self: flex-start; border: 1.5px dashed #DCD3BF; background: #FAF7EF; color: #1E3A5F; padding: 11px 16px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">+ Adicionar membro extra <span style="font-weight: 400; color: #6B7A90">· ${reais(CFG.precos.extra)}/mês</span></button>
       </div>
-      ${caixaErro(1)}
-      <button type="button" id="ir2" style="align-self: flex-end; ${BTN}">Continuar</button>
+      ${caixaErro(2)}
+      <button type="button" id="ir3" ${ocupado ? 'disabled' : ''} style="align-self: flex-end; ${BTN}">${ocupado ? 'Salvando…' : 'Continuar'}</button>
     </div>`;
   } else {
     corpo = `<span style="font-size: 14px; color: #4A5D78; padding-left: 42px">Caderno Faz e Conta ${h(c?.nome || '')} · ${S.membros.length} membros</span>`;
   }
-  return `<section aria-labelledby="et1" style="${SECAO}; gap: 16px">${cabecalho(1, 'Minha box')}${corpo}</section>`;
+  return `<section aria-labelledby="et2" style="${SECAO}; gap: 16px">${cabecalho(2, 'Cor do caderno e família')}${corpo}</section>`;
 }
 
-// ---------- Etapa 2 ----------
-function etapa2() {
-  if (S.max < 2) return '';
+// ---------- Etapa 3: meus dados ----------
+function etapa3() {
+  if (S.max < 3) return '';
   const d = S.dados;
-  const corpo = S.step === 2
+  const corpo = S.step === 3
     ? `<div style="display: flex; flex-direction: column; gap: 14px">
         <div style="display: flex; flex-direction: column; gap: 6px"><label for="c-nome" style="${LBL_G}">Nome completo</label><input id="c-nome" data-d="nome" value="${h(d.nome)}" autocomplete="name" style="${INPUT_G}"></div>
         <div style="display: flex; flex-direction: column; gap: 6px"><label for="c-cpf" style="${LBL_G}">CPF</label><input id="c-cpf" data-d="cpf" value="${h(d.cpf)}" inputmode="numeric" maxlength="14" autocomplete="off" style="${INPUT_G}">
           <span id="cpf-msg" style="font-size: 12px; ${cpfAviso ? 'color: #9A3A1E; font-weight: 600' : 'color: #6B7A90'}">${cpfAviso ? h(cpfAviso) : 'Se o CPF já tiver cadastro, avisamos aqui para você entrar na sua conta.'}</span></div>
-        <div style="display: flex; flex-wrap: wrap; gap: 14px">
-          <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 6px"><label for="c-email" style="${LBL_G}">E-mail</label><input id="c-email" data-d="email" type="email" value="${h(d.email)}" autocomplete="email" style="${INPUT_G}"></div>
-          <div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 6px"><label for="c-whats" style="${LBL_G}">WhatsApp</label><input id="c-whats" data-d="whatsapp" type="tel" value="${h(d.whatsapp)}" autocomplete="tel" maxlength="15" style="${INPUT_G}"></div>
-        </div>
-        ${caixaErro(2)}
-        <button type="button" id="ir3" ${ocupado ? 'disabled' : ''} style="align-self: flex-end; ${BTN}">${ocupado ? 'Salvando…' : 'Continuar'}</button>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="c-whats" style="${LBL_G}">WhatsApp</label><input id="c-whats" data-d="whatsapp" type="tel" value="${h(d.whatsapp)}" autocomplete="tel" maxlength="15" style="${INPUT_G}"></div>
+        ${caixaErro(3)}
+        <button type="button" id="ir4" ${ocupado ? 'disabled' : ''} style="align-self: flex-end; ${BTN}">${ocupado ? 'Salvando…' : 'Continuar'}</button>
       </div>`
-    : `<span style="font-size: 14px; color: #4A5D78; padding-left: 42px">${h(d.nome)} · ${h(d.email)} · ${h(d.whatsapp)}</span>`;
-  return `<section aria-labelledby="et2" style="${SECAO}; gap: 18px">${cabecalho(2, 'Meus dados')}${corpo}</section>`;
+    : `<span style="font-size: 14px; color: #4A5D78; padding-left: 42px">${h(d.nome)} · ${h(d.whatsapp)}</span>`;
+  return `<section aria-labelledby="et3" style="${SECAO}; gap: 18px">${cabecalho(3, 'Meus dados')}${corpo}</section>`;
 }
 
-// ---------- Etapa 3 ----------
+// ---------- Etapa 4: pagamento e entrega ----------
 function linhasResumo() {
   if (!RES) return '<span style="font-size: 14px; color: #6B7A90">Calculando…</span>';
   const r = RES;
@@ -177,11 +192,11 @@ function linhasResumo() {
   }
   return html;
 }
-function etapa3() {
-  if (S.max < 3) return '';
+function etapa4() {
+  if (S.max < 4) return '';
   const e = S.end;
   const campo = (id, rot, k, flex, extra = '') => `<div style="flex: ${flex}; min-width: 0; display: flex; flex-direction: column; gap: 4px"><label for="${id}" style="${LBL}">${rot}</label><input id="${id}" data-e="${k}" value="${h(e[k])}" ${extra} style="${INPUT}"></div>`;
-  const corpo = S.step === 3
+  const corpo = S.step === 4
     ? `<div style="display: flex; flex-direction: column; gap: 22px">
         <div style="display: flex; flex-direction: column; gap: 12px">
           <span style="font-size: 15px; font-weight: 600">Endereço de entrega</span>
@@ -191,7 +206,7 @@ function etapa3() {
         </div>
         <div id="resumo" style="background: #FAF7EF; border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px"><span style="font-size: 15px; font-weight: 600">Resumo</span>${linhasResumo()}</div>
         <p style="margin: 0; font-size: 15px; line-height: 1.6">Pagamento com cartão de crédito, com cobrança mensal automática. Você pode cancelar quando quiser.</p>
-        ${caixaErro(3)}
+        ${caixaErro(4)}
         <button type="button" id="pagar" ${ocupado ? 'disabled' : ''} style="align-self: stretch; border: 0; background: #F47C5A; color: #1E3A5F; padding: 15px 26px; border-radius: 12px; font-family: inherit; font-size: 17px; font-weight: 600; cursor: pointer">${ocupado ? 'Abrindo a página segura…' : 'Ir para o pagamento seguro'}</button>
         <span style="font-size: 12px; color: #6B7A90; text-align: center; margin-top: -8px">Você vai para a página segura de pagamento para digitar o cartão. Não guardamos os dados do seu cartão.</span>
         <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center">
@@ -201,14 +216,14 @@ function etapa3() {
         </div>
       </div>`
     : `<span style="font-size: 14px; color: #4A5D78; padding-left: 42px">Entrega em ${h(e.cidade)}/${h(e.uf)} · primeira mensalidade ${RES ? reais(RES.primeira) : ''}</span>`;
-  return `<section aria-labelledby="et3" style="${SECAO}; gap: 18px">${cabecalho(3, 'Pagamento e entrega')}${corpo}</section>`;
+  return `<section aria-labelledby="et4" style="${SECAO}; gap: 18px">${cabecalho(4, 'Pagamento e entrega')}${corpo}</section>`;
 }
 
 // ---------- desenhar e ligar eventos ----------
 function desenhar(foco) {
   gravarLocal(CHAVE, { ...S });
-  $('#etapa').textContent = `Etapa ${Math.min(S.step, 3)} de 3`;
-  $('#etapas').innerHTML = etapa1() + etapa2() + etapa3();
+  $('#etapa').textContent = `Etapa ${Math.min(S.step, 4)} de 4`;
+  $('#etapas').innerHTML = etapa1() + etapa2() + etapa3() + etapa4();
   ligar();
   if (foco) $(foco)?.focus();
 }
@@ -226,7 +241,7 @@ function ir(n) {
 }
 
 function ligar() {
-  $$('[data-ir]').forEach((b) => b.onclick = () => { erro = { 1: '', 2: '', 3: '' }; ir(Number(b.dataset.ir)); });
+  $$('[data-ir]').forEach((b) => b.onclick = () => { erro = ERRO_VAZIO(); entrar = 0; ir(Number(b.dataset.ir)); });
   $$('[data-cor]').forEach((b) => b.onclick = () => { S.cor = Number(b.dataset.cor); desenhar(`[data-cor="${S.cor}"]`); });
   $$('[data-m]').forEach((el) => {
     const ev = el.tagName === 'SELECT' ? 'change' : 'input';
@@ -235,7 +250,7 @@ function ligar() {
       if (el.dataset.f === 'nasc') el.value = mascaraData(el.value);
       S.membros[i][el.dataset.f] = el.value;
       el.classList.remove('erro-campo');
-      if (erro[1]) { erro[1] = ''; el.closest('section')?.querySelector('[role=alert]')?.remove(); }
+      if (erro[2]) { erro[2] = ''; el.closest('section')?.querySelector('[role=alert]')?.remove(); }
       if (el.dataset.f === 'nasc') $(`[data-aviso="${i}"]`).hidden = !avisoIdade(i, idadeDe(el.value));
       gravarLocal(CHAVE, { ...S });
     });
@@ -243,23 +258,26 @@ function ligar() {
   $('#add')?.addEventListener('click', () => { S.membros.push(vazio()); RES = null; desenhar(`#m${S.membros.length - 1}-nome`); });
   $$('[data-rm]').forEach((b) => b.onclick = () => { S.membros.splice(Number(b.dataset.rm), 1); RES = null; desenhar(); });
   $('#ir2')?.addEventListener('click', continuar1);
+  $('#c-email')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') continuar1(); });
+  $('#ir3')?.addEventListener('click', continuar2);
 
   $$('[data-d]').forEach((el) => el.addEventListener('input', () => {
     if (el.dataset.d === 'cpf') el.value = mascaraCpf(el.value);
     if (el.dataset.d === 'whatsapp') el.value = mascaraFone(el.value);
     S.dados[el.dataset.d] = el.value;
     el.classList.remove('erro-campo');
-    if (erro[2]) { erro[2] = ''; el.closest('section')?.querySelector('[role=alert]')?.remove(); }
+    const n = el.dataset.d === 'email' ? 1 : 3;
+    if (erro[n]) { erro[n] = ''; el.closest('section')?.querySelector('[role=alert]')?.remove(); }
   }));
   $('#c-cpf')?.addEventListener('blur', verificarCpf);
-  $('#ir3')?.addEventListener('click', continuar2);
+  $('#ir4')?.addEventListener('click', continuar3);
 
   $$('[data-e]').forEach((el) => el.addEventListener('input', () => {
     if (el.dataset.e === 'cep') { el.value = mascaraCep(el.value); if (soDigitos(el.value).length === 8) buscarCep(el.value); }
     if (el.dataset.e === 'uf') el.value = el.value.toUpperCase();
     S.end[el.dataset.e] = el.value;
     el.classList.remove('erro-campo');
-    if (erro[3]) { erro[3] = ''; el.closest('section')?.querySelector('[role=alert]')?.remove(); }
+    if (erro[4]) { erro[4] = ''; el.closest('section')?.querySelector('[role=alert]')?.remove(); }
   }));
   $('#cupom')?.addEventListener('input', (e) => { S.cupomDigitado = e.target.value; });
   $('#cupom')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#aplicar').click(); });
@@ -270,19 +288,43 @@ function ligar() {
 
 function marcar(seletor) { const el = $(seletor); if (el) { el.classList.add('erro-campo'); el.focus(); } }
 
-function continuar1() {
-  erro[1] = '';
-  if (!S.cor) { erro[1] = 'Escolha a cor do Caderno Faz e Conta.'; return desenhar(); }
+// Sessão do carrinho perdida (token vencido): volta para o e-mail.
+function voltarAoEmail(msg) { ocupado = false; S.token = null; erro = ERRO_VAZIO(); erro[1] = msg; entrar = 0; S.step = 1; desenhar(); $('#et1')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function mostrarErro(n, e) { ocupado = false; erro[n] = e.message; entrar = e.status === 409 ? n : 0; desenhar(); }
+
+async function continuar1() {
+  if (ocupado) return;
+  erro[1] = ''; entrar = 0;
+  const email = S.dados.email.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { erro[1] = 'Confira o e-mail.'; desenhar(); return marcar('#c-email'); }
+  ocupado = true; desenhar();
+  try {
+    const r = await api('/inicio', { metodo: 'POST', corpo: { email, cupom: S.cupom } });
+    if (r.token) S.token = r.token;
+    ocupado = false;
+    ir(S.max >= 2 ? Math.min(S.max, 2) : 2);
+  } catch (e) { mostrarErro(1, e); }
+}
+
+async function continuar2() {
+  if (ocupado) return;
+  erro[2] = '';
+  if (!S.cor) { erro[2] = 'Escolha a cor do Caderno Faz e Conta.'; return desenhar(); }
   for (let i = 0; i < S.membros.length; i++) {
     const m = S.membros[i];
     const quem = i === 0 ? 'do adulto' : i === 1 ? 'da criança' : `do membro extra ${i - 1}`;
-    if (!m.nome.trim()) { erro[1] = `Preencha o nome ${quem}.`; desenhar(); return marcar(`#m${i}-nome`); }
+    if (!m.nome.trim()) { erro[2] = `Preencha o nome ${quem}.`; desenhar(); return marcar(`#m${i}-nome`); }
     const id = idadeDe(m.nasc);
-    if (id === null || id < 0 || id > 120) { erro[1] = `Preencha a data de nascimento ${quem} (dd/mm/aaaa).`; desenhar(); return marcar(`#m${i}-nasc`); }
-    if (!m.genero) { erro[1] = `Escolha o gênero ${quem}.`; desenhar(); return marcar(`#m${i}-gen`); }
+    if (id === null || id < 0 || id > 120) { erro[2] = `Preencha a data de nascimento ${quem} (dd/mm/aaaa).`; desenhar(); return marcar(`#m${i}-nasc`); }
+    if (!m.genero) { erro[2] = `Escolha o gênero ${quem}.`; desenhar(); return marcar(`#m${i}-gen`); }
   }
-  RES = null;
-  ir(2);
+  ocupado = true; desenhar();
+  try {
+    await api('/familia', { metodo: 'PUT', corpo: { cor_diario_id: S.cor, membros: S.membros.map((m) => ({ nome: m.nome, nascimento: m.nasc, genero: m.genero })) } });
+    ocupado = false;
+    RES = null;
+    ir(3);
+  } catch (e) { if (e.status === 401) return voltarAoEmail(e.message); mostrarErro(2, e); }
 }
 
 async function verificarCpf() {
@@ -291,28 +333,28 @@ async function verificarCpf() {
   if (cpf.length !== 11) return;
   try {
     const r = await api(`/cpf/${cpf}`);
-    if (r.assinante) cpfAviso = 'Você já tem um cadastro na Faz&Conta. Entre na sua conta para fazer uma nova assinatura.';
+    if (r.assinante) cpfAviso = JA_ASSINANTE;
   } catch (e) { cpfAviso = e.message; }
   const msg = $('#cpf-msg');
   if (msg) { msg.textContent = cpfAviso || 'Se o CPF já tiver cadastro, avisamos aqui para você entrar na sua conta.'; msg.style.color = cpfAviso ? '#9A3A1E' : '#6B7A90'; msg.style.fontWeight = cpfAviso ? '600' : '400'; }
 }
 
-async function continuar2() {
-  erro[2] = '';
+async function continuar3() {
+  if (ocupado) return;
+  erro[3] = ''; entrar = 0;
   const d = S.dados;
-  if (!d.nome.trim().includes(' ')) { erro[2] = 'Preencha o nome completo.'; desenhar(); return marcar('#c-nome'); }
-  if (soDigitos(d.cpf).length !== 11) { erro[2] = 'Confira o CPF.'; desenhar(); return marcar('#c-cpf'); }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) { erro[2] = 'Confira o e-mail.'; desenhar(); return marcar('#c-email'); }
-  if (soDigitos(d.whatsapp).length < 10) { erro[2] = 'Confira o WhatsApp, com DDD.'; desenhar(); return marcar('#c-whats'); }
+  if (!d.nome.trim().includes(' ')) { erro[3] = 'Preencha o nome completo.'; desenhar(); return marcar('#c-nome'); }
+  if (soDigitos(d.cpf).length !== 11) { erro[3] = 'Confira o CPF.'; desenhar(); return marcar('#c-cpf'); }
+  if (soDigitos(d.whatsapp).length < 10) { erro[3] = 'Confira o WhatsApp, com DDD.'; desenhar(); return marcar('#c-whats'); }
   ocupado = true; desenhar();
   try {
-    const r = await api('/lead', { metodo: 'POST', corpo: { ...d, cor_diario_id: S.cor, cupom: S.cupom, membros: S.membros.map((m) => ({ nome: m.nome, nascimento: m.nasc, genero: m.genero })) } });
-    S.token = r.token;
+    const r = await api('/dados', { metodo: 'POST', corpo: { nome: d.nome, cpf: d.cpf, whatsapp: d.whatsapp } });
+    if (r.token) S.token = r.token;
     if (r.endereco && !S.end.cep) S.end = { ...S.end, ...r.endereco, cep: mascaraCep(r.endereco.cep) };
     ocupado = false;
-    ir(3);
+    ir(4);
     atualizarResumo();
-  } catch (e) { ocupado = false; erro[2] = e.message; desenhar(); }
+  } catch (e) { if (e.status === 401) return voltarAoEmail(e.message); mostrarErro(3, e); }
 }
 
 async function buscarCep(cep) {
@@ -331,16 +373,16 @@ async function atualizarResumo() {
     if (RES.cupom_invalido) S.cupom = null;
   } catch { RES = null; }
   const el = $('#resumo');
-  if (el && S.step === 3) { el.innerHTML = `<span style="font-size: 15px; font-weight: 600">Resumo</span>${linhasResumo()}`; ligar(); } else desenhar();
+  if (el && S.step === 4) { el.innerHTML = `<span style="font-size: 15px; font-weight: 600">Resumo</span>${linhasResumo()}`; ligar(); } else desenhar();
 }
 
 // Salva o endereço e já abre a página segura de pagamento (Asaas ou Mercado Pago).
 async function pagar() {
-  erro[3] = '';
+  erro[4] = '';
   const e = S.end;
   const faltando = [['cep', '#e-cep', 'o CEP', soDigitos(e.cep).length === 8], ['rua', '#e-rua', 'a rua'], ['numero', '#e-num', 'o número'], ['bairro', '#e-bairro', 'o bairro'], ['cidade', '#e-cidade', 'a cidade'], ['uf', '#e-uf', 'o estado (UF)', /^[A-Za-z]{2}$/.test(e.uf)]]
     .find(([k, , , ok]) => (ok === undefined ? !String(e[k] || '').trim() : !ok));
-  if (faltando) { erro[3] = `Preencha ${faltando[2]}.`; desenhar(); return marcar(faltando[1]); }
+  if (faltando) { erro[4] = `Preencha ${faltando[2]}.`; desenhar(); return marcar(faltando[1]); }
   ocupado = true; desenhar();
   try {
     await api('/endereco', { metodo: 'PUT', corpo: { ...e, cupom: S.cupom } });
@@ -348,8 +390,8 @@ async function pagar() {
     location.href = r.url;
   } catch (err) {
     ocupado = false;
-    if (err.status === 401) { erro[2] = err.message; S.step = 2; desenhar(); return; }
-    erro[3] = err.message; desenhar();
+    if (err.status === 401) return voltarAoEmail(err.message);
+    erro[4] = err.message; desenhar();
   }
 }
 
@@ -362,7 +404,7 @@ async function iniciar() {
     return;
   }
   $('#teste').hidden = !CFG.teste;
-  S.step = Math.min(S.step, 3); S.max = Math.min(S.max, 3);
+  S.step = Math.min(S.step, 4); S.max = Math.min(S.max, 4);
   if (S.cor && !CFG.cores.some((c) => c.id === S.cor)) S.cor = null;
   if (!S.cor && CFG.cores.length) S.cor = CFG.cores[0].id;
 
@@ -377,15 +419,16 @@ async function iniciar() {
       const br = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
       S.cor = CFG.cores.some((c) => c.id === l.cor_diario_id) ? l.cor_diario_id : S.cor;
       S.membros = l.membros.length >= 2 ? l.membros.map((m) => ({ nome: m.nome, nasc: br(m.nascimento), genero: m.genero })) : S.membros;
-      S.dados = { nome: l.nome, cpf: mascaraCpf(l.cpf), email: l.email, whatsapp: mascaraFone(l.whatsapp) };
+      S.dados = { nome: l.nome || '', cpf: mascaraCpf(l.cpf || ''), email: l.email || '', whatsapp: mascaraFone(l.whatsapp || '') };
       if (l.endereco) S.end = { ...S.end, ...l.endereco, cep: mascaraCep(l.endereco.cep) };
-      S.step = 3; S.max = 3;
+      // Abre na etapa onde a pessoa parou.
+      S.step = S.max = l.etapa === 'familia' ? 2 : l.etapa === 'dados' ? 3 : 4;
     } catch (e) {
       $('#etapas').innerHTML = `<p style="color: #9A3A1E">${h(e.message)}</p>`;
       return;
     }
   }
   desenhar();
-  if (S.max >= 3) atualizarResumo();
+  if (S.max >= 4) atualizarResumo();
 }
 iniciar();

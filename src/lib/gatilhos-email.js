@@ -1,5 +1,5 @@
 // Quando cada e-mail automático sai. Roda a cada 5 minutos (e logo depois de pagamentos e etiquetas).
-// - Recebemos seu cadastro: 30 minutos depois de virar lead, se ainda não pagou (leads das últimas 24h).
+// - Recebemos seu cadastro: 30 minutos depois de virar lead (o e-mail digitado no carrinho), se ainda não pagou (leads das últimas 24h).
 // - Pagamento confirmado: quando o envio do mês é criado (pagamento confirmado).
 // - Pedido despachado: logística própria na hora da etiqueta; Melhor Envio quando o rastreio aparece.
 // - Entregue: quando o envio vira Entregue (com o link da pesquisa, que vale até o próximo pagamento).
@@ -22,7 +22,7 @@ async function cadastrosRecebidos() {
     // Link do carrinho já preenchido, válido por 7 dias (o mesmo da tela de Leads).
     const token = 'L-' + crypto.randomBytes(6).toString('base64url');
     await q(`INSERT INTO links_pagamento (token, tipo, lead_id, expira_em) VALUES ($1, 'primeira', $2, now() + interval '7 days')`, [token, l.id]);
-    const resumo = [`Membros: ${membros.map((m) => primeiro(m.nome)).join(', ') || '—'}`, l.cor ? `Cor do Caderno Faz e Conta: ${l.cor}` : null].filter(Boolean).join('\n');
+    const resumo = [membros.length ? `Membros: ${membros.map((m) => primeiro(m.nome)).join(', ')}` : null, l.cor && membros.length ? `Cor do Caderno Faz e Conta: ${l.cor}` : null].filter(Boolean).join('\n');
     const r = await email.enviar('cadastro_recebido', l.email, {
       nome: primeiro(l.nome), resumo_cadastro: resumo, link_pagamento: `${email.siteUrl()}/carrinho/${token}`,
     }, `lead:${l.id}`);

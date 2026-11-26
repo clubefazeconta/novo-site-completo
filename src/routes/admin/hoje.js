@@ -20,7 +20,7 @@ router.get('/', rota(async (req, res) => {
     (SELECT count(*) FROM lotes WHERE fechado_em IS NULL)::int AS lotes_abertos,
     (SELECT count(*) FROM assinaturas WHERE status = 'aguardando_pagamento')::int AS problemas_pagamento,
     (SELECT count(*) FROM cobrancas WHERE situacao = 'vencida_sem_resposta')::int AS cobrancas_conferir`);
-  const leads = await many(`SELECT id, nome, etapa, criado_em FROM leads WHERE convertido_em IS NULL AND temperatura IS NULL ORDER BY criado_em DESC LIMIT 6`);
+  const leads = await many(`SELECT id, coalesce(nome, email) AS nome, etapa, criado_em FROM leads WHERE convertido_em IS NULL AND temperatura IS NULL ORDER BY criado_em DESC LIMIT 6`);
   const problemas = await many(`SELECT a.id, a.codigo, s.nome, c.vencimento, c.motivo, c.situacao
     FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id
     LEFT JOIN LATERAL (SELECT vencimento, motivo, situacao FROM cobrancas WHERE assinatura_id = a.id AND situacao IN ('recusada', 'atrasada') ORDER BY vencimento DESC LIMIT 1) c ON true

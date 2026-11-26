@@ -2,7 +2,7 @@ import { api, h, $$, montarPagina, avisar, dataBR, linkPendente } from '/painel/
 
 const main = montarPagina('hoje', 'Hoje');
 const TEMPS = [['', 'Definir'], ['frio', 'Frio'], ['morno', 'Morno'], ['quente', 'Quente'], ['perdido', 'Perdido']];
-const PAROU = { endereco: 'parou no endereço', pagamento: 'parou no pagamento' };
+const PAROU = { familia: 'parou na família', dados: 'parou em meus dados', endereco: 'parou no endereço', pagamento: 'parou no pagamento' };
 
 document.head.insertAdjacentHTML('beforeend', `<style>
 .hj-card{text-decoration:none;color:#1E3A5F;background:#FFFFFF;border:1px solid #ECE6D8;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;position:relative}
