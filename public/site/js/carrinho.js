@@ -88,13 +88,13 @@ function etapa1() {
   if (aberta) {
     corpo = `<div style="display: flex; flex-direction: column; gap: 22px">
       <div style="display: flex; flex-direction: column; gap: 6px">
-        <span style="font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 19px">Personalize seu Diário</span>
-        <span style="font-size: 14px; color: #4A5D78">O Diário da Família é do jeito de vocês. Escolha a cor que mais gostam.</span>
+        <span style="font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 19px">Personalize seu Caderno Faz e Conta</span>
+        <span style="font-size: 14px; color: #4A5D78">O Caderno Faz e Conta é do jeito de vocês. Escolha a cor que mais gostam.</span>
         <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; border: 1px solid #ECE6D8; border-radius: 14px; padding: 18px; margin-top: 6px">
-          ${c ? `<img src="/arquivos/${c.foto_id}" alt="Foto do diário ${h(c.nome)}" style="flex: 1 1 260px; max-width: 340px; aspect-ratio: 4 / 5; border-radius: 12px; object-fit: cover; background: #FAF7EF; min-width: 0">`
-    : `<div style="flex: 1 1 260px; max-width: 340px; aspect-ratio: 4 / 5; border-radius: 12px; background: #FAF7EF; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; box-sizing: border-box; font-size: 14px; color: #6B7A90">Escolha uma cor para ver o diário</div>`}
+          ${c ? `<img src="/arquivos/${c.foto_id}" alt="Foto do Caderno Faz e Conta ${h(c.nome)}" style="flex: 1 1 260px; max-width: 340px; aspect-ratio: 4 / 5; border-radius: 12px; object-fit: cover; background: #FAF7EF; min-width: 0">`
+    : `<div style="flex: 1 1 260px; max-width: 340px; aspect-ratio: 4 / 5; border-radius: 12px; background: #FAF7EF; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; box-sizing: border-box; font-size: 14px; color: #6B7A90">Escolha uma cor para ver o Caderno Faz e Conta</div>`}
           <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 12px">
-            <span id="cor-label" style="font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1E3A5F">Cor do diário</span>
+            <span id="cor-label" style="font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1E3A5F">Cor do Caderno Faz e Conta</span>
             <div role="radiogroup" aria-labelledby="cor-label" style="display: flex; gap: 14px; flex-wrap: wrap">
               ${CFG.cores.map((x) => `<button type="button" role="radio" aria-checked="${x.id === S.cor}" data-cor="${x.id}" style="display: flex; flex-direction: column; align-items: center; gap: 6px; background: transparent; border: 0; padding: 0; font-family: inherit; font-size: 13px; color: #4A5D78; cursor: pointer">
                 <span aria-hidden="true" style="${x.id === S.cor ? 'border: 3px solid #1E3A5F;' : 'border: 1px solid #DCD3BF;'} width: 44px; height: 44px; border-radius: 50%; background: ${h(x.hex)}; display: flex; align-items: center; justify-content: center; box-sizing: border-box">${x.id === S.cor ? CHECK : ''}</span>${h(x.nome)}</button>`).join('') || '<span style="font-size: 14px; color: #6B7A90">Nenhuma cor disponível no momento.</span>'}
@@ -126,7 +126,7 @@ function etapa1() {
       <button type="button" id="ir2" style="align-self: flex-end; ${BTN}">Continuar</button>
     </div>`;
   } else {
-    corpo = `<span style="font-size: 14px; color: #4A5D78; padding-left: 42px">Diário ${h(c?.nome || '')} · ${S.membros.length} membros</span>`;
+    corpo = `<span style="font-size: 14px; color: #4A5D78; padding-left: 42px">Caderno Faz e Conta ${h(c?.nome || '')} · ${S.membros.length} membros</span>`;
   }
   return `<section aria-labelledby="et1" style="${SECAO}; gap: 16px">${cabecalho(1, 'Minha box')}${corpo}</section>`;
 }
@@ -272,7 +272,7 @@ function marcar(seletor) { const el = $(seletor); if (el) { el.classList.add('er
 
 function continuar1() {
   erro[1] = '';
-  if (!S.cor) { erro[1] = 'Escolha a cor do diário.'; return desenhar(); }
+  if (!S.cor) { erro[1] = 'Escolha a cor do Caderno Faz e Conta.'; return desenhar(); }
   for (let i = 0; i < S.membros.length; i++) {
     const m = S.membros[i];
     const quem = i === 0 ? 'do adulto' : i === 1 ? 'da criança' : `do membro extra ${i - 1}`;

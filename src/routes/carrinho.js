@@ -149,7 +149,7 @@ router.post('/lead', rota(async (req, res) => {
   const b = req.body || {};
   const membros = membrosDoCorpo(b.membros);
   const cor = parseInt(b.cor_diario_id, 10);
-  exigir(cor && await one('SELECT 1 FROM cores_diario WHERE id = $1 AND ativa AND foto_id IS NOT NULL', [cor]), 'Escolha a cor do diário.');
+  exigir(cor && await one('SELECT 1 FROM cores_diario WHERE id = $1 AND ativa AND foto_id IS NOT NULL', [cor]), 'Escolha a cor do Caderno Faz e Conta.');
   const nome = texto(b.nome, 120);
   exigir(nome && nome.includes(' '), 'Preencha o nome completo.');
   const cpf = soDigitos(b.cpf);
