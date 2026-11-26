@@ -21,12 +21,18 @@ function situacaoFatura(ap) {
 }
 
 async function faturas(preapprovalId, c) {
+  // Sem "limit": o MP recusa valores acima do máximo dele. Pagina pelo tamanho que ele devolve.
   const todas = [];
-  for (let offset = 0; offset < 1000; offset += 50) {
-    const r = await mp.get('/authorized_payments/search', { preapproval_id: preapprovalId, limit: 50, offset }, c);
-    const lista = r?.results || [];
-    todas.push(...lista);
-    if (lista.length < 50 || todas.length >= (r?.paging?.total ?? 0)) break;
+  try {
+    for (let pagina = 0; pagina < 40; pagina++) {
+      const r = await mp.get('/authorized_payments/search', { preapproval_id: preapprovalId, offset: todas.length || undefined }, c);
+      const lista = r?.results || [];
+      todas.push(...lista);
+      if (!lista.length || todas.length >= (r?.paging?.total ?? 0)) break;
+    }
+  } catch (err) {
+    // Se a busca de faturas falhar, ainda dá para achar o pagamento pela referência.
+    console.error('mp: faturas da assinatura', preapprovalId, err.message);
   }
   return todas;
 }
@@ -34,7 +40,7 @@ async function faturas(preapprovalId, c) {
 // Pagamentos aprovados com a nossa referência (checkout-N). O MP às vezes registra a 1ª cobrança da assinatura
 // como pagamento comum antes (ou em vez) de aparecer como fatura; por isso olhamos os dois lugares.
 async function pagamentosDaReferencia(ref, c) {
-  const r = await mp.get('/v1/payments/search', { external_reference: ref, sort: 'date_created', criteria: 'asc', limit: 50 }, c);
+  const r = await mp.get('/v1/payments/search', { external_reference: ref, sort: 'date_created', criteria: 'asc' }, c);
   return r?.results || [];
 }
 const SIT_PAGAMENTO = { approved: 'paga', authorized: 'paga', refunded: 'estornada', charged_back: 'estornada', rejected: 'recusada', cancelled: null, pending: 'prevista', in_process: 'prevista' };
