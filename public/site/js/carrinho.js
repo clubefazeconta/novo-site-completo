@@ -101,6 +101,74 @@ function etapa1() {
   return `<section aria-labelledby="et1" style="${SECAO}; gap: 16px">${cabecalho(1, 'E-mail')}${corpo}</section>`;
 }
 
+// Carrossel das cores do caderno (arrasta para o lado, como no Instagram) + "Quero esse".
+let slide = 0;
+const SETA = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d === 1 ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'}"></path></svg>`;
+const BTN_SETA = 'position: absolute; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255,255,255,.92); color: #1E3A5F; box-shadow: 0 2px 8px rgba(30,58,95,.18); display: flex; align-items: center; justify-content: center; cursor: pointer';
+function carrossel() {
+  const cores = CFG.cores;
+  if (!cores.length) return '<span style="font-size: 14px; color: #6B7A90">Nenhuma cor disponível no momento.</span>';
+  slide = Math.max(0, Math.min(slide, cores.length - 1));
+  return `<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 8px">
+    <div style="position: relative; width: 100%; max-width: 380px">
+      <div id="carrossel" role="region" aria-roledescription="carrossel" aria-label="Cores do Caderno Faz e Conta" tabindex="0" style="display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 14px; background: #FAF7EF">
+        ${cores.map((x, i) => `<div role="group" aria-roledescription="slide" aria-label="${i + 1} de ${cores.length}: ${h(x.nome)}" style="flex: 0 0 100%; scroll-snap-align: center; position: relative">
+          <img src="/arquivos/${x.foto_id}" alt="Caderno Faz e Conta ${h(x.nome)}" ${i > 1 ? 'loading="lazy"' : ''} draggable="false" style="display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover">
+          <span style="position: absolute; left: 12px; top: 12px; background: rgba(255,255,255,.92); color: #1E3A5F; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: ${h(x.hex)}; border: 1px solid rgba(30,58,95,.25)"></span>${h(x.nome)}</span>
+        </div>`).join('')}
+      </div>
+      ${cores.length > 1 ? `<button type="button" id="car-ant" aria-label="Cor anterior" style="${BTN_SETA}; left: 10px">${SETA(-1)}</button><button type="button" id="car-prox" aria-label="Próxima cor" style="${BTN_SETA}; right: 10px">${SETA(1)}</button>` : ''}
+    </div>
+    <div style="display: flex; gap: 10px; align-items: center" aria-label="Escolher cor">
+      ${cores.map((x, i) => `<button type="button" data-dot="${i}" aria-label="Ver ${h(x.nome)}" style="width: 22px; height: 22px; border-radius: 50%; padding: 0; cursor: pointer; background: ${h(x.hex)}; box-sizing: border-box; border: 1px solid rgba(30,58,95,.25)"></button>`).join('')}
+    </div>
+    <button type="button" id="quero" style="min-width: 220px; ${BTN}"></button>
+  </div>`;
+}
+function atualizarCarrossel() {
+  const x = CFG.cores[slide];
+  if (!x || !$('#quero')) return;
+  const escolhida = x.id === S.cor;
+  $('#quero').innerHTML = escolhida ? `✓ ${h(x.nome)} escolhido` : `Quero esse`;
+  $('#quero').style.background = escolhida ? '#3E9B6B' : '#F47C5A';
+  $('#quero').style.color = escolhida ? '#FFFFFF' : '#1E3A5F';
+  $('#quero').setAttribute('aria-pressed', String(escolhida));
+  $$('[data-dot]').forEach((d) => {
+    const i = Number(d.dataset.dot);
+    d.style.outline = i === slide ? '2px solid #1E3A5F' : 'none';
+    d.style.outlineOffset = '2px';
+    d.style.transform = i === slide ? 'scale(1.15)' : 'none';
+  });
+  if ($('#car-ant')) { $('#car-ant').style.visibility = slide === 0 ? 'hidden' : 'visible'; $('#car-prox').style.visibility = slide === CFG.cores.length - 1 ? 'hidden' : 'visible'; }
+}
+function irSlide(i, suave = true) {
+  const c = $('#carrossel');
+  if (!c) return;
+  slide = Math.max(0, Math.min(i, CFG.cores.length - 1));
+  c.scrollTo({ left: slide * c.clientWidth, behavior: suave ? 'smooth' : 'auto' });
+  atualizarCarrossel();
+}
+function ligarCarrossel() {
+  const c = $('#carrossel');
+  if (!c) return;
+  irSlide(slide, false);
+  let t;
+  c.addEventListener('scroll', () => {
+    clearTimeout(t);
+    t = setTimeout(() => { const i = Math.round(c.scrollLeft / c.clientWidth); if (i !== slide) { slide = i; atualizarCarrossel(); } }, 60);
+  });
+  c.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') irSlide(slide + 1); if (e.key === 'ArrowLeft') irSlide(slide - 1); });
+  $('#car-ant')?.addEventListener('click', () => irSlide(slide - 1));
+  $('#car-prox')?.addEventListener('click', () => irSlide(slide + 1));
+  $$('[data-dot]').forEach((d) => d.onclick = () => irSlide(Number(d.dataset.dot)));
+  $('#quero').onclick = () => {
+    S.cor = CFG.cores[slide].id;
+    if (erro[2]) { erro[2] = ''; $('#et2')?.closest('section')?.querySelector('[role=alert]')?.remove(); }
+    gravarLocal(CHAVE, { ...S });
+    atualizarCarrossel();
+  };
+}
+
 // ---------- Etapa 2: minha box (cor do caderno + família) ----------
 function etapa2() {
   if (S.max < 2) return '';
@@ -112,17 +180,7 @@ function etapa2() {
       <div style="display: flex; flex-direction: column; gap: 6px">
         <span style="font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 19px">Personalize seu Caderno Faz e Conta</span>
         <span style="font-size: 14px; color: #4A5D78">O Caderno Faz e Conta é do jeito de vocês. Escolha a cor que mais gostam.</span>
-        <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; border: 1px solid #ECE6D8; border-radius: 14px; padding: 18px; margin-top: 6px">
-          ${c ? `<img src="/arquivos/${c.foto_id}" alt="Foto do Caderno Faz e Conta ${h(c.nome)}" style="flex: 1 1 260px; max-width: 340px; aspect-ratio: 4 / 5; border-radius: 12px; object-fit: cover; background: #FAF7EF; min-width: 0">`
-    : `<div style="flex: 1 1 260px; max-width: 340px; aspect-ratio: 4 / 5; border-radius: 12px; background: #FAF7EF; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; box-sizing: border-box; font-size: 14px; color: #6B7A90">Escolha uma cor para ver o Caderno Faz e Conta</div>`}
-          <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 12px">
-            <span id="cor-label" style="font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1E3A5F">Cor do Caderno Faz e Conta</span>
-            <div role="radiogroup" aria-labelledby="cor-label" style="display: flex; gap: 14px; flex-wrap: wrap">
-              ${CFG.cores.map((x) => `<button type="button" role="radio" aria-checked="${x.id === S.cor}" data-cor="${x.id}" style="display: flex; flex-direction: column; align-items: center; gap: 6px; background: transparent; border: 0; padding: 0; font-family: inherit; font-size: 13px; color: #4A5D78; cursor: pointer">
-                <span aria-hidden="true" style="${x.id === S.cor ? 'border: 3px solid #1E3A5F;' : 'border: 1px solid #DCD3BF;'} width: 44px; height: 44px; border-radius: 50%; background: ${h(x.hex)}; display: flex; align-items: center; justify-content: center; box-sizing: border-box">${x.id === S.cor ? CHECK : ''}</span>${h(x.nome)}</button>`).join('') || '<span style="font-size: 14px; color: #6B7A90">Nenhuma cor disponível no momento.</span>'}
-            </div>
-          </div>
-        </div>
+        ${carrossel()}
       </div>
       <div style="display: flex; flex-direction: column; gap: 12px">
         <span style="font-size: 15px; font-weight: 600">Quem vai viver a box</span>
@@ -246,7 +304,7 @@ function ir(n) {
 
 function ligar() {
   $$('[data-ir]').forEach((b) => b.onclick = () => { erro = ERRO_VAZIO(); entrar = 0; ir(Number(b.dataset.ir)); });
-  $$('[data-cor]').forEach((b) => b.onclick = () => { S.cor = Number(b.dataset.cor); desenhar(`[data-cor="${S.cor}"]`); });
+  ligarCarrossel();
   $$('[data-m]').forEach((el) => {
     const ev = el.tagName === 'SELECT' ? 'change' : 'input';
     el.addEventListener(ev, () => {
@@ -313,7 +371,7 @@ async function continuar1() {
 async function continuar2() {
   if (ocupado) return;
   erro[2] = '';
-  if (!S.cor) { erro[2] = 'Escolha a cor do Caderno Faz e Conta.'; return desenhar(); }
+  if (!S.cor) { erro[2] = 'Escolha a cor do Caderno Faz e Conta: passe as fotos e toque em "Quero esse".'; return desenhar(); }
   for (let i = 0; i < S.membros.length; i++) {
     const m = S.membros[i];
     const quem = i === 0 ? 'do adulto' : i === 1 ? 'da criança' : `do membro extra ${i - 1}`;
@@ -410,7 +468,7 @@ async function iniciar() {
   $('#teste').hidden = !CFG.teste;
   S.step = Math.min(S.step, 4); S.max = Math.min(S.max, 4);
   if (S.cor && !CFG.cores.some((c) => c.id === S.cor)) S.cor = null;
-  if (!S.cor && CFG.cores.length) S.cor = CFG.cores[0].id;
+  slide = Math.max(0, CFG.cores.findIndex((c) => c.id === S.cor));
 
   if (linkToken && !lerLocal(CHAVE, null)) {
     try {
