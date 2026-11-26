@@ -27,7 +27,9 @@ function montarHtml(texto) {
   const URL_RE = /https?:\/\/[^\s<>()]+/g;
   const corpo = String(texto || '').split(/\n{2,}/).map((par) => {
     const links = [...new Set(par.match(URL_RE) || [])];
-    let t = par;
+    // Linha que só apresenta o link ("Acompanhe pelo painel: https://…") some: o botão já diz isso.
+    // Só a frase que apresenta o link sai; o resto da linha fica.
+    let t = par.replace(/(^|[.!?][ \t]+)[^.!?\n]*:[ \t]*https?:\/\/[^\s<>()]+[ \t]*$/gm, '$1');
     for (const u of links) t = t.split(u).join('\u0000');
     // Tira o link do meio do texto e limpa o que sobra: "(acompanhe em )", ": " no fim.
     t = t.replace(/\s*\([^()]*\u0000[^()]*\)/g, '').replace(/\u0000/g, '').replace(/[ \t]*:[ \t]*$/gm, '').replace(/[ \t]+$/gm, '').trim();
