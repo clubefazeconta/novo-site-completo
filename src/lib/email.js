@@ -40,7 +40,7 @@ function montarHtml(texto) {
   <div style="max-width:560px;margin:0 auto;padding:24px 16px">
     <div style="background:#1E3A5F;border-radius:14px 14px 0 0;padding:18px 24px"><img src="${siteUrl()}/images/logo.png" alt="Faz&amp;Conta" height="28" style="display:block;height:28px;width:auto"></div>
     <div style="background:#FFFFFF;border:1px solid #ECE6D8;border-top:0;border-radius:0 0 14px 14px;padding:24px;font-size:15px;line-height:1.6">${corpo}</div>
-    <p style="font-size:12px;color:#6B7A90;text-align:center;margin:14px 0 0">Faz&amp;Conta · histórias para viver em família</p>
+    <p style="font-size:12px;color:#6B7A90;text-align:center;margin:14px 0 0">Faz e Conta · Um jeito leve de guardar a infância</p>
   </div></body></html>`;
 }
 
