@@ -638,7 +638,7 @@ render();
 const NOMES_VARS = {
   ASAAS_API_KEY: 'Chave do Asaas (produção)', ASAAS_WEBHOOK_TOKEN: 'Token do webhook do Asaas (produção)',
   ASAAS_SANDBOX_API_KEY: 'Chave do Asaas (teste)', ASAAS_SANDBOX_WEBHOOK_TOKEN: 'Token do webhook do Asaas (teste)',
-  MP_TEST_ACESS_TOKEN: 'Mercado Pago: access token (teste)', MP_TEST_PUBLIC_KEY: 'Mercado Pago: public key (teste)',
+  MP_ACCESS_TOKEN: 'Mercado Pago: access token (produção)', MP_TEST_ACESS_TOKEN: 'Mercado Pago: access token (teste)', MP_TEST_PUBLIC_KEY: 'Mercado Pago: public key (teste)',
   SITE_URL: 'Endereço do site (SITE_URL)', RESEND_API_KEY: 'E-mails (Resend)', MELHOR_ENVIO_TOKEN: 'Melhor Envio',
 };
 async function cobranca() {

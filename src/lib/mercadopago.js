@@ -1,15 +1,15 @@
 // API do Mercado Pago (assinaturas = preapproval). Só o servidor fala com o MP; o cartão é digitado na página do MP.
-// Teste: MP_TEST_ACESS_TOKEN (nome exatamente como está no Railway). Produção ainda não está ligada.
+// Nomes exatamente como estão no Railway: teste = MP_TEST_ACESS_TOKEN (com "ACESS"), produção = MP_ACCESS_TOKEN.
 const { Erro } = require('./util');
 
 const BASE = 'https://api.mercadopago.com';
-const CHAVES = { sandbox: 'MP_TEST_ACESS_TOKEN' };
+const CHAVES = { sandbox: 'MP_TEST_ACESS_TOKEN', producao: 'MP_ACCESS_TOKEN' };
 
 function cfg(ambiente) {
   const nome = CHAVES[ambiente];
-  if (!nome) throw new Erro('O Mercado Pago de produção ainda não está ligado. Use o modo Teste.');
+  if (!nome) throw new Erro('Ambiente do Mercado Pago desconhecido.');
   const token = process.env[nome];
-  if (!token) throw new Erro(`A chave do Mercado Pago de teste não está no Railway (${nome}).`);
+  if (!token) throw new Erro(`A chave do Mercado Pago de ${ambiente === 'producao' ? 'produção' : 'teste'} não está no Railway (${nome}).`);
   return { ambiente, token };
 }
 
