@@ -657,7 +657,7 @@ async function cobranca() {
           <span style="${LBL}">Provedor</span>
           <div style="display: flex; flex-wrap: wrap; gap: 12px">
             ${opcao('prov', 'asaas', c.provedor, 'Asaas', 'Página segura do Asaas.')}
-            ${opcao('prov', 'mercadopago', c.provedor, 'Mercado Pago', 'Página segura do Mercado Pago. Por enquanto só em Teste.')}
+            ${opcao('prov', 'mercadopago', c.provedor, 'Mercado Pago', 'Página segura do Mercado Pago.')}
           </div>
           <span style="${LBL}">Ambiente</span>
           <div style="display: flex; flex-wrap: wrap; gap: 12px">
