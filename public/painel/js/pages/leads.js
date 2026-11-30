@@ -46,7 +46,7 @@ main.innerHTML = `
   <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
     <div style="display: flex; flex-direction: column; gap: 2px">
       <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 30px">Leads</h1>
-      <span style="color: #4A5D78; font-size: 14px">Quem preencheu "Meus dados" no carrinho. A temperatura (frio, morno, quente, perdido) é a equipe que marca</span>
+      <span style="color: #4A5D78; font-size: 14px">Quem digitou o e-mail no carrinho e ainda não pagou. A temperatura (frio, morno, quente, perdido) é a equipe que marca</span>
     </div>
     <label style="display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 0 12px; min-width: 260px">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7A90" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
@@ -74,7 +74,7 @@ async function carregar() {
         <td style="${TD}">${tempSelect(l)}</td>
         <td style="${TD}">${h(fone(l.whatsapp))}</td>
         <td style="${TD}">${l.membros} membros</td>
-        <td style="${TD}">${l.recusado_em ? `<span title="${h(l.recusa_motivo ? `Motivo: ${l.recusa_motivo}` : 'O cartão foi recusado na página de pagamento')}" style="display: inline-block; background: #FDE3D9; color: #9A3A1E; padding: 3px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; white-space: nowrap">Cartão recusado</span>` : PAROU[l.etapa]}</td>
+        <td style="${TD}">${l.recusado_em ? `<span title="${h(l.recusa_motivo ? `Motivo: ${l.recusa_motivo}` : 'O cartão foi recusado na página de pagamento')}" style="display: inline-block; background: #FDE3D9; color: #9A3A1E; padding: 3px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; white-space: nowrap">Cartão recusado</span>${l.recusa_motivo ? `<div style="font-size: 12px; color: #9A3A1E; margin-top: 4px">${h(l.recusa_motivo)}</div>` : ''}` : PAROU[l.etapa]}</td>
         ${linkStatus(l)}
         <td style="padding: 8px; text-align: right; white-space: nowrap"><button type="button" data-ed="${l.id}" style="${BTN_EDITAR}">Editar</button><button type="button" data-link="${l.id}" style="${BTN_LINK}">Gerar link</button></td></tr>`).join('') || vazio(8, 'Nenhum lead aqui.')) + '</tbody></table></div>';
   } else if (estado.aba === 'conv') {
