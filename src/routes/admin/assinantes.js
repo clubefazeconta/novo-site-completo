@@ -2,6 +2,7 @@
 // Cancelar inativa a assinatura no Asaas; reativar volta para ativa lá (ou pelo link de reativação, com novo pagamento).
 const crypto = require('crypto');
 const express = require('express');
+const { FINANCEIRO_SQL, PAGO_SQL } = require('../../lib/envios');
 const { q, one, many, tx } = require('../../db');
 const { rota, Erro, exigir, texto, numero, data, paginacao, soDigitos, cpfValido, hojeISO } = require('../../lib/util');
 
@@ -184,9 +185,12 @@ router.get('/assinaturas/:id', rota(async (req, res) => {
     WHERE a.id = $1`, [req.params.id]);
   exigir(a, 'Assinatura não encontrada.');
   a.membros = await many('SELECT * FROM membros WHERE assinatura_id = $1 ORDER BY ordem, id', [a.id]);
+  // Ordem cronológica de verdade: data do envio; sem envio ainda, data do pagamento ou do vencimento (nunca a data de importação).
   a.envios = await many(`SELECT e.*, b.tipo AS box_tipo, b.numero AS box_numero, b.nome AS box_nome, b.atividade,
+      ${FINANCEIRO_SQL('c', 'e')} AS financeiro, ${PAGO_SQL('e')} AS pode_despachar,
       (SELECT count(*) FROM respostas_pesquisa r WHERE r.envio_id = e.id)::int AS respostas
-    FROM envios e LEFT JOIN boxes b ON b.id = e.box_id WHERE e.assinatura_id = $1 ORDER BY e.criado_em DESC`, [a.id]);
+    FROM envios e LEFT JOIN boxes b ON b.id = e.box_id LEFT JOIN cobrancas c ON c.id = e.cobranca_id
+    WHERE e.assinatura_id = $1 ORDER BY coalesce(e.enviado_em, e.pago_em, e.vencimento, (e.criado_em AT TIME ZONE 'America/Sao_Paulo')::date) DESC, e.id DESC`, [a.id]);
   a.cobrancas = await many(`SELECT c.*, (SELECT codigo FROM envios e WHERE e.cobranca_id = c.id LIMIT 1) AS envio
     FROM cobrancas c WHERE c.assinatura_id = $1 ORDER BY coalesce(c.vencimento, c.pago_em) DESC`, [a.id]);
   a.asaas_web = painelWeb(a.asaas_ambiente);
@@ -306,6 +310,8 @@ router.post('/assinaturas/:id/cancelar', rota(async (req, res) => {
     await db.q(`UPDATE assinaturas SET status = 'cancelada', cancelada_em = now(), motivo_cancelamento = $1, atualizado_em = now(),
         observacoes = CASE WHEN $3::text IS NULL THEN observacoes ELSE concat_ws(E'\n', observacoes, $3::text) END WHERE id = $2`,
     [texto(req.body.motivo, 500), a.id, falhas.length ? `Atenção: ao cancelar, não foi possível excluir no Asaas a(s) cobrança(s) ${falhas.join(', ')}. Confira no Asaas.` : null]);
+    // Envios previstos que ainda não foram pagos nem despachados deixam de existir (o histórico fica).
+    await require('../../lib/envios').cancelarEnviosFuturos(a.id, db);
     if (apagadas.length) await db.q('DELETE FROM cobrancas WHERE assinatura_id = $1 AND asaas_cobranca_id = ANY($2)', [a.id, apagadas]);
   });
   // E-mail "Assinatura cancelada" para a família (a equipe pode desmarcar na janela).
@@ -384,7 +390,7 @@ router.post('/assinaturas/:id/reativacao/link', rota(async (req, res) => {
     desconto && !desconto.cupom_id ? desconto.valor : null, desconto ? desconto.aplica_em : null, manter ? a.valor_mensal : null]);
   const base = `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
   const url = `${base}/reativar/${token}`;
-  res.json({ url, calc, mensagem: `Oi, ${a.nome.split(' ')[0]}! Seu link para reativar a assinatura da Faz&Conta: ${url}` });
+  res.json({ url, calc, mensagem: `Oi, ${a.nome.split(' ')[0]}! Seu link para reativar a assinatura da Faz e Conta: ${url}` });
 }));
 
 // ---------- Link para pagar a mensalidade pendente (Problemas de pagamento) ----------
@@ -404,13 +410,122 @@ router.post('/assinaturas/:id/link-pendente', rota(async (req, res) => {
       [token, a.id, a.valor_mensal]);
     const base = `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
     const url = `${base}/reativar/${token}`;
-    return res.json({ url, tipo: 'mercadopago', mensagem: `Oi, ${primeiro}! A mensalidade da sua assinatura Faz&Conta não foi paga. Por esse link você paga com outro cartão e a sua box segue normalmente: ${url}` });
+    return res.json({ url, tipo: 'mercadopago', mensagem: `Oi, ${primeiro}! A mensalidade da sua assinatura Faz e Conta não foi paga. Por esse link você paga com outro cartão e a sua box segue normalmente: ${url}` });
   }
   const c = await one(`SELECT link_fatura, vencimento, coalesce(valor_cheio - desconto, valor_cheio) AS valor FROM cobrancas
     WHERE assinatura_id = $1 AND situacao IN ('recusada', 'atrasada', 'prevista') AND vencimento <= $2 AND link_fatura IS NOT NULL
     ORDER BY vencimento DESC LIMIT 1`, [a.id, hojeISO()]);
   exigir(c, 'Não achei mensalidade pendente com fatura no Asaas. Clique em "Atualizar do Asaas" na ficha da assinatura e tente de novo.');
-  res.json({ url: c.link_fatura, tipo: 'asaas', mensagem: `Oi, ${primeiro}! A mensalidade da sua assinatura Faz&Conta não foi paga. Por esse link você paga com outro cartão ou outro meio e a sua box segue normalmente: ${c.link_fatura}` });
+  res.json({ url: c.link_fatura, tipo: 'asaas', mensagem: `Oi, ${primeiro}! A mensalidade da sua assinatura Faz e Conta não foi paga. Por esse link você paga com outro cartão ou outro meio e a sua box segue normalmente: ${c.link_fatura}` });
+}));
+
+// ---------- Conciliar cobranças de assinaturas antigas do Asaas (mesma família) ----------
+// Só leitura no Asaas. Lista as outras assinaturas do mesmo cliente e as cobranças delas; a equipe escolhe o que importar
+// e a qual envio antigo cada pagamento corresponde. Cobranças importadas ficam marcadas como históricas:
+// não criam envio, não contam mês pago e não disparam e-mail.
+async function clienteAsaasDa(a) {
+  if (a.asaas_cliente_id) return a.asaas_cliente_id;
+  const sub = await asaas.get(`/subscriptions/${encodeURIComponent(a.asaas_assinatura_id)}`, null, cfgDa(a));
+  return sub.customer || null;
+}
+const diasEntre = (x, y) => Math.abs((new Date(`${String(x).slice(0, 10)}T12:00:00Z`) - new Date(`${String(y).slice(0, 10)}T12:00:00Z`)) / 864e5);
+
+router.get('/assinaturas/:id/conciliar', rota(async (req, res) => {
+  const a = await one(`SELECT a.*, s.asaas_cliente_id FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id WHERE a.id = $1`, [req.params.id]);
+  exigir(a && temSubAsaas(a), 'A conciliação é para assinaturas do Asaas (sub_…).');
+  const cfg = cfgDa(a);
+  const cliente = await clienteAsaasDa(a);
+  exigir(cliente, 'Não achei o cliente desta assinatura no Asaas.');
+  const subs = (await asaas.get('/subscriptions', { customer: cliente, limit: 100 }, cfg)).data || [];
+  // Envios já cadastrados que ainda não têm pagamento ligado (ex.: envios antigos).
+  const envios = await many(`SELECT e.id, e.codigo, e.pago_em, e.enviado_em, e.antigo, b.tipo AS box_tipo, b.numero AS box_numero, b.nome AS box_nome
+    FROM envios e LEFT JOIN boxes b ON b.id = e.box_id WHERE e.assinatura_id = $1 AND e.cobranca_id IS NULL AND e.status <> 'cancelada'
+    ORDER BY coalesce(e.enviado_em, e.pago_em) NULLS LAST, e.id`, [a.id]);
+  const sugerir = (data) => {
+    if (!data) return null;
+    const c = envios.filter((e) => e.pago_em && diasEntre(e.pago_em, data) <= 7).sort((x, y) => diasEntre(x.pago_em, data) - diasEntre(y.pago_em, data))[0];
+    return c ? c.id : null;
+  };
+  const outras = [];
+  for (const sub of subs.filter((x) => x.id !== a.asaas_assinatura_id)) {
+    const pags = [];
+    let offset = 0;
+    for (;;) {
+      const r = await asaas.get('/payments', { subscription: sub.id, limit: 100, offset }, cfg);
+      for (const p of r.data || []) if (!p.deleted) pags.push(p);
+      if (!r.hasMore) break;
+      offset += (r.data || []).length;
+    }
+    const ja = pags.length ? await many(`SELECT c.asaas_cobranca_id, x.codigo FROM cobrancas c JOIN assinaturas x ON x.id = c.assinatura_id WHERE c.asaas_cobranca_id = ANY($1)`, [pags.map((p) => p.id)]) : [];
+    outras.push({
+      id: sub.id, status: sub.deleted ? 'REMOVIDA' : sub.status, valor: sub.value, descricao: sub.description || '', criada: sub.dateCreated || null,
+      cobrancas: pags.sort((x, y) => String(x.dueDate).localeCompare(String(y.dueDate))).map((p) => {
+        const pago = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(p.status) ? (p.clientPaymentDate || p.paymentDate || null) : null;
+        return { id: p.id, vencimento: p.dueDate, pago_em: pago, valor: p.value, status: p.status, forma: p.billingType,
+          ja_importada: ja.find((j) => j.asaas_cobranca_id === p.id)?.codigo || null, envio_sugerido: pago ? sugerir(pago) : null };
+      }),
+    });
+  }
+  // Pagamentos desta assinatura (já no sistema) sem envio: anteriores ao cadastro, por exemplo.
+  const semEnvio = await many(`SELECT c.id, c.asaas_cobranca_id, c.vencimento, c.pago_em, coalesce(c.valor_pago, c.valor_cheio) AS valor, c.historica
+    FROM cobrancas c WHERE c.assinatura_id = $1 AND c.situacao = 'paga' AND NOT EXISTS (SELECT 1 FROM envios e WHERE e.cobranca_id = c.id)
+    ORDER BY c.pago_em`, [a.id]);
+  res.json({
+    cliente, atual: a.asaas_assinatura_id, outras,
+    sem_envio: semEnvio.map((c) => ({ ...c, envio_sugerido: sugerir(c.pago_em) })),
+    envios: envios.map((e) => ({ id: e.id, codigo: e.codigo, box: e.box_tipo === 'tematica' ? e.box_nome : e.box_numero ? `Box ${e.box_numero}` : 'Box', pago_em: e.pago_em, enviado_em: e.enviado_em })),
+  });
+}));
+
+router.post('/assinaturas/:id/conciliar', rota(async (req, res) => {
+  const a = await one(`SELECT a.*, s.asaas_cliente_id FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id WHERE a.id = $1`, [req.params.id]);
+  exigir(a && temSubAsaas(a), 'A conciliação é para assinaturas do Asaas (sub_…).');
+  const cfg = cfgDa(a);
+  const importar = (Array.isArray(req.body.importar) ? req.body.importar : []).filter((x) => /^pay_/.test(String(x.asaas_cobranca_id || '')));
+  const vincular = Array.isArray(req.body.vincular) ? req.body.vincular : [];
+  exigir(importar.length || vincular.length, 'Escolha pelo menos uma cobrança.');
+  const cliente = importar.length ? await clienteAsaasDa(a) : null;
+  // Lê de novo cada cobrança no Asaas: só importa se for do mesmo cliente e de outra assinatura.
+  const lidas = [];
+  for (const x of importar) {
+    const p = await asaas.get(`/payments/${encodeURIComponent(x.asaas_cobranca_id)}`, null, cfg);
+    exigir(p && !p.deleted && p.customer === cliente, `A cobrança ${x.asaas_cobranca_id} não é deste cliente no Asaas.`);
+    exigir(p.subscription && p.subscription !== a.asaas_assinatura_id, `A cobrança ${x.asaas_cobranca_id} é da assinatura atual: use "Atualizar do Asaas".`);
+    lidas.push({ p, envio_id: Number(x.envio_id) || null });
+  }
+  const { SITUACAO_ASAAS, cartaoDa } = require('../../lib/cobrancas');
+  const out = await tx(async (db) => {
+    let importadas = 0;
+    let ligadas = 0;
+    const ligar = async (cobrancaId, envioId) => {
+      if (!envioId) return;
+      const e = await db.one(`SELECT id FROM envios WHERE id = $1 AND assinatura_id = $2 AND cobranca_id IS NULL FOR UPDATE`, [envioId, a.id]);
+      exigir(e, 'Um dos envios escolhidos já tem pagamento ligado. Atualize a janela.');
+      const c = await db.one(`SELECT * FROM cobrancas WHERE id = $1 AND assinatura_id = $2 AND situacao = 'paga'
+        AND NOT EXISTS (SELECT 1 FROM envios x WHERE x.cobranca_id = cobrancas.id)`, [cobrancaId, a.id]);
+      exigir(c, 'Só dá para ligar um pagamento confirmado que ainda não tem envio.');
+      await db.q(`UPDATE envios SET cobranca_id = $1, pago_em = coalesce(pago_em, $2), valor_pago = coalesce(valor_pago, $3), vencimento = coalesce(vencimento, $4), atualizado_em = now() WHERE id = $5`,
+        [c.id, c.pago_em, c.valor_pago ?? c.valor_cheio, c.vencimento, e.id]);
+      ligadas += 1;
+    };
+    for (const { p, envio_id: envioId } of lidas) {
+      const situacao = SITUACAO_ASAAS[p.status] || 'prevista';
+      const cheio = Number(p.originalValue ?? p.value);
+      const ja = await db.one('SELECT id, assinatura_id FROM cobrancas WHERE asaas_cobranca_id = $1', [p.id]);
+      exigir(!ja || ja.assinatura_id === a.id, `A cobrança ${p.id} já está em outra assinatura do sistema.`);
+      const c = ja || await db.one(`INSERT INTO cobrancas (assinatura_id, asaas_cobranca_id, vencimento, pago_em, valor_cheio, desconto, valor_pago, situacao, asaas_status,
+          link_fatura, forma_pagamento, cartao, historica, asaas_assinatura_origem)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,true,$13) RETURNING id`,
+      [a.id, p.id, p.dueDate || null, situacao === 'paga' ? (p.clientPaymentDate || p.paymentDate || null) : null, cheio,
+        Math.max(0, Math.round((cheio - Number(p.value)) * 100) / 100), situacao === 'paga' ? Number(p.value) : null, situacao, p.status,
+        p.invoiceUrl || null, p.billingType || null, cartaoDa(p), p.subscription]);
+      if (!ja) importadas += 1;
+      if (situacao === 'paga') await ligar(c.id, envioId);
+    }
+    for (const v of vincular) await ligar(Number(v.cobranca_id), Number(v.envio_id));
+    return { importadas, ligadas };
+  });
+  res.json(out);
 }));
 
 // ---------- Cadastrar assinante que já existe (já assina e paga pelo Asaas) ----------
@@ -455,8 +570,8 @@ router.post('/assinantes/existente', rota(async (req, res) => {
     // Envios antigos: entram como Entregue, com a pesquisa encerrada.
     for (const e of Array.isArray(b.envios_antigos) ? b.envios_antigos : []) {
       const box = await db.one(`SELECT id FROM boxes WHERE id = $1`, [e.box_id || 0]);
-      await db.q(`INSERT INTO envios (assinatura_id, box_id, status, pago_em, valor_pago, enviado_em, entregue_em, rastreio, logistica, antigo)
-                  VALUES ($1,$2,'entregue',$3,$4,$5,$5,$6,$7,true)`,
+      await db.q(`INSERT INTO envios (assinatura_id, box_id, status, pago_em, valor_pago, enviado_em, entregue_em, rastreio, logistica, antigo, pago_confirmado_em)
+                  VALUES ($1,$2,'entregue',$3,$4,$5,$5,$6,$7,true,now())`,
       [a.id, box ? box.id : null, data(e.pago_em), numero(e.valor), data(e.enviado_em), texto(e.rastreio, 60), e.rastreio ? 'melhor_envio' : 'propria']);
     }
     return a;

@@ -110,7 +110,7 @@ async function editar(id) {
         ${campo('WhatsApp', 'whatsapp', l.whatsapp, '1 1 180px')}
         ${campo('E-mail', 'email', l.email, '1 1 240px', 'type="email"')}
         <div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px"><label style="${LBL}">Temperatura</label><select name="temperatura" style="${CAMPO}">${TEMPS.map(([v, n]) => `<option value="${v}"${(l.temperatura || '') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
-        <div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px"><label style="${LBL}">Cor do diário</label><select name="cor_diario_id" style="${CAMPO}"><option value="">—</option>${cores.map((c) => `<option value="${c.id}"${l.cor_diario_id == c.id ? ' selected' : ''}>${h(c.nome)}</option>`).join('')}</select></div>
+        <div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px"><label style="${LBL}">Cor do caderno</label><select name="cor_diario_id" style="${CAMPO}"><option value="">—</option>${cores.map((c) => `<option value="${c.id}"${l.cor_diario_id == c.id ? ' selected' : ''}>${h(c.nome)}</option>`).join('')}</select></div>
       </div>
       <div style="display: flex; flex-direction: column; gap: 6px">
         <label for="ed-obs" style="font-size: 14px; font-weight: 600">Observações</label>
@@ -178,7 +178,7 @@ async function gerarLink(id) {
   const DESC = [['nenhum', 'Sem desconto'], ['cupom', 'Cupom cadastrado'], ['avulso', 'Desconto avulso']];
   const j = abrirJanela({
     titulo: 'Link de pagamento',
-    subtitulo: `${h(l.nome || l.email)} · ${l.membros.length} membros${cor ? ` · diário ${h(cor.nome.toLowerCase())}` : ''}`,
+    subtitulo: `${h(l.nome || l.email)} · ${l.membros.length} membros${cor ? ` · caderno ${h(cor.nome.toLowerCase())}` : ''}`,
     conteudo: `<div style="display: flex; flex-direction: column; gap: 8px">
         <span id="lk-desc" style="font-size: 14px; font-weight: 600">Desconto</span>
         <div role="radiogroup" aria-labelledby="lk-desc" id="descs" style="display: flex; flex-wrap: wrap; gap: 8px"></div>

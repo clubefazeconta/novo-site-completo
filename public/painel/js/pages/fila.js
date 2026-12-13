@@ -59,10 +59,14 @@ function aniv(a) {
   return `<span style="display: inline-flex; align-items: center; gap: 5px; ${COR_ANIV[a.genero] || COR_ANIV.nao_informado} padding: 2px 9px; border-radius: 6px; font-weight: 600; font-size: 13px; white-space: nowrap">${BOLO}${h(a.nome)}, ${a.idade_atual} ${a.idade_atual === 1 ? 'ano' : 'anos'}</span>`;
 }
 
+const PAG = { aguardando: ['Aguardando', '#FBEFC9', '#6B4E00'], atraso: ['Em atraso', '#FDE3D9', '#9A3A1E'], confirmado: ['Confirmado', '#E3F2EA', '#24704B'],
+  recusado: ['Recusado', '#FDE3D9', '#9A3A1E'], estornado: ['Estornado', '#EDEBE6', '#9A3A1E'] };
+const pagamento = (e) => { const [t, bg, cor] = PAG[e.financeiro] || [e.financeiro, '#EDEBE6', '#55525F']; return `<span style="padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 13px; white-space: nowrap; background: ${bg}; color: ${cor}">${t}${e.financeiro === 'confirmado' && e.pago_em ? ` ${dm(e.pago_em)}` : ''}</span>`; };
+
 function desenharFila() {
   const c = $('#conteudo');
   if (!FILA.total) {
-    c.innerHTML = '<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; padding: 32px; text-align: center; color: #6B7A90">Nenhum envio esperando lote. Quando um pagamento for confirmado, o envio aparece aqui.</div>';
+    c.innerHTML = '<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; padding: 32px; text-align: center; color: #6B7A90">Nenhum envio esperando lote. Quando uma mensalidade estiver prevista para os próximos 30 dias, o envio aparece aqui, mesmo antes do pagamento.</div>';
     return;
   }
   const filtros = [{ chave: 'todas', rotulo: 'Todas', n: FILA.total }, ...FILA.boxes];
@@ -74,27 +78,28 @@ function desenharFila() {
     </div>
     ${estado.box === 'definir' ? '<div role="status" style="background: #FFF3CF; color: #7A5A00; border-radius: 12px; padding: 10px 14px; font-size: 14px">Estes envios ainda não têm box: a box da jornada com esse número não foi cadastrada. Cadastre em <a href="/painel/boxes">Boxes</a> e eles passam para a box certa sozinhos.</div>' : ''}
     <div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; overflow-x: auto">
-      <table style="width: 100%; min-width: 860px; border-collapse: collapse; font-size: 14px">
+      <table style="width: 100%; min-width: 980px; border-collapse: collapse; font-size: 14px">
         <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF">
           <th style="padding: 12px 14px; width: 32px"><input type="checkbox" id="todos" aria-label="Selecionar todos" ${todosSel ? 'checked' : ''} style="${CHK}"></th>
-          <th style="padding: 12px 8px; font-weight: 600">Prazo</th><th style="padding: 12px 8px; font-weight: 600">Pagamento</th><th style="padding: 12px 8px; font-weight: 600">Envio</th>
+          <th style="padding: 12px 8px; font-weight: 600">Prazo</th><th style="padding: 12px 8px; font-weight: 600">Vencimento</th><th style="padding: 12px 8px; font-weight: 600">Pagamento</th><th style="padding: 12px 8px; font-weight: 600">Envio</th>
           <th style="padding: 12px 8px; font-weight: 600">Assinante</th><th style="padding: 12px 8px; font-weight: 600">Membros</th><th style="padding: 12px 8px; font-weight: 600">Box</th><th style="padding: 12px 8px; font-weight: 600">Aniversário</th>
         </tr></thead>
         <tbody>
           ${itens.map((e) => `<tr style="border-top: 1px solid #F0EBDF">
             <td style="padding: 12px 14px"><input type="checkbox" data-sel="${e.id}" aria-label="Selecionar ${h(e.codigo)}" ${estado.sel.has(e.id) ? 'checked' : ''} style="${CHK}"></td>
             <td style="padding: 12px 8px">${prazo(e.prazo)}</td>
-            <td style="padding: 12px 8px">${dm(e.pago_em)}</td>
+            <td style="padding: 12px 8px">${dm(e.vencimento || e.pago_em)}</td>
+            <td style="padding: 12px 8px">${pagamento(e)}</td>
             <td style="padding: 12px 8px; font-weight: 600">${h(e.codigo)}</td>
             <td style="padding: 12px 8px"><a href="/painel/assinatura?id=${e.assinatura_id}">${h(e.assinante)}</a></td>
             <td style="padding: 12px 8px">${plural(e.adultos, 'adulto', 'adultos')} · ${plural(e.criancas, 'criança', 'crianças')}</td>
-            <td style="padding: 12px 8px">${e.box_id ? h(e.box) : `<span style="${TAG_ALERTA}">Box ${e.jornada_numero} a definir</span>`}${e.diario ? ` · diário ${h(e.diario.toLowerCase())}` : ''}</td>
+            <td style="padding: 12px 8px">${e.box_id ? h(e.box) : `<span style="${TAG_ALERTA}">Box ${e.jornada_numero} a definir</span>`}${e.diario ? ` · caderno ${h(e.diario.toLowerCase())}` : ''}${e.ocorrencia ? `<div style="font-size: 12.5px; color: #9A3A1E; margin-top: 4px">⚠ ${h(e.ocorrencia)}</div>` : ''}</td>
             <td style="padding: 12px 8px">${e.aniversarios.length ? `<span style="display: flex; flex-wrap: wrap; gap: 4px">${e.aniversarios.map(aniv).join('')}</span>` : '<span style="color: #4A5D78">—</span>'}</td>
           </tr>`).join('')}
         </tbody>
       </table>
     </div>
-    <span style="font-size: 13px; color: #6B7A90; margin-top: -6px">O prazo é a data do pagamento + 5 dias úteis. O lote é de uma box só: filtre pela box, selecione e crie o lote.</span>`;
+    <span style="font-size: 13px; color: #6B7A90; margin-top: -6px">O prazo é a data do pagamento + 5 dias úteis (enquanto não pagou, conta do vencimento). Dá para preparar antes do pagamento, mas a box só sai com o pagamento confirmado. O lote é de uma box só: filtre pela box, selecione e crie o lote.</span>`;
   $$('[data-box]').forEach((b) => b.onclick = () => { estado.box = b.dataset.box; estado.sel.clear(); carregarFila(); });
   $$('[data-sel]').forEach((x) => x.onchange = () => { const id = Number(x.dataset.sel); if (x.checked) estado.sel.add(id); else estado.sel.delete(id); desenhar(); });
   $('#todos').onchange = (ev) => { itens.forEach((e) => (ev.target.checked ? estado.sel.add(e.id) : estado.sel.delete(e.id))); desenhar(); };

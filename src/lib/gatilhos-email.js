@@ -32,7 +32,9 @@ async function cadastrosRecebidos() {
 
 async function pagamentosConfirmados() {
   const envios = await many(`SELECT e.id, s.nome, s.email FROM envios e JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id
-    WHERE NOT e.antigo AND e.cobranca_id IS NOT NULL AND e.criado_em > now() - interval '2 days'
+    WHERE NOT e.antigo AND e.cobranca_id IS NOT NULL AND e.status <> 'cancelada' AND e.pago_em IS NOT NULL
+      AND e.pago_confirmado_em > now() - interval '2 days'
+      AND NOT EXISTS (SELECT 1 FROM cobrancas ch WHERE ch.id = e.cobranca_id AND ch.historica)
       AND NOT EXISTS (SELECT 1 FROM emails_enviados x WHERE x.chave = 'pagamento_confirmado' AND x.referencia = 'envio:' || e.id AND x.status = 'enviado')
     ORDER BY e.id LIMIT 50`);
   for (const e of envios) {

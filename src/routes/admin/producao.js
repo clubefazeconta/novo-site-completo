@@ -4,7 +4,11 @@
 const express = require('express');
 const { q, one, many, tx } = require('../../db');
 const { rota, exigir, idade, texto, hojeISO, paginacao, soDigitos } = require('../../lib/util');
-const { maisDiasUteis } = require('../../lib/envios');
+const { maisDiasUteis, FINANCEIRO_SQL, PAGO_SQL, cancelarEnvio } = require('../../lib/envios');
+
+// Despacho só com pagamento confirmado. A box pode ser preparada antes, mas não sai.
+const SEM_PAGAMENTO = 'pagamento ainda não confirmado';
+const pagamentoOk = async (db, envioId) => !!(await db.one(`SELECT 1 FROM envios e WHERE e.id = $1 AND ${PAGO_SQL('e')}`, [envioId]));
 const me = require('../../lib/melhorenvio');
 const { dispararEmails } = require('../../lib/gatilhos-email');
 
@@ -49,20 +53,20 @@ async function membrosPorAssinatura(ids) {
   return out;
 }
 
-const SEL_ENVIO = `e.*, a.codigo AS assinatura_codigo, a.assinante_id, s.nome AS assinante, s.whatsapp,
+const SEL_ENVIO = `e.*, ${FINANCEIRO_SQL('c', 'e')} AS financeiro, ${PAGO_SQL('e')} AS pode_despachar, a.codigo AS assinatura_codigo, a.assinante_id, s.nome AS assinante, s.whatsapp,
   a.rua, a.numero, a.complemento, a.bairro, a.cidade, a.uf, a.cep,
   b.tipo AS box_tipo, b.numero AS box_numero, b.nome AS box_nome, b.capitulo, b.atividade, b.checklist AS box_checklist,
   cd.nome AS cor_nome, cd.hex AS cor_hex,
   -- Foto da pesquisa da box anterior da mesma assinatura: vai impressa nesta box.
   (SELECT r.foto_id FROM respostas_pesquisa r WHERE r.foto_id IS NOT NULL AND r.envio_id = (
-    SELECT ep.id FROM envios ep WHERE ep.assinatura_id = e.assinatura_id AND ep.id <> e.id AND (ep.pago_em, ep.id) < (e.pago_em, e.id)
-    ORDER BY ep.pago_em DESC, ep.id DESC LIMIT 1) ORDER BY r.id DESC LIMIT 1) AS foto_pesquisa_id`;
+    SELECT ep.id FROM envios ep WHERE ep.assinatura_id = e.assinatura_id AND ep.id <> e.id AND (coalesce(ep.pago_em, ep.vencimento), ep.id) < (coalesce(e.pago_em, e.vencimento), e.id)
+    ORDER BY coalesce(ep.pago_em, ep.vencimento) DESC, ep.id DESC LIMIT 1) ORDER BY r.id DESC LIMIT 1) AS foto_pesquisa_id`;
 const FROM_ENVIO = `FROM envios e JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id
-  LEFT JOIN boxes b ON b.id = e.box_id LEFT JOIN cores_diario cd ON cd.id = e.cor_diario_id`;
+  LEFT JOIN boxes b ON b.id = e.box_id LEFT JOIN cores_diario cd ON cd.id = e.cor_diario_id LEFT JOIN cobrancas c ON c.id = e.cobranca_id`;
 
 // ---------- Na fila ----------
 router.get('/fila', rota(async (req, res) => {
-  const todos = await many(`SELECT ${SEL_ENVIO} ${FROM_ENVIO} WHERE e.status = 'pagamento_confirmado' AND e.lote_id IS NULL ORDER BY e.prazo, e.id`);
+  const todos = await many(`SELECT ${SEL_ENVIO} ${FROM_ENVIO} WHERE e.status = 'a_preparar' AND e.lote_id IS NULL ORDER BY e.prazo, e.id`);
   const membros = await membrosPorAssinatura([...new Set(todos.map((e) => e.assinatura_id))]);
   const grupos = new Map();
   for (const e of todos) {
@@ -74,10 +78,11 @@ router.get('/fila', rota(async (req, res) => {
   const filtro = req.query.box && req.query.box !== 'todas' ? String(req.query.box) : null;
   const itens = todos.filter((e) => !filtro || (e.box_id ? String(e.box_id) : 'definir') === filtro).map((e) => {
     const ms = membros[e.assinatura_id] || [];
-    const pago = String(e.pago_em).slice(0, 10);
+    const pago = String(e.pago_em || e.vencimento || e.prazo).slice(0, 10);
     const criancas = ms.filter((m) => ehCrianca(m, pago)).length;
     return {
-      id: e.id, codigo: e.codigo, prazo: e.prazo, pago_em: e.pago_em, assinante: e.assinante, assinatura_id: e.assinatura_id, assinatura: e.assinatura_codigo,
+      id: e.id, codigo: e.codigo, prazo: e.prazo, pago_em: e.pago_em, vencimento: e.vencimento, financeiro: e.financeiro, ocorrencia: e.ocorrencia,
+      assinante: e.assinante, assinatura_id: e.assinatura_id, assinatura: e.assinatura_codigo,
       adultos: ms.length - criancas, criancas, box_id: e.box_id, box: rotuloBox(e), jornada_numero: e.jornada_numero,
       diario: e.leva_diario ? (e.cor_nome || 'cor a definir') : null, aniversarios: aniversarios(ms, pago),
     };
@@ -91,7 +96,7 @@ router.post('/lotes', rota(async (req, res) => {
   exigir(ids.length, 'Selecione pelo menos um envio.');
   const lote = await tx(async (db) => {
     const envios = await db.many(`SELECT id, box_id, status, lote_id FROM envios WHERE id = ANY($1) FOR UPDATE`, [ids]);
-    exigir(envios.length === ids.length && envios.every((e) => e.status === 'pagamento_confirmado' && !e.lote_id),
+    exigir(envios.length === ids.length && envios.every((e) => e.status === 'a_preparar' && !e.lote_id),
       'Algum envio selecionado já saiu da fila. Atualize a página.');
     exigir(envios.every((e) => e.box_id), 'Tem envio com "Box a definir". Cadastre a box em Boxes antes de criar o lote.');
     exigir(new Set(envios.map((e) => e.box_id)).size === 1, 'O lote é de uma box só. Filtre pela box e selecione de novo.');
@@ -123,7 +128,7 @@ async function itensChecklist(box) {
 
 // Itens do "Importante" de cada envio (aniversários, diário, brinde): também são marcados ao embalar.
 function importantes(e, ms) {
-  const pago = String(e.pago_em).slice(0, 10);
+  const pago = String(e.pago_em || e.vencimento || e.prazo).slice(0, 10);
   const out = aniversarios(ms, pago).map((a) => ({ chave: `i:aniv:${a.nome}:${a.data}`, tipo: 'aniversario', ...a }));
   if (e.leva_diario) out.push({ chave: 'i:diario', tipo: 'diario', nome: e.cor_nome || 'cor a definir', hex: e.cor_hex || null });
   if (e.brinde) out.push({ chave: 'i:brinde', tipo: 'brinde', frase: e.brinde.frase || null });
@@ -137,8 +142,8 @@ const completo = (checklist, itens, imp = []) => [...itens.atividade, ...itens.e
 async function envioParaChecklist(db, id) {
   const e = await db.one(`SELECT e.*, b.checklist AS box_checklist, cd.nome AS cor_nome, cd.hex AS cor_hex,
     (SELECT r.foto_id FROM respostas_pesquisa r WHERE r.foto_id IS NOT NULL AND r.envio_id = (
-    SELECT ep.id FROM envios ep WHERE ep.assinatura_id = e.assinatura_id AND ep.id <> e.id AND (ep.pago_em, ep.id) < (e.pago_em, e.id)
-    ORDER BY ep.pago_em DESC, ep.id DESC LIMIT 1) ORDER BY r.id DESC LIMIT 1) AS foto_pesquisa_id FROM envios e
+    SELECT ep.id FROM envios ep WHERE ep.assinatura_id = e.assinatura_id AND ep.id <> e.id AND (coalesce(ep.pago_em, ep.vencimento), ep.id) < (coalesce(e.pago_em, e.vencimento), e.id)
+    ORDER BY coalesce(ep.pago_em, ep.vencimento) DESC, ep.id DESC LIMIT 1) ORDER BY r.id DESC LIMIT 1) AS foto_pesquisa_id FROM envios e
     LEFT JOIN boxes b ON b.id = e.box_id LEFT JOIN cores_diario cd ON cd.id = e.cor_diario_id WHERE e.id = $1 FOR UPDATE OF e`, [id]);
   if (!e) return null;
   e.membros = await db.many('SELECT nome, nascimento, genero, tipo FROM membros WHERE assinatura_id = $1 ORDER BY ordem, id', [e.assinatura_id]);
@@ -155,7 +160,7 @@ router.get('/lotes/:id', rota(async (req, res) => {
   const resumo = { atividades: envios.length, kits: { f: 0, m: 0, n: 0, adultos: 0, criancas: 0 }, diarios: {}, fotos: 0, aniversarios: 0, aniv: { f: 0, m: 0, n: 0, adultos: 0, criancas: 0 }, brindes: 0 };
   const lista = envios.map((e) => {
     const ms = membros[e.assinatura_id] || [];
-    const pago = String(e.pago_em).slice(0, 10);
+    const pago = String(e.pago_em || e.vencimento || e.prazo).slice(0, 10);
     for (const m of ms) {
       resumo.kits[m.genero === 'feminino' ? 'f' : m.genero === 'masculino' ? 'm' : 'n'] += 1;
       resumo.kits[ehCrianca(m, pago) ? 'criancas' : 'adultos'] += 1;
@@ -171,6 +176,7 @@ router.get('/lotes/:id', rota(async (req, res) => {
     if (e.foto_pesquisa_id) resumo.fotos += 1;
     return {
       id: e.id, codigo: e.codigo, assinante: e.assinante, assinatura: e.assinatura_codigo, assinatura_id: e.assinatura_id, prazo: e.prazo, pago_em: e.pago_em, status: e.status,
+      vencimento: e.vencimento, financeiro: e.financeiro, pode_despachar: e.pode_despachar, ocorrencia: e.ocorrencia,
       membros: ms.map((m) => ({ nome: m.nome, idade: idade(m.nascimento, pago), genero: m.genero, tipo: m.tipo })),
       importantes: imp,
       endereco: { rua: e.rua, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade, uf: e.uf, cep: e.cep },
@@ -234,7 +240,7 @@ router.post('/envios/:id/tirar', rota(async (req, res) => {
     const e = await db.one('SELECT id, lote_id, status FROM envios WHERE id = $1 FOR UPDATE', [req.params.id]);
     exigir(e && e.lote_id, 'Envio não encontrado em um lote.');
     exigir(['em_producao', 'embalado'].includes(e.status), 'Esse envio já foi despachado.');
-    await db.q(`UPDATE envios SET lote_id = NULL, status = 'pagamento_confirmado', checklist = '{}', embalado_em = NULL, atualizado_em = now() WHERE id = $1`, [e.id]);
+    await db.q(`UPDATE envios SET lote_id = NULL, status = 'a_preparar', checklist = '{}', embalado_em = NULL, atualizado_em = now() WHERE id = $1`, [e.id]);
     const resta = await db.one('SELECT count(*)::int AS n FROM envios WHERE lote_id = $1', [e.lote_id]);
     if (!resta.n) await db.q('DELETE FROM lotes WHERE id = $1', [e.lote_id]);
     return { lote_apagado: !resta.n };
@@ -295,6 +301,7 @@ router.post('/envios/:id/cotacao', rota(async (req, res) => {
 
 // Gera a etiqueta no Melhor Envio: carrinho → compra (saldo da carteira) → geração. Se parar no meio, tenta de novo do ponto onde parou.
 async function etiquetaMe(envioId) {
+  exigir(await pagamentoOk({ one }, envioId), 'O pagamento dessa mensalidade ainda não foi confirmado. A etiqueta só sai depois do pagamento.');
   const { e, rem, seguro, item, volume } = await dadosMe({ one }, envioId);
   exigir(e.me_servico_id, 'Escolha um frete do Melhor Envio.');
   exigir(rem.documento && rem.telefone && rem.email && rem.bairro, 'Preencha CPF, telefone, e-mail e bairro do remetente em Configurações › Envios.');
@@ -344,6 +351,7 @@ router.post('/envios/:id/etiqueta', rota(async (req, res) => {
     const e = await db.one('SELECT * FROM envios WHERE id = $1 FOR UPDATE', [req.params.id]);
     exigir(e && e.lote_id, 'Envio não encontrado em um lote.');
     exigir(e.status === 'embalado', e.status === 'em_producao' ? 'Termine os checklists antes de gerar a etiqueta.' : 'A etiqueta desse envio já foi gerada.');
+    exigir(await pagamentoOk(db, e.id), 'O pagamento dessa mensalidade ainda não foi confirmado. A box pode ficar preparada, mas só sai depois do pagamento.');
     const entregador = texto(req.body.entregador, 80) || e.entregador;
     exigir(['propria', 'melhor_envio'].includes(req.body.logistica), 'Escolha a forma de envio.');
     if (req.body.logistica === 'melhor_envio') return { melhor_envio: true };
@@ -380,6 +388,7 @@ router.post('/lotes/:id/gerar-etiquetas', rota(async (req, res) => {
   const hoje = hojeISO();
   for (const e of envios) {
     if (e.status !== 'embalado') { if (e.status === 'em_producao') out.puladas.push({ codigo: e.codigo, motivo: 'ainda não está embalado' }); continue; }
+    if (!(await pagamentoOk({ one }, e.id))) { out.puladas.push({ codigo: e.codigo, motivo: SEM_PAGAMENTO }); continue; }
     if (e.logistica === 'melhor_envio' && e.me_servico_id) {
       try { out.lote_fechado = await gerarMe(e.id) || out.lote_fechado; out.geradas.push(e.id); } catch (err) { out.erros.push({ codigo: e.codigo, motivo: err.message }); }
     } else if (e.logistica === 'propria' && (nome || e.entregador)) {
@@ -454,6 +463,7 @@ router.post('/lotes/:id/etiquetas', rota(async (req, res) => {
         continue;
       }
       if (e.status !== 'embalado') { out.puladas.push({ codigo: e.codigo, motivo: 'ainda não está embalado' }); continue; }
+      if (!(await pagamentoOk(db, e.id))) { out.puladas.push({ codigo: e.codigo, motivo: SEM_PAGAMENTO }); continue; }
       if (e.logistica === 'melhor_envio') { out.puladas.push({ codigo: e.codigo, motivo: 'frete do Melhor Envio: gere no cartão do envio' }); continue; }
       const entregador = nome || e.entregador;
       if (!entregador) { out.puladas.push({ codigo: e.codigo, motivo: 'sem o nome do motoboy ou da transportadora' }); continue; }
@@ -495,33 +505,65 @@ async function marcarEntreguesPropria() {
 }
 
 // ---------- Tela Envios ----------
+// Abas: preparo (ainda não saiu), caminho, histórico e todos. Filtros financeiro e operacional combinam entre si.
+const OPERACIONAL = ['a_preparar', 'em_producao', 'embalado', 'enviado', 'entregue', 'cancelada'];
+const FINANCEIRO = ['aguardando', 'atraso', 'confirmado', 'recusado', 'estornado'];
 router.get('/envios', rota(async (req, res) => {
   await marcarEntreguesPropria();
-  const aba = ['historico', 'caminho'].includes(req.query.aba) ? req.query.aba : 'preparo';
+  const aba = ['historico', 'caminho', 'todos'].includes(req.query.aba) ? req.query.aba : 'preparo';
   const params = [];
   const WHERE_ABA = {
-    preparo: `e.status IN ('pagamento_confirmado', 'em_producao', 'embalado')`,
+    preparo: `e.status IN ('a_preparar', 'em_producao', 'embalado')`,
     caminho: `e.status = 'enviado'`,
     historico: `e.status = 'entregue' AND NOT e.antigo`,
+    todos: 'true',
   };
   let where = WHERE_ABA[aba];
+  const fin = FINANCEIRO.includes(req.query.fin) ? req.query.fin : null;
+  const op = req.query.op === 'liberado' || req.query.op === 'ocorrencia' || OPERACIONAL.includes(req.query.op) ? req.query.op : null;
+  if (fin) { params.push(fin); where += ` AND ${FINANCEIRO_SQL('c', 'e')} = $${params.length}`; }
+  if (op === 'liberado') where += ` AND e.status = 'a_preparar' AND ${PAGO_SQL('e')}`;
+  else if (op === 'ocorrencia') where += ' AND e.ocorrencia IS NOT NULL';
+  else if (op) { params.push(op); where += ` AND e.status = $${params.length}`; }
   const busca = texto(req.query.busca, 100);
   if (busca) {
+    const n = params.length;
     params.push(`%${busca}%`, busca.toUpperCase(), soDigitos(busca) ? `#${soDigitos(busca)}` : '-');
-    where += ` AND (s.nome ILIKE $1 OR upper(e.rastreio) = $2 OR upper(a.codigo) = $2 OR e.codigo = $3 OR upper(e.codigo) = $2 OR e.entregador ILIKE $1)`;
+    where += ` AND (s.nome ILIKE $${n + 1} OR upper(e.rastreio) = $${n + 2} OR upper(a.codigo) = $${n + 2} OR e.codigo = $${n + 3} OR upper(e.codigo) = $${n + 2} OR e.entregador ILIKE $${n + 1})`;
   }
+  const FROM = `FROM envios e JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id LEFT JOIN cobrancas c ON c.id = e.cobranca_id`;
   const { limite, offset } = paginacao(req);
-  const total = (await one(`SELECT count(*)::int AS n FROM envios e JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id WHERE ${where}`, params)).n;
-  const ordem = { preparo: 'e.prazo, e.id', caminho: `(e.previsao_entrega < '${hojeISO()}') DESC, e.previsao_entrega, e.id`, historico: 'e.entregue_em DESC, e.id DESC' }[aba];
-  const itens = await many(`SELECT e.id, e.codigo, e.status, e.pago_em, e.prazo, e.lote_id, lo.codigo AS lote, e.enviado_em, e.entregue_em, e.previsao_entrega, e.logistica, e.rastreio, e.entregador, e.me_servico,
+  const total = (await one(`SELECT count(*)::int AS n ${FROM} WHERE ${where}`, params)).n;
+  // Preparo: pela proximidade do vencimento (padrão) ou pelo prazo de postagem.
+  const porPrazo = req.query.ordem === 'prazo';
+  const ordem = {
+    preparo: porPrazo ? 'e.prazo, e.id' : 'coalesce(e.vencimento, e.pago_em), e.prazo, e.id',
+    caminho: `(e.previsao_entrega < '${hojeISO()}') DESC, e.previsao_entrega, e.id`,
+    historico: 'e.entregue_em DESC, e.id DESC',
+    todos: porPrazo ? 'e.prazo DESC NULLS LAST, e.id DESC' : 'coalesce(e.enviado_em, e.vencimento, e.pago_em) DESC NULLS LAST, e.id DESC',
+  }[aba];
+  const itens = await many(`SELECT e.id, e.codigo, e.status, e.pago_em, e.vencimento, e.prazo, e.lote_id, lo.codigo AS lote, e.enviado_em, e.entregue_em, e.previsao_entrega,
+      e.logistica, e.rastreio, e.entregador, e.me_servico, e.leva_diario, e.ocorrencia, cd.nome AS cor_nome,
+      ${FINANCEIRO_SQL('c', 'e')} AS financeiro, ${PAGO_SQL('e')} AS pode_despachar, c.valor_cheio, c.link_fatura,
+      (SELECT count(*) FROM membros m WHERE m.assinatura_id = a.id)::int AS membros,
       a.id AS assinatura_id, a.codigo AS assinatura, a.assinante_id, s.nome AS assinante,
       b.tipo AS box_tipo, b.numero AS box_numero, b.nome AS box_nome, e.box_id, e.jornada_numero
-    FROM envios e JOIN assinaturas a ON a.id = e.assinatura_id JOIN assinantes s ON s.id = a.assinante_id LEFT JOIN boxes b ON b.id = e.box_id
-    LEFT JOIN lotes lo ON lo.id = e.lote_id
+    ${FROM} LEFT JOIN boxes b ON b.id = e.box_id LEFT JOIN lotes lo ON lo.id = e.lote_id LEFT JOIN cores_diario cd ON cd.id = e.cor_diario_id
     WHERE ${where} ORDER BY ${ordem} LIMIT ${limite} OFFSET ${offset}`, params);
   const cont = await one(`SELECT count(*) FILTER (WHERE status = 'enviado')::int AS caminho,
-      count(*) FILTER (WHERE status IN ('pagamento_confirmado', 'em_producao', 'embalado'))::int AS preparo FROM envios`);
+      count(*) FILTER (WHERE status IN ('a_preparar', 'em_producao', 'embalado'))::int AS preparo FROM envios`);
   res.json({ itens: itens.map((e) => ({ ...e, box: rotuloBox(e) })), total, caminho: cont.caminho, preparo: cont.preparo });
+}));
+
+// Cancelar um envio que ainda não saiu (ex.: pagamento estornado ou recusado e a família não vai seguir).
+router.post('/envios/:id/cancelar', rota(async (req, res) => {
+  res.json(await cancelarEnvio(req.params.id));
+}));
+
+// Ocorrência revisada pela equipe: some do destaque.
+router.post('/envios/:id/ocorrencia/resolver', rota(async (req, res) => {
+  await q('UPDATE envios SET ocorrencia = NULL, atualizado_em = now() WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
 }));
 
 module.exports = router;

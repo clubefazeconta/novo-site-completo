@@ -51,7 +51,7 @@ function resumoHtml(r, box) {
   return [
     cel('Atividades', `${r.atividades}× ${h(box.atividade || box.rotulo)}`, true),
     celTags('Kits por membro', kits, kits === 1 ? 'membro' : 'membros', r.kits),
-    cel('Diários', diarios.length ? diarios.map(([c, n]) => `${n} ${h(c.toLowerCase())}`).join(', ') : '<span style="font-weight: 500; color: #6B7A90">Nenhum</span>'),
+    cel('Cadernos Faz e Conta', diarios.length ? diarios.map(([c, n]) => `${n} ${h(c.toLowerCase())}`).join(', ') : '<span style="font-weight: 500; color: #6B7A90">Nenhum</span>'),
     cel('Fotos', r.fotos ? `${r.fotos}` : '<span style="font-weight: 500; color: #6B7A90">Nenhuma</span>'),
     r.aniversarios ? celTags('Aniversários', r.aniversarios, 'no mês', r.aniv) : cel('Aniversários', '<span style="font-weight: 500; color: #6B7A90">Nenhum</span>'),
     ...(r.brindes ? [cel('Brindes', `${r.brindes}`)] : []),
@@ -65,7 +65,7 @@ function tags(e, travado) {
     const feito = !!e.checklist[i.chave];
     let cor, txt;
     if (i.tipo === 'aniversario') { cor = COR_ANIV[i.genero] || COR_ANIV.nao_informado; txt = `🎂 ${h(i.nome)}, ${i.faz} ${i.faz === 1 ? 'ano' : 'anos'} em ${dm(i.data)}`; }
-    else if (i.tipo === 'diario') { cor = 'background: #EAF5FC; color: #1E3A5F; border: 1px solid #BFDDF2;'; txt = `Diário ${h(i.nome.toLowerCase())}`; }
+    else if (i.tipo === 'diario') { cor = 'background: #EAF5FC; color: #1E3A5F; border: 1px solid #BFDDF2;'; txt = `Caderno Faz e Conta ${h(i.nome.toLowerCase())}`; }
     else if (i.tipo === 'foto') { cor = 'background: #E3F2EA; color: #24704B;'; txt = '📷 Foto da pesquisa'; }
     else { cor = 'background: #FBEFC9; color: #6B4E00;'; txt = `Brinde: ${h(i.frase || 'brinde da promoção')}`; }
     return `<button type="button" data-imp="${h(i.chave)}" data-envio="${e.id}" aria-pressed="${feito}" ${travado ? 'disabled' : ''} title="${feito ? 'Clique para desmarcar' : 'Clique quando separar'}"
@@ -101,8 +101,8 @@ function painelEnvio(e) {
   else if (cot.erro) fretes = `<span style="font-size: 12px; color: #9A3A1E">${h(cot.erro)}</span> <button type="button" data-recotar="${e.id}" style="${LINK}">Cotar de novo</button>`;
   else if (!cot.opcoes.length) fretes = '<span style="font-size: 12px; color: #6B7A90">Nenhum frete do Melhor Envio para este CEP.</span>';
   else fretes = cot.opcoes.map((o) => opcao(viaMe && e.me_servico_id === o.id, `data-frete="${e.id}" data-servico="${o.id}"`, h(o.nome), `${dinheiro(o.preco)} · ${o.prazo} ${o.prazo === 1 ? 'dia' : 'dias'}`)).join('');
-  const pode = e.status === 'embalado' && ((propria && (e.entregador || '').trim()) || viaMe);
-  const motivo = e.status !== 'embalado' ? 'Termine os checklists antes' : !(propria || viaMe) ? 'Escolha a forma de envio' : propria && !(e.entregador || '').trim() ? 'Escreva o nome do motoboy ou da transportadora' : '';
+  const pode = e.status === 'embalado' && e.pode_despachar && ((propria && (e.entregador || '').trim()) || viaMe);
+  const motivo = e.status !== 'embalado' ? 'Termine os checklists antes' : !e.pode_despachar ? 'Pagamento ainda não confirmado: a box só sai depois do pagamento' : !(propria || viaMe) ? 'Escolha a forma de envio' : propria && !(e.entregador || '').trim() ? 'Escreva o nome do motoboy ou da transportadora' : '';
   return `<div role="radiogroup" aria-label="Forma de envio" style="display: flex; flex-direction: column; gap: 6px">
       ${fretes}
       ${opcao(propria, `data-propria="${e.id}"`, 'Logística própria', '')}
@@ -154,6 +154,8 @@ function card(e) {
     <div style="${feito ? 'background: #EEF7F1;' : 'background: #FAF7EF; border-bottom: 1px solid #F0EBDF;'} padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center">
       <button type="button" role="checkbox" aria-checked="${s}" aria-label="Selecionar ${h(e.codigo)}" data-sel="${e.id}" class="lt-cb" style="${s ? ON : OFFCB}">${s ? OK_SVG : ''}</button>
       <h2 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 20px">${h(e.codigo)} · ${h(e.assinante)}</h2>
+      ${!e.pode_despachar ? `<span style="padding: 3px 10px; border-radius: 6px; font-weight: 600; font-size: 12.5px; background: ${e.financeiro === 'aguardando' ? '#FBEFC9; color: #6B4E00' : '#FDE3D9; color: #9A3A1E'}">${{ aguardando: 'Aguardando pagamento', atraso: 'Pagamento em atraso', recusado: 'Pagamento recusado', estornado: 'Pagamento estornado' }[e.financeiro] || 'Pagamento não confirmado'}${e.vencimento ? ` · vence ${String(e.vencimento).slice(8, 10)}/${String(e.vencimento).slice(5, 7)}` : ''}</span>` : ''}
+      ${e.ocorrencia ? `<span style="padding: 3px 10px; border-radius: 6px; font-weight: 600; font-size: 12.5px; background: #FDE3D9; color: #9A3A1E">⚠ ${h(e.ocorrencia)}</span>` : ''}
       <a href="/painel/assinatura?id=${e.assinatura_id}" style="font-size: 13px; color: #4A5D78">${h(e.assinatura)}</a>
       <span style="${urgente(e.prazo) && !feito ? 'background: #FDE3D9; color: #9A3A1E;' : 'background: #F0EBDF; color: #4A5D78;'} padding: 2px 9px; border-radius: 6px; font-size: 12px; font-weight: 600">Prazo ${dm(e.prazo)}</span>
       <span style="flex: 1 1 auto"></span>
@@ -318,7 +320,7 @@ function desenhar() {
   });
   $$('[data-entregador]').forEach((x) => {
     const e = L.envios.find((v) => v.id === Number(x.dataset.entregador));
-    x.oninput = () => { e.entregador = x.value; const g = $(`[data-gerar="${e.id}"]`); const ok = e.status === 'embalado' && x.value.trim(); g.setAttribute('aria-disabled', String(!ok)); g.style.cssText = g.style.cssText.replace(/border:[^;]*;|background:[^;]*;|color:[^;]*;|cursor:[^;]*;/g, '') + (ok ? 'border: 0; background: #1E3A5F; color: #FDF9EF; cursor: pointer;' : 'border: 1.5px solid #ECE6D8; background: #FFFFFF; color: #8A95A6; cursor: default;'); };
+    x.oninput = () => { e.entregador = x.value; const g = $(`[data-gerar="${e.id}"]`); const ok = e.status === 'embalado' && e.pode_despachar && x.value.trim(); g.setAttribute('aria-disabled', String(!ok)); g.style.cssText = g.style.cssText.replace(/border:[^;]*;|background:[^;]*;|color:[^;]*;|cursor:[^;]*;/g, '') + (ok ? 'border: 0; background: #1E3A5F; color: #FDF9EF; cursor: pointer;' : 'border: 1.5px solid #ECE6D8; background: #FFFFFF; color: #8A95A6; cursor: default;'); };
     x.onchange = () => api(`/producao/envios/${e.id}/logistica`, { metodo: 'PUT', corpo: { logistica: 'propria', entregador: x.value } }).catch((err) => avisar(err.message, true));
   });
   $$('[data-frete]').forEach((b) => b.onclick = async () => {
@@ -362,7 +364,7 @@ function desenhar() {
 async function carregar() {
   const y = scrollY;
   L = await api(`/producao/lotes/${id}`);
-  document.title = `Lote ${L.codigo} · Painel Faz&Conta`;
+  document.title = `Lote ${L.codigo} · Painel Faz e Conta`;
   desenhar();
   scrollTo(0, y);
   cotarTodos();
