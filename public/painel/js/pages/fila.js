@@ -121,6 +121,14 @@ function desenharLotes() {
           else if (p === hojeISO()) alerta = 'Prazo vence hoje';
           else if (p === amanha()) alerta = 'Prazo vence amanhã';
         }
+        if (!l.total) {
+          return `<div style="color: #1E3A5F; background: #FFFFFF; border: 1px dashed #DCD3BF; border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><span style="font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 24px">${h(l.codigo)}</span><span style="font-size: 13px; color: #4A5D78">criado em ${new Date(l.criado_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}</span></div>
+          <span style="font-size: 15px; font-weight: 600">${h(l.box)} · lote vazio</span>
+          <span style="font-size: 13px; color: #4A5D78">Os envios saíram deste lote. Ele pode ser excluído.</span>
+          <button type="button" data-excluir-lote="${l.id}" data-codigo="${h(l.codigo)}" style="align-self: flex-start; border: 1.5px solid #E5684B; background: #FFFFFF; color: #9A3A1E; padding: 8px 14px; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Excluir lote</button>
+        </div>`;
+        }
         return `<a href="/painel/lote?id=${l.id}" style="text-decoration: none; color: #1E3A5F; background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
           <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><span style="font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 24px">${h(l.codigo)}</span><span style="font-size: 13px; color: #4A5D78">criado em ${new Date(l.criado_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}</span></div>
           <span style="font-size: 15px; font-weight: 600">${h(l.box)} · ${plural(l.total, 'envio', 'envios')}</span>
@@ -133,6 +141,15 @@ function desenharLotes() {
       }).join('')}
     </div>
     <span style="font-size: 13px; color: #6B7A90">Clique num lote para continuar de onde parou. O progresso dos checklists fica salvo.</span>`;
+  c.querySelectorAll('[data-excluir-lote]').forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try {
+      await api(`/producao/lotes/${b.dataset.excluirLote}`, { metodo: 'DELETE' });
+      avisar(`Lote ${b.dataset.codigo} excluído`);
+      LOTES = await api('/producao/lotes');
+      desenhar();
+    } catch (err) { avisar(err.message, true); b.disabled = false; }
+  });
 }
 
 function desenhar() {

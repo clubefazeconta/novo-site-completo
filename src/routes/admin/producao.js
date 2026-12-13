@@ -118,6 +118,13 @@ router.get('/lotes', rota(async (req, res) => {
   res.json(lotes.map((l) => ({ ...l, box: rotuloBox(l) })));
 }));
 
+// Lote vazio (os envios saíram dele, ex.: cancelados): pode ser excluído. Lote com envio não.
+router.delete('/lotes/:id', rota(async (req, res) => {
+  const r = await one(`DELETE FROM lotes l WHERE l.id = $1 AND l.fechado_em IS NULL AND NOT EXISTS (SELECT 1 FROM envios e WHERE e.lote_id = l.id) RETURNING id`, [req.params.id]);
+  exigir(r, 'Só dá para excluir um lote em andamento que não tem nenhum envio.');
+  res.json({ ok: true });
+}));
+
 async function itensChecklist(box) {
   const emb = await many('SELECT id, item FROM checklist_embalagem ORDER BY ordem, id');
   return {
