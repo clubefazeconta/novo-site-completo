@@ -8,9 +8,10 @@ const TIPOS = ['parceiro', 'embaixador1', 'embaixador2'];
 
 // Cada cobrança paga de uma família que usou o cupom do parceiro, com a comissão daquela cobrança.
 // A regra (percentual e "só a primeira" ou "todas") é a que valia no dia em que a família assinou.
+// Cobranças históricas (conciliadas de assinaturas antigas do Asaas) não entram: eram do sistema antigo.
 const COBRANCAS_COM_COMISSAO = `
   WITH pagas AS (
-    SELECT c.id, c.pago_em, c.valor_pago, a.id AS assinatura_id, a.codigo AS assinatura, s.nome AS assinante, s.codigo AS assinante_codigo,
+    SELECT c.id, c.pago_em, c.valor_pago, c.historica, a.id AS assinatura_id, a.codigo AS assinatura, s.nome AS assinante, s.codigo AS assinante_codigo,
            a.regra_comissao, cu.parceiro_id,
            row_number() OVER (PARTITION BY a.id ORDER BY c.pago_em, c.id) AS ordem
     FROM cobrancas c
@@ -24,7 +25,7 @@ const COBRANCAS_COM_COMISSAO = `
               ELSE round(valor_pago * coalesce((regra_comissao->>'percentual')::numeric, 0) / 100, 2) END AS comissao
   FROM pagas
   -- Regra "só a primeira": as mensalidades seguintes não geram comissão e nem entram no relatório.
-  WHERE NOT (coalesce(regra_comissao->>'regra', 'todas') = 'primeira' AND ordem > 1)`;
+  WHERE NOT (coalesce(regra_comissao->>'regra', 'todas') = 'primeira' AND ordem > 1) AND NOT historica`;
 
 router.get('/', rota(async (req, res) => {
   const { limite, offset } = req.query.todos ? { limite: 1000, offset: 0 } : paginacao(req);
@@ -123,3 +124,4 @@ router.delete('/:id/meses/:mes/pagar', rota(async (req, res) => {
 }));
 
 module.exports = router;
+module.exports.COBRANCAS_COM_COMISSAO = COBRANCAS_COM_COMISSAO;

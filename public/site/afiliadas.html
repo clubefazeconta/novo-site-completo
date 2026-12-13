@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel do Parceiro · Faz e Conta</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0;background:#FDF9EF;color:#1E3A5F;font-family:'Inter','Segoe UI',sans-serif}
+a{color:#1E3A5F}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #8CC9F0;outline-offset:2px}
+[hidden]{display:none!important}
+.fd{font-family:'Fredoka',sans-serif;font-weight:600}
+.topo{background:#1E3A5F;color:#FDF9EF}
+.topo header{max-width:1100px;margin:0 auto;padding:16px 40px;box-sizing:border-box;display:flex;gap:16px;align-items:center;justify-content:space-between}
+.topo img{height:40px;width:auto;display:block}
+.topo .tit{font-family:'Fredoka',sans-serif;font-weight:600;font-size:18px;color:#F5CE66}
+.sair{color:#FDF9EF;background:none;border:0;font:inherit;font-weight:500;cursor:pointer;text-decoration:underline}
+main{max-width:1100px;margin:0 auto;padding:36px 40px 56px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px}
+.card{background:#FFFFFF;border:1px solid #ECE6D8;border-radius:16px;padding:24px;box-sizing:border-box;min-width:0}
+.rot{font-size:13px;color:#6B7A90}
+.cap{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#4A5D78}
+.btn{border:0;background:#F47C5A;color:#1E3A5F;padding:14px 18px;border-radius:12px;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 4px 0 #D9603F}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #D9603F}
+.btn:disabled{opacity:.6;cursor:default}
+.btn2{border:1.5px solid #1E3A5F;background:#FFFFFF;color:#1E3A5F;padding:10px 14px;border-radius:10px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.campo{border:1.5px solid #DCD3BF;border-radius:12px;padding:13px 14px;font-family:inherit;font-size:16px;color:#1E3A5F;background:#FFFFFF;width:100%;box-sizing:border-box}
+.erro{background:#FBE4DC;color:#9A3A1E;border-radius:10px;padding:10px 12px;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.kpi{display:flex;flex-direction:column;gap:6px}
+.kpi b{font-family:'Fredoka',sans-serif;font-weight:600;font-size:28px;line-height:1}
+.tab{width:100%;border-collapse:collapse;font-size:14px}
+.tab th{padding:10px 8px;font-weight:600;text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#4A5D78;background:#FAF7EF}
+.tab td{padding:12px 8px;border-top:1px solid #F0EBDF}
+.tag{padding:2px 8px;border-radius:6px;font-weight:600;font-size:12.5px;white-space:nowrap}
+.rolar{overflow-x:auto}
+@media (max-width:760px){
+  .topo header{padding:14px 16px}
+  main{padding:24px 16px 40px}
+  .card{padding:18px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style>
+</head>
+<body>
+<div class="topo"><header>
+  <span style="display:flex;align-items:center;gap:14px"><img src="/img/logo-faz-e-conta-v2.png" alt="Faz e Conta"><span class="tit">Painel do Parceiro</span></span>
+  <button type="button" class="sair" id="sair" hidden>Sair</button>
+</header></div>
+
+<main>
+  <!-- Entrada -->
+  <section id="entrar" class="card" style="max-width:460px;align-self:center;width:100%;display:flex;flex-direction:column;gap:16px" hidden>
+    <h1 class="fd" style="margin:0;font-size:28px">Entrar</h1>
+    <p id="ent-txt" style="margin:0;color:#4A5D78;line-height:1.5">Digite o e-mail cadastrado como parceiro. Vamos mandar um código de 6 números.</p>
+    <form id="f-email" style="display:flex;flex-direction:column;gap:12px">
+      <label class="cap" for="email">E-mail</label>
+      <input id="email" class="campo" type="email" autocomplete="email" inputmode="email" required>
+      <button class="btn" type="submit">Receber código</button>
+    </form>
+    <form id="f-codigo" style="display:flex;flex-direction:column;gap:12px" hidden>
+      <label class="cap" for="codigo">Código</label>
+      <input id="codigo" class="campo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="letter-spacing:.3em;font-size:22px;text-align:center" required>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="manter"> Manter logado neste dispositivo por 30 dias</label>
+      <button class="btn" type="submit">Entrar</button>
+      <button type="button" id="outro" style="border:0;background:none;color:#1E3A5F;text-decoration:underline;font:inherit;font-size:14px;cursor:pointer">Usar outro e-mail</button>
+    </form>
+    <div id="ent-erro" class="erro" role="alert" hidden></div>
+  </section>
+
+  <!-- Painel -->
+  <div id="painel" style="display:flex;flex-direction:column;gap:22px" hidden></div>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reais = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const mesAno = (iso) => { const [y, m] = String(iso).split('-'); const t = MESES[Number(m) - 1]; return `${t[0].toUpperCase()}${t.slice(1)} de ${y}`; };
+const dm = (iso) => { const d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' }); };
+async function api(caminho, corpo) {
+  const r = await fetch(`/api/parceiro${caminho}`, { method: corpo ? 'POST' : 'GET', headers: { 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.erro || 'Não deu certo. Tente de novo.'); e.status = r.status; throw e; }
+  return j;
+}
+function erro(msg) { const e = $('#ent-erro'); e.textContent = msg || ''; e.hidden = !msg; }
+
+function mostrarEntrada() {
+  $('#entrar').hidden = false; $('#painel').hidden = true; $('#sair').hidden = true;
+}
+$('#f-email').onsubmit = async (ev) => {
+  ev.preventDefault(); erro('');
+  const b = ev.target.querySelector('button'); b.disabled = true;
+  try {
+    await api('/codigo', { email: $('#email').value });
+    $('#f-email').hidden = true; $('#f-codigo').hidden = false;
+    $('#ent-txt').textContent = `Se ${$('#email').value} estiver cadastrado como parceiro, o código chega em instantes. Olhe também o spam.`;
+    $('#codigo').focus();
+  } catch (e) { erro(e.message); } finally { b.disabled = false; }
+};
+$('#f-codigo').onsubmit = async (ev) => {
+  ev.preventDefault(); erro('');
+  const b = ev.target.querySelector('button[type=submit]'); b.disabled = true;
+  try {
+    await api('/entrar', { email: $('#email').value, codigo: $('#codigo').value, manter: $('#manter').checked });
+    carregar();
+  } catch (e) { erro(e.message); } finally { b.disabled = false; }
+};
+$('#outro').onclick = () => { $('#f-codigo').hidden = true; $('#f-email').hidden = false; erro(''); $('#ent-txt').textContent = 'Digite o e-mail cadastrado como parceiro. Vamos mandar um código de 6 números.'; };
+$('#sair').onclick = async () => { await api('/sair', {}); location.reload(); };
+
+const SIT = {
+  em_andamento: ['Em andamento', 'background:#EDEBE6;color:#55525F'],
+  a_receber: ['A receber', 'background:#FBEFC9;color:#6B4E00'],
+  pago: ['Pago', 'background:#E3F2EA;color:#24704B'],
+};
+const STATUS = { ativa: ['Ativa', 'background:#E3F2EA;color:#24704B'], aguardando_pagamento: ['Aguardando pagamento', 'background:#FBEFC9;color:#6B4E00'], cancelada: ['Cancelada', 'background:#EDEBE6;color:#6B7A90'] };
+
+async function carregar() {
+  let d;
+  try { d = await api('/me'); } catch (e) { if (e.status === 401) return mostrarEntrada(); erro(e.message); return mostrarEntrada(); }
+  $('#entrar').hidden = true; $('#painel').hidden = false; $('#sair').hidden = false;
+  const regra = d.regra ? `Você ganha ${String(d.regra.percentual).replace('.', ',')}% ${d.regra.regra === 'primeira' ? 'da primeira mensalidade' : 'de todas as mensalidades'} de cada família que assina com o seu cupom.` : '';
+  const wa = d.link ? `https://wa.me/?text=${encodeURIComponent(`Conhece a Faz e Conta? Uma box por mês pra brincar junto e guardar as histórias da infância. Assina com o meu cupom: ${d.link}`)}` : null;
+  $('#painel').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <h1 class="fd" style="margin:0;font-size:34px">Olá, ${h(String(d.nome).split(' ')[0])}!</h1>
+      <span style="color:#4A5D78">${h(d.tipo)}${regra ? ` · ${h(regra)}` : ''}</span>
+    </div>
+    <section class="card" style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between">
+      ${d.cupom ? `<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+        <span class="cap">Seu cupom</span>
+        <span class="fd" style="font-size:30px;letter-spacing:.04em">${h(d.cupom)}</span>
+        <span class="rot" style="word-break:break-all">${h(d.link)}</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <button type="button" class="btn2" id="copiar">Copiar link</button>
+        <a class="btn2" href="${wa}" target="_blank" rel="noopener">Mandar no WhatsApp</a>
+      </div>` : '<span>Seu cupom ainda não foi criado. Fale com a gente.</span>'}
+    </section>
+    <section class="kpis">
+      <div class="card kpi"><span class="rot">Famílias ativas</span><b>${d.resumo.ativas}</b><span class="rot">de ${d.resumo.familias} com o seu cupom</span></div>
+      <div class="card kpi"><span class="rot">Comissão deste mês</span><b>${reais(d.resumo.mes_atual)}</b><span class="rot">em andamento</span></div>
+      <div class="card kpi"><span class="rot">A receber</span><b>${reais(d.resumo.a_receber)}</b><span class="rot">meses fechados</span></div>
+      <div class="card kpi"><span class="rot">Já recebido</span><b>${reais(d.resumo.recebido)}</b><span class="rot">no total</span></div>
+    </section>
+    <section class="card" style="display:flex;flex-direction:column;gap:14px">
+      <h2 class="fd" style="margin:0;font-size:22px">Comissões por mês</h2>
+      <div class="rolar"><table class="tab" style="min-width:520px">
+        <thead><tr><th>Mês</th><th>Famílias</th><th>Mensalidades</th><th>Comissão</th><th>Situação</th></tr></thead>
+        <tbody>${d.meses.map((m) => `<tr><td>${mesAno(m.mes)}</td><td>${m.familias}</td><td>${m.pagamentos}</td><td style="font-weight:600">${reais(m.valor_pago ?? m.valor)}</td>
+          <td><span class="tag" style="${SIT[m.status][1]}">${SIT[m.status][0]}${m.status === 'pago' && m.pago_em ? ` em ${dm(m.pago_em)}` : ''}</span></td></tr>`).join('')
+          || '<tr><td colspan="5" style="padding:22px;text-align:center;color:#6B7A90">Ainda sem comissões. Assim que uma família pagar usando o seu cupom, aparece aqui.</td></tr>'}</tbody>
+      </table></div>
+      <span class="rot">A comissão do mês fecha no fim do mês e é paga depois. Mensalidades que não geram comissão (pela sua regra) não entram aqui.</span>
+    </section>
+    <section class="card" style="display:flex;flex-direction:column;gap:14px">
+      <h2 class="fd" style="margin:0;font-size:22px">Famílias que usaram o seu cupom</h2>
+      <div class="rolar"><table class="tab" style="min-width:480px">
+        <thead><tr><th>Família</th><th>Desde</th><th>Situação</th><th>Mensalidades pagas</th></tr></thead>
+        <tbody>${d.familias.map((f) => `<tr><td style="font-weight:600">${h(f.nome)}</td><td>${dm(f.desde)}</td>
+          <td><span class="tag" style="${(STATUS[f.status] || STATUS.ativa)[1]}">${(STATUS[f.status] || [f.status])[0]}</span></td><td>${f.mensalidades}</td></tr>`).join('')
+          || '<tr><td colspan="4" style="padding:22px;text-align:center;color:#6B7A90">Nenhuma família ainda.</td></tr>'}</tbody>
+      </table></div>
+      <span class="rot">Por privacidade, aparecem só o primeiro nome e a inicial do sobrenome.</span>
+    </section>`;
+  $('#copiar')?.addEventListener('click', async (ev) => {
+    try { await navigator.clipboard.writeText(d.link); ev.target.textContent = 'Copiado!'; } catch { prompt('Copie o link:', d.link); }
+  });
+}
+carregar();
+</script>
+</body>
+</html>
