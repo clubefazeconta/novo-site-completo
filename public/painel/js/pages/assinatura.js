@@ -106,7 +106,7 @@ async function carregar() {
               <tbody>
                 ${fatia(a.cobrancas, 'pag').map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || c.mp_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
                   <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao](c)}${c.historica ? '<div style="font-size: 11.5px; color: #6B7A90">assinatura antiga</div>' : ''}</td><td>${h(c.envio || '—')}</td>
-                  <td style="text-align: right; white-space: nowrap">${c.link_fatura ? `<button type="button" class="fc-ico" data-copiar="${h(c.link_fatura)}" title="Copiar link da fatura para mandar à família" aria-label="Copiar link da fatura">${ICO_COMPARTILHAR}</button>` : ''}${c.asaas_cobranca_id?.startsWith('pay_') ? `<a class="fc-ico" href="${a.asaas_web}/payment/show/${encodeURIComponent(c.asaas_cobranca_id)}" target="_blank" rel="noopener" title="Ver a cobrança no Asaas" aria-label="Ver a cobrança no Asaas">${ICO_ABRIR}</a>` : ''}</td></tr>`).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="7" style="padding: 24px; text-align: center; color: #6B7A90">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Nenhuma cobrança ainda. Clique em "Atualizar do Asaas" para puxar.' : 'Sem o código da assinatura no Asaas (sub_…), não dá para puxar as cobranças.'}</td></tr>`}
+                  <td style="text-align: right; white-space: nowrap">${!c.historica && ['recusada', 'atrasada', 'vencida_sem_resposta'].includes(c.situacao) || (c.situacao === 'prevista' && String(c.vencimento).slice(0, 10) <= hojeISO()) ? `<button type="button" class="fc-ico" data-pendente="1" title="Link de pagamento (só cartão de crédito) para mandar à família" aria-label="Gerar link de pagamento">${ICO_COMPARTILHAR}</button>` : ''}${c.asaas_cobranca_id?.startsWith('pay_') ? `<a class="fc-ico" href="${a.asaas_web}/payment/show/${encodeURIComponent(c.asaas_cobranca_id)}" target="_blank" rel="noopener" title="Ver a cobrança no Asaas" aria-label="Ver a cobrança no Asaas">${ICO_ABRIR}</a>` : ''}</td></tr>`).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="7" style="padding: 24px; text-align: center; color: #6B7A90">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Nenhuma cobrança ainda. Clique em "Atualizar do Asaas" para puxar.' : 'Sem o código da assinatura no Asaas (sub_…), não dá para puxar as cobranças.'}</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -161,7 +161,8 @@ async function carregar() {
       </div>
     </div>`;
 
-  $$('[data-copiar]').forEach((b) => b.onclick = () => copiar(b.dataset.copiar, 'Link da fatura copiado'));
+  $$('[data-copiar]').forEach((b) => b.onclick = () => copiar(b.dataset.copiar, 'Link copiado'));
+  $$('[data-pendente]').forEach((b) => b.onclick = () => linkPendente(id, a.nome));
   $('#conciliar')?.addEventListener('click', () => conciliar(a));
   const paginar = (el, k, total, sufixo) => { if (total > POR_PAGINA) paginacao(el, { pagina: PG[k], total, porPagina: POR_PAGINA, sufixo, ir: (n) => { PG[k] = n; carregar(); } }); };
   paginar($('#pg-env'), 'env', a.envios.length, 'mais recentes primeiro');

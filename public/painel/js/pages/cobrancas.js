@@ -23,9 +23,9 @@ const CARTAO = {
 };
 
 // Mensagem de cobrança (a equipe revisa antes de enviar).
-function mensagem(c) {
+function mensagem(c, link) {
   const nome = String(c.assinante || '').trim().split(/\s+/)[0];
-  return `Olá, ${nome}! Tudo bem?\n\nEstamos organizando o próximo envio da sua box Faz e Conta e identificamos que a mensalidade com vencimento em ${dmy(c.vencimento)}, no valor de ${dinheiro(c.valor)}, ainda está pendente.\n\nVocê pode realizar o pagamento pelo link abaixo:\n\n${c.link_fatura || '[link da fatura]'}\n\nAssim que o pagamento for confirmado, seu envio poderá ser liberado.\n\nCaso tenha alguma dúvida, estamos à disposição!`;
+  return `Olá, ${nome}! Tudo bem?\n\nEstamos organizando o próximo envio da sua box Faz e Conta e identificamos que a mensalidade com vencimento em ${dmy(c.vencimento)}, no valor de ${dinheiro(c.valor)}, ainda está pendente.\n\nVocê pode realizar o pagamento pelo link abaixo:\n\n${link}\n\nAssim que o pagamento for confirmado, seu envio poderá ser liberado.\n\nCaso tenha alguma dúvida, estamos à disposição!`;
 }
 const zap = (w) => { const d = String(w || '').replace(/\D/g, ''); return d.length >= 10 ? (d.length <= 11 ? `55${d}` : d) : null; };
 
@@ -41,7 +41,7 @@ main.innerHTML = `
     </label>
   </div>
   <div id="tabela"></div>
-  <span style="font-size: 13px; color: #6B7A90; margin-top: -8px">Nenhuma mensagem é enviada sozinha: o botão abre o WhatsApp com o texto pronto para a equipe revisar e enviar, e guarda a data do contato. "Não identificado" quer dizer que o Asaas não informou o cartão, não que a assinatura esteja sem cartão.</span>
+  <span style="font-size: 13px; color: #6B7A90; margin-top: -8px">Nenhuma mensagem é enviada sozinha: o botão abre o WhatsApp com o texto pronto para a equipe revisar e enviar, e guarda a data do contato. O link da mensagem é a página de pagamento do Asaas só no cartão de crédito (a fatura aceita débito, por isso não vai para a família). "Não identificado" quer dizer que o Asaas não informou o cartão, não que a assinatura esteja sem cartão.</span>
   <nav id="pg"></nav>`;
 $('#busca').addEventListener('input', debounce((ev) => { estado.busca = ev.target.value; estado.pagina = 1; carregar(); }));
 
@@ -66,11 +66,12 @@ async function carregar() {
     $('#abas').innerHTML = abas.map(([id, n]) => `<button type="button" role="tab" aria-selected="${estado.aba === id}" data-aba="${id}" style="${estado.aba === id ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F; font-weight: 500;'} font-family: inherit; font-size: 14px; border: 0; padding: 9px 14px; border-radius: 7px; cursor: pointer">${n}</button>`).join('');
     $$('[data-aba]').forEach((b) => b.onclick = () => { estado.aba = b.dataset.aba; estado.pagina = 1; carregar(); });
 
-    const cols = ['Assinante', 'Valor', 'Vencimento', 'Atraso', 'Forma de pagamento', 'Cartão', 'Situação', 'Fatura', 'Último contato', ''];
+    const cols = ['Assinante', 'Valor', 'Vencimento', 'Atraso', 'Forma de pagamento', 'Cartão', 'Situação', 'Fatura no Asaas', 'Último contato', ''];
     const linhas = r.itens.map((c) => {
       const [st, cor] = SIT[c.situacao] || [c.situacao, ''];
       const w = zap(c.whatsapp);
-      const aberta = ['vencida', 'recusada', 'a_vencer'].includes(c.situacao);
+      // Cobrar só o que venceu ou foi recusado. O link é a página de pagamento do Asaas só no crédito (não a fatura, que aceita débito).
+      const aberta = ['vencida', 'recusada'].includes(c.situacao) && c.assinatura_status !== 'cancelada';
       return `<tr style="border-top: 1px solid #F0EBDF">
         <td style="${TD}; padding-left: 14px"><a href="/painel/assinatura?id=${c.assinatura_id}" style="font-weight: 600">${h(c.assinante)}</a><div style="font-size: 12px; color: #6B7A90">${h(c.assinatura)}${c.envio ? ` · envio ${h(c.envio)}` : ''}${c.assinatura_status === 'cancelada' ? ' · cancelada' : ''}</div></td>
         <td style="${TD}; white-space: nowrap">${dinheiro(c.valor)}</td>
@@ -81,15 +82,23 @@ async function carregar() {
         <td style="${TD}"><span style="${TAG}; ${cor}">${st}</span>${c.motivo ? `<div style="font-size: 12px; color: #9A3A1E; margin-top: 3px">${h(c.motivo)}</div>` : ''}</td>
         <td style="${TD}">${c.link_fatura ? `<a href="${h(c.link_fatura)}" target="_blank" rel="noopener">Abrir fatura</a>` : '—'}</td>
         <td style="${TD}; white-space: nowrap">${c.ultimo_contato_em ? dmy(String(c.ultimo_contato_em).slice(0, 10)) : '<span style="color: #6B7A90">Nunca</span>'}</td>
-        <td style="${TD}; padding-right: 14px; text-align: right">${aberta && w ? `<a href="https://wa.me/${w}?text=${encodeURIComponent(mensagem(c))}" target="_blank" rel="noopener" data-contato="${c.id}" style="display: inline-flex; align-items: center; gap: 6px; background: #3E9B6B; color: #FFFFFF; text-decoration: none; padding: 7px 12px; border-radius: 8px; font-weight: 600; font-size: 13px; white-space: nowrap">Cobrar no WhatsApp</a>` : aberta ? '<span style="font-size: 12px; color: #6B7A90">Sem WhatsApp</span>' : ''}</td>
+        <td style="${TD}; padding-right: 14px; text-align: right">${aberta && w ? `<a href="#" data-contato="${c.id}" data-w="${w}" style="display: inline-flex; align-items: center; gap: 6px; background: #3E9B6B; color: #FFFFFF; text-decoration: none; padding: 7px 12px; border-radius: 8px; font-weight: 600; font-size: 13px; white-space: nowrap">Cobrar no WhatsApp</a>` : aberta ? '<span style="font-size: 12px; color: #6B7A90">Sem WhatsApp</span>' : ''}</td>
       </tr>`;
     }).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="${cols.length}" style="padding: 28px; text-align: center; color: #6B7A90">${estado.busca ? 'Nenhuma cobrança encontrada.' : 'Nada por aqui.'}</td></tr>`;
     $('#tabela').innerHTML = `<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; overflow-x: auto">
       <table style="width: 100%; min-width: 1240px; border-collapse: collapse; font-size: 14px">
         <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF">${cols.map((c, i) => `<th style="${TH}${i === 0 ? '; padding-left: 14px' : ''}">${c}</th>`).join('')}</tr></thead>
         <tbody>${linhas}</tbody></table></div>`;
-    $$('[data-contato]').forEach((a) => a.addEventListener('click', () => {
-      api(`/cobrancas/${a.dataset.contato}/contato`, { metodo: 'POST' }).then(() => setTimeout(carregar, 600)).catch((err) => avisar(err.message, true));
+    $$('[data-contato]').forEach((a) => a.addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      const c = r.itens.find((x) => String(x.id) === a.dataset.contato);
+      const janela = window.open('', '_blank');
+      try {
+        const l = await api(`/assinaturas/${c.assinatura_id}/link-pendente`, { metodo: 'POST' });
+        janela.location = `https://wa.me/${a.dataset.w}?text=${encodeURIComponent(mensagem(c, l.url))}`;
+        await api(`/cobrancas/${c.id}/contato`, { metodo: 'POST' });
+        setTimeout(carregar, 600);
+      } catch (err) { janela?.close(); avisar(err.message, true); }
     }));
     paginacao($('#pg'), { pagina: estado.pagina, total: r.total, sufixo: estado.aba === 'confirmadas' ? 'mais recentes primeiro' : 'vencimento mais antigo primeiro', ir: (n) => { estado.pagina = n; carregar(); } });
   } catch (e) { avisar(e.message, true); }

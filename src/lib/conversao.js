@@ -80,7 +80,40 @@ async function reativar(ck, ext) {
     await db.q('UPDATE checkouts SET pago_em = now(), assinatura_id = $1 WHERE id = $2', [a.id, ck.id]);
     if (ck.link_id) await db.q('UPDATE links_pagamento SET pago_em = now() WHERE id = $1', [ck.link_id]);
     return a;
+  }).then(async (a) => {
+    // Link pendente pago no Asaas: a assinatura antiga e as cobranças em aberto dela são encerradas (a família não paga duas vezes).
+    const link = ck.link_id ? await one('SELECT * FROM links_pagamento WHERE id = $1', [ck.link_id]) : null;
+    if (link?.tipo === 'pendente' && ext.provedor === 'asaas' && link.asaas_assinatura_anterior && link.asaas_assinatura_anterior !== ext.assinaturaExterna) {
+      // O envio previsto dessa mensalidade solta a cobrança antiga e passa para o pagamento novo (sem criar outro envio).
+      if (link.cobranca_id) {
+        await q('UPDATE envios SET cobranca_id = NULL, atualizado_em = now() WHERE cobranca_id = $1 AND pago_confirmado_em IS NULL', [link.cobranca_id]);
+        // A cobrança antiga não gera outro envio nem aparece como vencida enquanto é encerrada no Asaas.
+        await q(`UPDATE cobrancas SET historica = true, asaas_assinatura_origem = $2, atualizado_em = now() WHERE id = $1 AND situacao <> 'paga'`, [link.cobranca_id, link.asaas_assinatura_anterior]);
+      }
+      try { await encerrarAssinaturaAsaas(a.id, link.asaas_assinatura_anterior, ext.ambiente); } catch (err) {
+        console.error('encerrar assinatura antiga do Asaas:', err.message);
+        await q(`UPDATE assinaturas SET observacoes = concat_ws(E'\\n', observacoes, $2::text), atualizado_em = now() WHERE id = $1`,
+          [a.id, `ATENÇÃO: não consegui encerrar a assinatura anterior no Asaas (${link.asaas_assinatura_anterior}). Inative-a e apague as cobranças em aberto dela no Asaas.`]);
+      }
+    }
+    return a;
   });
+}
+
+// Encerra uma assinatura antiga no Asaas: apaga as cobranças em aberto e inativa a assinatura.
+// Aqui no sistema, as cobranças em aberto dela saem (o envio previsto fica e passa para o novo pagamento).
+async function encerrarAssinaturaAsaas(assinaturaId, subAntiga, ambiente) {
+  const c = asaas.cfg(ambiente);
+  const abertas = [];
+  for (const status of ['PENDING', 'OVERDUE']) {
+    const r = await asaas.get('/payments', { subscription: subAntiga, status, limit: 100 }, c);
+    for (const p of r.data || []) abertas.push(p.id);
+  }
+  for (const id of abertas) await asaas.del(`/payments/${id}`, c);
+  await asaas.put(`/subscriptions/${subAntiga}`, { status: 'INACTIVE' }, c);
+  if (abertas.length) await q(`DELETE FROM cobrancas WHERE assinatura_id = $1 AND asaas_cobranca_id = ANY($2) AND situacao <> 'paga'`, [assinaturaId, abertas]);
+  await q(`UPDATE assinaturas SET observacoes = concat_ws(E'\\n', observacoes, $2::text), atualizado_em = now() WHERE id = $1`,
+    [assinaturaId, `Assinatura anterior no Asaas (${subAntiga}) encerrada depois do pagamento pelo link: ${abertas.length} cobrança(s) em aberto removida(s).`]);
 }
 
 // ext: dados do provedor (extAsaas ou o equivalente do Mercado Pago).

@@ -412,11 +412,23 @@ router.post('/assinaturas/:id/link-pendente', rota(async (req, res) => {
     const url = `${base}/reativar/${token}`;
     return res.json({ url, tipo: 'mercadopago', mensagem: `Oi, ${primeiro}! A mensalidade da sua assinatura Faz e Conta não foi paga. Por esse link você paga com outro cartão e a sua box segue normalmente: ${url}` });
   }
-  const c = await one(`SELECT link_fatura, vencimento, coalesce(valor_cheio - desconto, valor_cheio) AS valor FROM cobrancas
-    WHERE assinatura_id = $1 AND situacao IN ('recusada', 'atrasada', 'prevista') AND vencimento <= $2 AND link_fatura IS NOT NULL
-    ORDER BY vencimento DESC LIMIT 1`, [a.id, hojeISO()]);
-  exigir(c, 'Não achei mensalidade pendente com fatura no Asaas. Clique em "Atualizar do Asaas" na ficha da assinatura e tente de novo.');
-  res.json({ url: c.link_fatura, tipo: 'asaas', mensagem: `Oi, ${primeiro}! A mensalidade da sua assinatura Faz e Conta não foi paga. Por esse link você paga com outro cartão ou outro meio e a sua box segue normalmente: ${c.link_fatura}` });
+  // Asaas: em vez da fatura (que aceita débito), o link abre a página de pagamento do Asaas só com cartão de crédito,
+  // igual ao carrinho. Pago, vira a nova assinatura da família; a antiga e as cobranças em aberto dela são encerradas.
+  const c = await one(`SELECT id, vencimento, coalesce(valor_cheio - coalesce(desconto, 0), valor_cheio) AS valor FROM cobrancas
+    WHERE assinatura_id = $1 AND NOT historica AND situacao IN ('recusada', 'atrasada', 'vencida_sem_resposta', 'prevista') AND vencimento <= $2
+    ORDER BY vencimento LIMIT 1`, [a.id, hojeISO()]);
+  exigir(c, 'Não achei mensalidade vencida nesta assinatura. Clique em "Atualizar do Asaas" na ficha e tente de novo.');
+  exigir(a.cep && a.rua, 'Preencha o endereço da assinatura antes de gerar o link.');
+  const ja = await one(`SELECT token FROM links_pagamento WHERE tipo = 'pendente' AND cobranca_id = $1 AND pago_em IS NULL AND expira_em > now() ORDER BY id DESC LIMIT 1`, [c.id]);
+  const token = ja?.token || 'P-' + crypto.randomBytes(6).toString('base64url');
+  if (!ja) {
+    await q(`INSERT INTO links_pagamento (token, tipo, assinatura_id, valor_fixo, expira_em, cobranca_id, asaas_assinatura_anterior)
+      VALUES ($1, 'pendente', $2, $3, now() + interval '7 days', $4, $5)`, [token, a.id, a.valor_mensal, c.id, a.asaas_assinatura_id]);
+  }
+  const base = `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
+  const url = `${base}/reativar/${token}`;
+  res.json({ url, tipo: 'asaas', vencimento: c.vencimento, valor: Number(c.valor),
+    mensagem: `Oi, ${primeiro}! A mensalidade da sua assinatura Faz e Conta não foi paga. Por esse link você paga no cartão de crédito e a sua box segue normalmente: ${url}` });
 }));
 
 // ---------- Conciliar cobranças de assinaturas antigas do Asaas (mesma família) ----------

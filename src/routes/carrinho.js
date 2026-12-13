@@ -347,7 +347,11 @@ async function linkReativacao(token) {
   exigir(a, 'Assinatura não encontrada.');
   let situacao = 'ok';
   if (link.pago_em) situacao = 'pago';
-  else if (a.status !== (link.tipo === 'pendente' ? 'aguardando_pagamento' : 'cancelada')) situacao = 'ativa';
+  else if (link.tipo === 'pendente' && a.provedor === 'asaas') {
+    // Asaas: o link vale enquanto a mensalidade dele não foi paga e a assinatura não foi cancelada.
+    const c = link.cobranca_id ? await one('SELECT situacao FROM cobrancas WHERE id = $1', [link.cobranca_id]) : null;
+    if (a.status === 'cancelada' || !c || c.situacao === 'paga') situacao = 'ativa';
+  } else if (a.status !== (link.tipo === 'pendente' ? 'aguardando_pagamento' : 'cancelada')) situacao = 'ativa';
   else if (new Date(link.expira_em) < new Date()) situacao = 'vencido';
   const membros = await many('SELECT nome, nascimento, genero, tipo FROM membros WHERE assinatura_id = $1 ORDER BY ordem, id', [a.id]);
   const r = link.valor_fixo
@@ -373,7 +377,7 @@ router.post('/reativar/:token/pagar', rota(async (req, res) => {
   if (situacao === 'pago' || situacao === 'ativa') throw new Erro(link.tipo === 'pendente' ? 'Essa mensalidade já foi paga.' : 'Essa assinatura já foi reativada.', 410);
   if (situacao === 'vencido') throw new Erro('Esse link venceu. Peça um novo para a equipe Faz e Conta.', 410);
   exigir(r.calc.primeira.valor > 0, 'Valor inválido. Fale com a gente pelo WhatsApp.');
-  // Mensalidade pendente: paga no mesmo provedor e ambiente da assinatura (hoje, só Mercado Pago).
+  // Mensalidade pendente: paga no mesmo provedor e ambiente da assinatura, sempre só no cartão de crédito.
   const ambiente = link.tipo === 'pendente' ? a.asaas_ambiente : await ambienteCobranca();
   const provedor = link.tipo === 'pendente' ? a.provedor : await provedorCobranca();
   (provedor === 'mercadopago' ? mp : asaas).cfg(ambiente);

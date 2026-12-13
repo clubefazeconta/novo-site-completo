@@ -100,6 +100,15 @@ async function criarEnvios(assinaturaId) {
     let criados = 0;
     for (const c of novas) {
       const paga = c.situacao === 'paga';
+      // Envio previsto que ficou sem cobrança (ex.: mensalidade paga por link, com nova assinatura no Asaas): passa para este pagamento.
+      if (paga) {
+        const orfao = await db.one(`SELECT id FROM envios WHERE assinatura_id = $1 AND cobranca_id IS NULL AND NOT antigo
+            AND pago_confirmado_em IS NULL AND status <> 'cancelada' ORDER BY vencimento NULLS LAST, id LIMIT 1`, [a.id]);
+        if (orfao) {
+          await db.q('UPDATE envios SET cobranca_id = $1, atualizado_em = now() WHERE id = $2', [c.id, orfao.id]);
+          continue;
+        }
+      }
       const ref = iso(paga ? c.pago_em : c.vencimento);
       const tematica = await tematicaPara(db, a.id, ref);
       const numero = tematica ? null : await proximaPosicao(db, a);

@@ -251,6 +251,47 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   confere((await many(`SELECT e.id FROM envios e WHERE e.antigo AND NOT (${require(`${REPO}/src/lib/envios`).PAGO_SQL('e')})`)).length === 0, 'envios antigos (sem cobrança) contam como pagos');
   confere(ana1.pago_confirmado_em && ana1.leva_diario, 'primeiro pagamento (como no checkout) cria o envio já pago, com caderno');
 
+  console.log('\n15. Link de mensalidade vencida no Asaas: só crédito, sem envio duplicado');
+  const s5 = await one(`INSERT INTO assinantes (nome, cpf, email, whatsapp) VALUES ('Dora Débito', '15350946056', 'dora@ex.com', '11977776666') RETURNING id`);
+  const a5 = await one(`INSERT INTO assinaturas (assinante_id, status, dia_pagamento, valor_mensal, asaas_assinatura_id, asaas_ambiente, cep, rua, numero, bairro, cidade, uf, proxima_box_numero, meses_pagos, criado_em)
+    VALUES ($1, 'ativa', 8, 159, 'sub_dora', 'producao', '01001000', 'Praça da Sé', '1', 'Sé', 'São Paulo', 'SP', 3, 2, now() - interval '40 days') RETURNING *`, [s5.id]);
+  await q(`INSERT INTO membros (assinatura_id, nome, nascimento, genero, tipo, ordem) VALUES ($1, 'Dora', '1990-01-01', 'feminino', 'adulto', 0), ($1, 'Lia', '2021-01-01', 'feminino', 'crianca', 1)`, [a5.id]);
+  A.subs.sub_dora = { id: 'sub_dora', customer: 'cus_dora', status: 'ACTIVE', value: 159 };
+  pay('pay_dora_venc', 'sub_dora', dia(-5), 'OVERDUE', { customer: 'cus_dora', value: 159, originalValue: 159 });
+  await puxarCobrancas(a5.id);
+  const envDora = await daCobranca('pay_dora_venc');
+  confere(envDora && envDora.jornada_numero === 3 && !envDora.pago_confirmado_em, 'mensalidade vencida tem envio previsto (Box 3)');
+  const lk = await api('POST', `/assinaturas/${a5.id}/link-pendente`);
+  confere(lk.url && /\/reativar\/P-/.test(lk.url) && !/asaas\.com\/i\//.test(lk.url), 'link é a página de pagamento (não a fatura)', lk.url || lk.erro);
+  const lk2 = await api('POST', `/assinaturas/${a5.id}/link-pendente`);
+  confere(lk2.url === lk.url, 'gerar de novo devolve o mesmo link');
+  const token = lk.url.split('/').pop();
+  const pub = await (await fetch(`http://localhost:3099/api/carrinho/reativar/${token}`)).json();
+  confere(pub.situacao === 'ok' && pub.tipo === 'pendente' && pub.valores.primeira === 159, 'página do link abre com o valor da mensalidade', JSON.stringify(pub).slice(0, 120));
+  // Família paga no crédito: o Asaas cria a assinatura nova (sub_dora2) com o primeiro pagamento confirmado.
+  const linkRow = await one('SELECT * FROM links_pagamento WHERE token = $1', [token]);
+  const ck = await one(`INSERT INTO checkouts (ambiente, reativa_assinatura_id, link_id, total_membros, valor_primeira, valor_seguintes, provedor)
+    VALUES ('producao', $1, $2, 2, 159, 159, 'asaas') RETURNING *`, [a5.id, linkRow.id]);
+  A.subs.sub_dora2 = { id: 'sub_dora2', customer: 'cus_dora', status: 'ACTIVE', value: 159 };
+  pay('pay_dora_novo', 'sub_dora2', hoje, 'CONFIRMED', { customer: 'cus_dora', paymentDate: hoje, value: 159, originalValue: 159, creditCard: { creditCardNumber: '4444', creditCardBrand: 'VISA' } });
+  const conv = require(`${REPO}/src/lib/conversao`);
+  const aNova = await conv.concluirExt(ck, { provedor: 'asaas', ambiente: 'producao', assinaturaExterna: 'sub_dora2', clienteExterno: 'cus_dora', pagoEm: hoje });
+  await puxarCobrancas(aNova.id);
+  await puxarCobrancas(aNova.id);
+  const a5b = await assin(a5.id);
+  confere(a5b.asaas_assinatura_id === 'sub_dora2' && a5b.status === 'ativa', 'assinatura passa para a nova do Asaas e fica ativa');
+  confere(a5b.dia_pagamento === Number(hoje.slice(8, 10)), 'dia de pagamento passa a ser o dia do pagamento');
+  confere(A.chamadas.some(([m, c, b]) => m === 'DEL' && c === '/payments/pay_dora_venc') && A.chamadas.some(([m, c, b]) => m === 'PUT' && c === '/subscriptions/sub_dora' && b.status === 'INACTIVE'), 'no Asaas: cobrança vencida apagada e assinatura antiga inativada');
+  const envsDora = await many(`SELECT e.*, c.asaas_cobranca_id FROM envios e LEFT JOIN cobrancas c ON c.id = e.cobranca_id WHERE e.assinatura_id = $1 AND e.status <> 'cancelada'`, [a5.id]);
+  confere(envsDora.length === 1 && envsDora[0].id === envDora.id, 'continua um envio só (o mesmo previsto)', JSON.stringify(envsDora.map((e) => [e.id, e.asaas_cobranca_id])));
+  confere(envsDora[0].asaas_cobranca_id === 'pay_dora_novo' && envsDora[0].pago_confirmado_em && envsDora[0].jornada_numero === 3, 'envio ligado ao pagamento novo, confirmado, ainda Box 3');
+  confere((await assin(a5.id)).meses_pagos === 3, 'mês contado uma vez');
+  confere(!(await one(`SELECT 1 FROM cobrancas WHERE asaas_cobranca_id = 'pay_dora_venc'`)), 'cobrança vencida antiga saiu do sistema');
+  const vencDora = (await api('GET', '/cobrancas?aba=vencidas&busca=Dora')).itens;
+  confere(vencDora.length === 0, 'Dora não aparece mais em Cobranças vencidas');
+  const pub2 = await (await fetch(`http://localhost:3099/api/carrinho/reativar/${token}`)).json();
+  confere(pub2.situacao === 'pago', 'link usado não abre de novo');
+
   console.log(`\n${ok} ok · ${falhas} falha(s)`);
   process.exit(falhas ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });
