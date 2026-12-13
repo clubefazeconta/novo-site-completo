@@ -40,6 +40,9 @@ app.get('/', (req, res) => (req.query.cupom
   ? res.redirect(`/carrinho?cupom=${encodeURIComponent(String(req.query.cupom).slice(0, 40))}`)
   : res.sendFile(path.join(__dirname, 'public/site/inicio.html'))));
 
+// Prévia da página inicial nova (estilo da skill faz-e-conta-design), antes de virar a página oficial.
+app.get('/previa-inicio', (req, res) => res.sendFile(path.join(__dirname, 'public/site/inicio-v2.html')));
+
 app.get('/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');

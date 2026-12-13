@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faz e Conta · Box de brincadeiras e memórias em família</title>
+<meta name="description" content="Box por assinatura com uma brincadeira por mês e o Caderno Faz e Conta, pra brincar junto e guardar as histórias da infância.">
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --coral: #F47C5A; --coral-esc: #D9603F; --coral-cl: #FDE3D9;
+    --creme: #FDF9EF; --marinho: #1E3A5F; --marinho-2: #2A4C78; --texto-2: #4A5D78;
+    --amarelo: #F5CE66; --amarelo-cl: #FCEFC8;
+    --celeste: #8CC9F0; --celeste-cl: #E4F2FC; --celeste-med: #C4E3F8;
+    --branco: #FFFFFF;
+    --borda: 1440px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--creme); color: var(--marinho); font: 400 17px/1.6 'Inter', system-ui, sans-serif; overflow-x: hidden; }
+  img, video { display: block; max-width: 100%; }
+  a { color: inherit; }
+  h1, h2, h3 { font-family: 'Fredoka', sans-serif; font-weight: 600; line-height: 1.08; margin: 0; letter-spacing: -0.01em; }
+  .wrap { width: min(1160px, 100% - 64px); margin: 0 auto; position: relative; }
+  .eyebrow { font: 600 13px/1 'Inter', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--coral); margin: 0 0 14px; }
+  .sec { position: relative; padding: 120px 0 140px; }
+  .titulo { font-size: clamp(34px, 4.4vw, 56px); }
+  .lead { font-size: 19px; color: var(--texto-2); max-width: 560px; margin: 18px 0 0; }
+  .centro { text-align: center; }
+  .centro .lead { margin-left: auto; margin-right: auto; }
+
+  /* Divisores orgânicos: a cor é a da seção de baixo */
+  .borda { position: absolute; left: 0; width: 100%; height: 90px; pointer-events: none; }
+  .borda.cima { top: -89px; }
+  .borda svg { width: 100%; height: 100%; display: block; }
+
+  /* Paradas do caminho */
+  .parada { position: relative; width: 56px; height: 56px; border-radius: 50%; background: var(--branco); display: grid; place-items: center; box-shadow: 0 6px 0 rgba(30,58,95,.08), 0 0 0 6px rgba(255,255,255,.5); margin: 0 0 22px; color: var(--coral); }
+  .centro .parada { margin-left: auto; margin-right: auto; }
+  .parada svg { width: 26px; height: 26px; }
+  .trilha { position: absolute; left: 50%; top: -150px; width: 180px; height: 170px; transform: translateX(-50%); pointer-events: none; }
+  .trilha path { stroke-dasharray: 2 10; stroke-linecap: round; fill: none; stroke-width: 3; animation: andar 18s linear infinite; }
+  @keyframes andar { to { stroke-dashoffset: -240; } }
+
+  /* Botões de brinquedo */
+  .btn { display: inline-flex; align-items: center; gap: 12px; font: 600 17px/1 'Inter', sans-serif; text-decoration: none; border-radius: 999px; padding: 16px 18px 16px 26px; transition: transform .15s ease, box-shadow .15s ease; cursor: pointer; border: 0; }
+  .btn-pri { background: var(--coral); color: var(--marinho); box-shadow: 0 5px 0 var(--coral-esc); }
+  .btn-pri:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--coral-esc); }
+  .btn-pri:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--coral-esc); }
+  .btn-pri .seta { width: 30px; height: 30px; border-radius: 50%; background: var(--creme); display: grid; place-items: center; }
+  .btn-sec { background: var(--branco); color: var(--marinho); box-shadow: inset 0 0 0 2px var(--marinho), 0 5px 0 rgba(30,58,95,.18); padding: 16px 26px; }
+  .btn-sec:hover { transform: translateY(-2px); }
+  .btn-sec:active { transform: translateY(3px); box-shadow: inset 0 0 0 2px var(--marinho); }
+  .tag { display: inline-flex; align-items: center; gap: 8px; background: var(--amarelo); color: var(--marinho); font: 600 14px/1 'Inter', sans-serif; padding: 9px 14px; border-radius: 999px; }
+
+  /* Fotos com moldura */
+  .moldura { background: var(--branco); padding: 10px; border-radius: 28px; box-shadow: 0 18px 40px -18px rgba(30,58,95,.35); }
+  .moldura img, .moldura video { border-radius: 20px; width: 100%; height: 100%; object-fit: cover; }
+
+  /* ---------- Topo ---------- */
+  header { position: sticky; top: 0; z-index: 20; background: rgba(228, 242, 252, .86); backdrop-filter: blur(8px); }
+  .barra { display: flex; align-items: center; gap: 28px; height: 78px; }
+  .barra .logo img { height: 46px; width: auto; }
+  .barra nav { display: flex; gap: 24px; margin-left: auto; }
+  .barra nav a { text-decoration: none; font-weight: 500; font-size: 15px; position: relative; }
+  .barra nav a::after { content: ''; position: absolute; left: 0; bottom: -4px; height: 2px; width: 0; background: var(--coral); transition: width .2s; border-radius: 2px; }
+  .barra nav a:hover::after { width: 100%; }
+  .acoes { display: flex; align-items: center; gap: 12px; }
+  .acessar { text-decoration: none; text-align: right; line-height: 1.15; font-size: 14px; font-weight: 600; padding: 6px 4px; }
+  .acessar small { display: block; font-weight: 400; font-size: 11.5px; color: var(--texto-2); }
+  .barra .btn-pri { padding: 12px 20px; font-size: 15px; box-shadow: 0 4px 0 var(--coral-esc); }
+
+  .hero { background: linear-gradient(180deg, var(--celeste-cl) 0%, var(--celeste-cl) 55%, var(--creme) 100%); padding: 56px 0 170px; position: relative; overflow: hidden; }
+  .hero-grade { display: grid; grid-template-columns: 1.15fr .95fr; gap: 56px; align-items: center; }
+  .hero h1 { font-size: clamp(42px, 5vw, 66px); }
+  .hero h1 em { font-style: normal; color: var(--coral); }
+  .hero .lead { font-size: 20px; max-width: 520px; }
+  .hero .botoes { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 34px; }
+  .hero .selos { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+  .selo { display: inline-flex; align-items: center; gap: 8px; background: var(--branco); border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 500; box-shadow: 0 3px 0 rgba(30,58,95,.08); }
+  .selo svg { width: 18px; height: 18px; color: var(--coral); }
+  .hero-foto { position: relative; }
+  .hero-foto .moldura { transform: rotate(2.5deg); }
+  .hero-foto .moldura img { aspect-ratio: 3 / 2; }
+  .hero-foto .tag { position: absolute; left: -18px; bottom: 34px; transform: rotate(-4deg); box-shadow: 0 4px 0 rgba(30,58,95,.15); font-size: 15px; padding: 11px 16px; }
+  .nuvem { position: absolute; color: var(--branco); pointer-events: none; }
+  .hero .n1 { top: 40px; left: 3%; width: 130px; opacity: .95; }
+  .hero .n2 { top: 110px; right: 4%; width: 90px; opacity: .9; }
+  .hero .sol { position: absolute; top: 34px; right: 38%; width: 46px; height: 46px; border-radius: 50%; background: var(--amarelo); box-shadow: 0 0 0 10px rgba(245,206,102,.25); }
+  .morros { position: absolute; left: 0; right: 0; bottom: -1px; height: 150px; pointer-events: none; }
+  .morros svg { width: 100%; height: 100%; display: block; }
+
+  [data-entra] { opacity: 0; transform: translateY(18px); animation: entra .7s ease forwards; }
+  [data-entra="2"] { animation-delay: .12s; } [data-entra="3"] { animation-delay: .24s; } [data-entra="4"] { animation-delay: .36s; }
+  @keyframes entra { to { opacity: 1; transform: none; } }
+
+  /* ---------- Pra quem é ---------- */
+  .praquem { position: relative; background: var(--creme); padding: 40px 0 150px; }
+  .praquem .frase { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: clamp(30px, 3.6vw, 46px); line-height: 1.18; max-width: 880px; margin: 0 auto; }
+  .praquem .frase span { background: linear-gradient(transparent 62%, var(--amarelo-cl) 62%); padding: 0 4px; }
+  .praquem .rabisco { position: absolute; color: var(--celeste); width: 90px; }
+
+  /* ---------- Como funciona ---------- */
+  .como { background: var(--celeste-cl); }
+  .passos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 64px; position: relative; }
+  .passo { text-align: center; position: relative; padding: 0 10px; }
+  .passo .num { width: 88px; height: 88px; border-radius: 50%; margin: 0 auto 22px; display: grid; place-items: center; font: 600 40px/1 'Fredoka', sans-serif; color: var(--marinho); box-shadow: 0 6px 0 rgba(30,58,95,.12); }
+  .passo h3 { font-size: 26px; margin-bottom: 8px; }
+  .passo p { margin: 0 auto; color: var(--texto-2); max-width: 300px; }
+  .seta-curva { position: absolute; top: 20px; width: 150px; height: 60px; color: var(--marinho); opacity: .35; }
+  .seta-curva.s1 { left: calc(33.3% - 75px); } .seta-curva.s2 { left: calc(66.6% - 75px); transform: scaleY(-1); top: 34px; }
+
+  /* ---------- Jornada (noite) ---------- */
+  .noite { background: var(--marinho); color: var(--creme); }
+  .noite .lead { color: rgba(253,249,239,.82); }
+  .noite .eyebrow { color: var(--amarelo); }
+  .noite .parada { background: var(--marinho-2); color: var(--amarelo); box-shadow: 0 0 0 6px rgba(255,255,255,.06); }
+  .lua { position: absolute; top: 70px; left: 7%; width: 64px; height: 64px; border-radius: 50%; box-shadow: inset -16px -6px 0 0 var(--amarelo); transform: rotate(-20deg); }
+  .estrela { position: absolute; color: var(--amarelo); width: 16px; }
+  .personagens { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; margin-top: 60px; align-items: center; }
+  .pers { background: var(--branco); color: var(--marinho); border-radius: 30px; padding: 10px 10px 22px; transition: transform .2s ease; }
+  .pers:hover { transform: translateY(-4px); }
+  .pers .vid { border-radius: 22px; overflow: hidden; aspect-ratio: 16 / 10; background: var(--celeste-cl); }
+  .pers .vid video, .pers .vid img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+  .pers:hover .vid video { transform: scale(1.03); }
+  .pers .txt { padding: 18px 12px 0; }
+  .pers h3 { font-size: 22px; }
+  .pers .brinc { display: inline-block; margin: 8px 0 10px; font: 600 12px/1 'Inter', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--coral); }
+  .pers p { margin: 0; font-size: 15px; color: var(--texto-2); line-height: 1.5; }
+  .pers.destaque { background: var(--amarelo); transform: translateY(-14px) scale(1.04); box-shadow: 0 20px 40px -20px rgba(0,0,0,.5); }
+  .pers.destaque:hover { transform: translateY(-18px) scale(1.04); }
+  .pers.destaque .brinc { color: var(--marinho); }
+  .pers.destaque p { color: var(--marinho); }
+  .pers.mais .vid { display: grid; place-items: center; background: var(--celeste-cl); }
+  .pers.mais .vid span { font: 600 64px/1 'Fredoka', sans-serif; color: var(--celeste); letter-spacing: .1em; }
+
+  /* ---------- Manifesto ---------- */
+  .manifesto { position: relative; background: var(--creme); padding: 150px 0 110px; }
+  .manifesto h2 { font-size: clamp(44px, 6.4vw, 92px); text-align: center; line-height: 1.02; }
+  .manifesto h2 span { color: var(--coral); display: block; }
+
+  /* ---------- Caderno ---------- */
+  .caderno { background: var(--creme); padding-top: 40px; }
+  .cad-grade { display: grid; grid-template-columns: 1fr 1.05fr; gap: 72px; align-items: center; }
+  .pilha { position: relative; height: 520px; }
+  .pilha .moldura { position: absolute; }
+  .pilha .f1 { width: 70%; height: 86%; left: 4%; top: 2%; transform: rotate(-4deg); }
+  .pilha .f1 img { object-position: 6% 55%; }
+  .pilha .f2 { width: 58%; height: 50%; right: 0; bottom: 0; transform: rotate(4deg); }
+  .pilha .f2 img { object-position: 58% 60%; }
+  .etapas { list-style: none; margin: 38px 0 0; padding: 0; display: grid; gap: 22px; position: relative; }
+  .etapas::before { content: ''; position: absolute; left: 27px; top: 30px; bottom: 30px; border-left: 3px dotted rgba(30,58,95,.28); }
+  .etapas li { display: grid; grid-template-columns: 56px 1fr; gap: 18px; align-items: start; position: relative; }
+  .etapas .num { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font: 600 24px/1 'Fredoka', sans-serif; box-shadow: 0 4px 0 rgba(30,58,95,.12); }
+  .etapas h3 { font-size: 24px; margin-top: 4px; }
+  .etapas p { margin: 4px 0 0; color: var(--texto-2); }
+
+  /* ---------- Assinatura ---------- */
+  .planos { background: var(--celeste-cl); }
+  .plano { display: grid; grid-template-columns: 1.1fr 1fr; gap: 0; background: var(--branco); border-radius: 36px; max-width: 980px; margin: 56px auto 0; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(30,58,95,.35); }
+  .plano .esq { padding: 48px 48px 44px; }
+  .preco { font: 600 64px/1 'Fredoka', sans-serif; margin: 10px 0 4px; }
+  .preco small { font: 500 20px 'Inter', sans-serif; color: var(--texto-2); }
+  .lista { list-style: none; padding: 0; margin: 26px 0 30px; display: grid; gap: 12px; }
+  .lista li { display: flex; gap: 12px; align-items: center; }
+  .lista li::before { content: ''; flex: 0 0 24px; height: 24px; border-radius: 50%; background: var(--amarelo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E3A5F' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 15px no-repeat; }
+  .plano .obs { font-size: 14px; color: var(--texto-2); margin: 18px 0 0; }
+  .plano .dir { background: var(--amarelo-cl); padding: 48px 44px; display: flex; flex-direction: column; gap: 22px; justify-content: center; position: relative; }
+  .plano .dir h3 { font-size: 22px; }
+  .plano .dir p { margin: 4px 0 0; color: var(--texto-2); }
+  .plano .dir .estrela { position: absolute; }
+
+  /* ---------- Depoimentos ---------- */
+  .depo { background: var(--creme); }
+  .baloes { display: grid; grid-template-columns: repeat(2, minmax(0, 360px)); justify-content: center; gap: 48px; margin-top: 56px; }
+  .balao { background: var(--branco); border-radius: 40px; padding: 12px; position: relative; box-shadow: 0 20px 40px -24px rgba(30,58,95,.35); }
+  .balao::after { content: ''; position: absolute; bottom: -18px; left: 56px; width: 40px; height: 40px; background: var(--branco); transform: rotate(45deg); border-radius: 6px; }
+  .balao .embed { border-radius: 30px; overflow: hidden; min-height: 460px; background: var(--celeste-cl); display: grid; place-items: center; position: relative; z-index: 1; }
+  .balao .embed a { text-decoration: none; font-weight: 600; color: var(--marinho); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .balao .embed .play { width: 72px; height: 72px; border-radius: 50%; background: var(--coral); display: grid; place-items: center; box-shadow: 0 5px 0 var(--coral-esc); }
+  .depo .conta { text-align: center; margin-top: 56px; font-family: 'Fredoka', sans-serif; font-size: 24px; }
+  .depo .conta b { color: var(--coral); }
+
+  /* ---------- FAQ ---------- */
+  .faq { background: var(--amarelo-cl); }
+  .faq-lista { max-width: 820px; margin: 48px auto 0; display: grid; gap: 14px; }
+  .faq-item { background: var(--branco); border-radius: 22px; box-shadow: 0 4px 0 rgba(30,58,95,.06); }
+  .faq-q { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; background: none; border: 0; padding: 20px 24px; font: 600 17px/1.4 'Inter', sans-serif; color: var(--marinho); text-align: left; cursor: pointer; }
+  .faq-q .mais { flex: 0 0 34px; height: 34px; border-radius: 50%; background: var(--celeste-cl); display: grid; place-items: center; font: 600 22px/1 'Fredoka'; transition: transform .2s, background .2s; }
+  .faq-item.aberto .mais { transform: rotate(45deg); background: var(--coral); }
+  .faq-a { margin: 0; padding: 0 24px 22px; color: var(--texto-2); display: none; }
+  .faq-item.aberto .faq-a { display: block; }
+  .faq .ver { text-align: center; margin-top: 30px; }
+
+  /* ---------- Rodapé ---------- */
+  footer { background: var(--marinho); color: var(--creme); padding: 70px 0 30px; position: relative; }
+  .rod-grade { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 48px; }
+  footer .logo img { height: 72px; width: auto; }
+  footer h4 { font: 600 13px/1 'Inter', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--amarelo); margin: 6px 0 16px; }
+  footer a { text-decoration: none; opacity: .88; }
+  footer a:hover { opacity: 1; text-decoration: underline; }
+  footer ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; font-size: 15px; }
+  footer .frase { font-family: 'Fredoka', sans-serif; font-size: 24px; margin: 18px 0 0; max-width: 320px; line-height: 1.25; }
+  footer .base { margin-top: 56px; padding-top: 22px; border-top: 1px solid rgba(253,249,239,.15); font-size: 13px; opacity: .7; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+  @media (max-width: 1080px) {
+    .barra nav { display: none; }
+    .barra .acoes { margin-left: auto; }
+    .personagens { grid-template-columns: repeat(2, 1fr); }
+    .pers.destaque { transform: none; } .pers.destaque:hover { transform: translateY(-4px); }
+  }
+  @media (max-width: 860px) {
+    .wrap { width: calc(100% - 32px); }
+    .sec { padding: 90px 0 110px; }
+    .hero { padding: 28px 0 130px; }
+    .hero-grade, .cad-grade, .plano, .rod-grade { grid-template-columns: 1fr; }
+    .hero-grade { gap: 40px; }
+    .hero .lead { font-size: 18px; }
+    .hero-foto .tag { left: 8px; bottom: -16px; }
+    .hero .sol { right: 12%; top: 14px; width: 34px; height: 34px; }
+    .passos { grid-template-columns: 1fr; gap: 44px; }
+    .seta-curva { display: none; }
+    .pilha { height: 400px; }
+    .baloes { grid-template-columns: minmax(0, 360px); }
+    .plano .esq, .plano .dir { padding: 34px 26px; }
+    .trilha { height: 120px; top: -110px; }
+    .manifesto { padding: 110px 0 70px; }
+  }
+  @media (max-width: 560px) {
+    body { font-size: 16px; }
+    .hero .n1, .noite .estrela { display: none; }
+    .hero .sol { top: 6px; right: 6%; }
+    .hero .eyebrow { max-width: 78%; }
+    .hero-foto .moldura { transform: rotate(1.2deg); padding: 7px; }
+    .personagens { grid-template-columns: 1fr; }
+    .acessar { display: none; }
+    .barra { height: 66px; gap: 12px; }
+    .barra .logo img { height: 38px; }
+    .hero .botoes .btn { width: 100%; justify-content: center; }
+    .lua { width: 44px; height: 44px; top: 40px; }
+    .pilha { height: 330px; }
+    .preco { font-size: 54px; }
+    .borda { height: 60px; } .borda.cima { top: -59px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    [data-entra] { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-nuvem" viewBox="0 0 120 60"><path fill="currentColor" d="M22 58C10 58 2 50 2 40s8-18 19-18c2-12 12-20 25-20 11 0 20 6 24 15 3-2 7-3 11-3 12 0 21 9 21 20h1c8 0 15 6 15 12s-7 12-15 12z"/></symbol>
+    <symbol id="i-estrela" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.5l2.6 7.1 7.4.4-5.8 4.7 2 7.3L12 16.8 5.8 21l2-7.3L2 9l7.4-.4z"/></symbol>
+    <symbol id="i-seta" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12h13M13 6l6 6-6 6"/></symbol>
+  </defs>
+</svg>
+
+<header>
+  <div class="wrap barra">
+    <a class="logo" href="#topo" aria-label="Faz e Conta, início"><img src="/img/logo-faz-e-conta-v2.png" alt="Faz e Conta"></a>
+    <nav aria-label="Seções">
+      <a href="#como">Como funciona</a>
+      <a href="#jornada">A jornada</a>
+      <a href="#caderno">O caderno</a>
+      <a href="#planos">Assinatura</a>
+      <a href="#faq">Dúvidas</a>
+    </nav>
+    <div class="acoes">
+      <a class="acessar" href="/minha-conta">Acessar<small>Painel do Assinante</small></a>
+      <a class="btn btn-pri" href="/carrinho" data-assinar>Assinar</a>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- Topo: céu, sol, nuvens e morros -->
+<section class="hero" id="topo">
+  <div class="sol" aria-hidden="true"></div>
+  <svg class="nuvem n1" aria-hidden="true"><use href="#i-nuvem"/></svg>
+  <svg class="nuvem n2" aria-hidden="true"><use href="#i-nuvem"/></svg>
+  <div class="wrap hero-grade">
+    <div>
+      <p class="eyebrow" data-entra>Box de brincadeiras e memórias</p>
+      <h1 data-entra="2">Um jeito leve de guardar <em>a infância</em> enquanto ela acontece.</h1>
+      <p class="lead" data-entra="3">Todo mês chega uma brincadeira pra fazer junto com seu filho e folhas novas pro Caderno Faz e Conta, onde ficam as histórias que vocês viveram.</p>
+      <div class="botoes" data-entra="4">
+        <a class="btn btn-pri" href="/carrinho" data-assinar>Quero assinar <span class="seta"><svg width="16" height="16"><use href="#i-seta"/></svg></span></a>
+        <a class="btn btn-sec" href="#como">Como funciona</a>
+      </div>
+      <div class="selos" data-entra="4">
+        <span class="selo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>Frete grátis</span>
+        <span class="selo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5.3 5.3 0 0 1 12 6.3 5.3 5.3 0 0 1 21.3 12C19 16.6 12 21 12 21z"/></svg>A partir de 3 anos</span>
+        <span class="selo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg>Cancele quando quiser</span>
+      </div>
+    </div>
+    <div class="hero-foto" data-entra="3">
+      <div class="moldura"><img src="/img/novo2-hero.jpg" alt="Box Faz e Conta aberta: o Caderno Faz e Conta azul, envelope com os capítulos e a atividade surpresa"></div>
+      <span class="tag"><svg width="16" height="16"><use href="#i-estrela"/></svg>+100 famílias já brincam com a gente</span>
+    </div>
+  </div>
+  <div class="morros" aria-hidden="true">
+    <svg viewBox="0 0 1440 150" preserveAspectRatio="none">
+      <path fill="#C4E3F8" d="M0 70C160 20 300 30 430 62S700 120 860 70 1160 8 1300 40 1440 60 1440 60V150H0Z"/>
+      <path fill="#FDF9EF" d="M0 110C190 70 330 82 520 104S860 140 1040 104 1320 70 1440 92V150H0Z"/>
+    </svg>
+  </div>
+</section>
+
+<!-- Pra quem é -->
+<section class="praquem centro" id="praquem">
+  <svg class="rabisco" style="left:6%;top:10px" viewBox="0 0 90 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M4 30c10-22 22-22 26 0s16 22 26 0 22-22 30-4"/></svg>
+  <div class="wrap">
+    <div class="parada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5.3 5.3 0 0 1 12 6.3 5.3 5.3 0 0 1 21.3 12C19 16.6 12 21 12 21z"/></svg></div>
+    <p class="eyebrow">Pra quem é</p>
+    <p class="frase">Feita pra mães que querem <span>viver a infância dos filhos</span> sem deixar as histórias passarem.</p>
+  </div>
+</section>
+
+<!-- Como funciona -->
+<section class="sec como centro" id="como">
+  <div class="borda cima" aria-hidden="true"><svg viewBox="0 0 1440 90" preserveAspectRatio="none"><path fill="#E4F2FC" d="M0 60C120 20 240 20 360 48S600 90 720 56 960 6 1080 36 1320 80 1440 40V90H0Z"/></svg></div>
+  <svg class="trilha" viewBox="0 0 180 170" aria-hidden="true"><path stroke="#1E3A5F" stroke-opacity=".35" d="M90 0C40 40 140 90 90 170"/></svg>
+  <div class="wrap">
+    <div class="parada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 11h18M12 7v13M12 7c-2-4-6-4-6-1s4 1 6 1c2 0 6 2 6-1s-4-3-6 1"/></svg></div>
+    <p class="eyebrow">Como funciona</p>
+    <h2 class="titulo">Uma caixinha nova todo mês</h2>
+    <p class="lead">Pra vocês brincarem juntos e guardarem as histórias que aparecem no meio da brincadeira.</p>
+    <div class="passos">
+      <svg class="seta-curva s1" viewBox="0 0 150 60" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="3 9" stroke-linecap="round" aria-hidden="true"><path d="M8 40C50 0 100 0 140 34"/><path d="M128 26l12 8-14 4" stroke-dasharray="0"/></svg>
+      <svg class="seta-curva s2" viewBox="0 0 150 60" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="3 9" stroke-linecap="round" aria-hidden="true"><path d="M8 40C50 0 100 0 140 34"/><path d="M128 26l12 8-14 4" stroke-dasharray="0"/></svg>
+      <div class="passo"><div class="num" style="background: var(--coral)">1</div><h3>Vocês assinam</h3><p>Uma assinatura só, recorrente. Cancele quando quiser.</p></div>
+      <div class="passo"><div class="num" style="background: var(--amarelo)">2</div><h3>Todo mês chega</h3><p>Uma brincadeira pra fazerem juntos e folhas novas pro caderno.</p></div>
+      <div class="passo"><div class="num" style="background: var(--celeste)">3</div><h3>Brincam e guardam</h3><p>Palavrinhas engraçadas, situações inusitadas, histórias que já aconteceram.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- A jornada: noite -->
+<section class="sec noite centro" id="jornada">
+  <div class="borda cima" aria-hidden="true"><svg viewBox="0 0 1440 90" preserveAspectRatio="none"><path fill="#1E3A5F" d="M0 50C160 90 300 80 460 52S760 0 940 30 1260 90 1440 54V90H0Z"/></svg></div>
+  <div class="lua" aria-hidden="true"></div>
+  <svg class="estrela" style="top:90px;right:12%" aria-hidden="true"><use href="#i-estrela"/></svg>
+  <svg class="estrela" style="top:180px;right:20%;width:10px" aria-hidden="true"><use href="#i-estrela"/></svg>
+  <svg class="estrela" style="top:220px;left:16%;width:12px" aria-hidden="true"><use href="#i-estrela"/></svg>
+  <div class="wrap">
+    <div class="parada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 6.3 6.4.5-4.9 4.2 1.5 6.5L12 17l-5.6 3.5 1.5-6.5L3 9.8l6.4-.5z"/></svg></div>
+    <p class="eyebrow">A jornada</p>
+    <h2 class="titulo">Todo mês, um tema, um personagem e uma brincadeira</h2>
+    <p class="lead">A brincadeira faz vocês lembrarem, observarem e registrarem histórias. Tudo chega pronto.</p>
+    <div class="personagens">
+      <article class="pers">
+        <div class="vid"><video src="/img/jornada-1.mp4" poster="/img/jornada-1.jpg" autoplay muted loop playsinline aria-label="Dona Cegonha"></video></div>
+        <div class="txt"><h3>Dona Cegonha</h3><span class="brinc">Telinhas de pintura</span><p>Telinhas pra pintarem juntos e registrarem os detalhes sobre chegadas e nascimentos.</p></div>
+      </article>
+      <article class="pers destaque">
+        <div class="vid"><video src="/img/jornada-2.mp4" poster="/img/jornada-2.jpg" autoplay muted loop playsinline aria-label="Família Apressadinha"></video></div>
+        <div class="txt"><h3>Família Apressadinha</h3><span class="brinc">Amuleto da calmaria</span><p>Um amuleto da calmaria pra construírem juntos e registrarem tudo o que acalma vocês.</p></div>
+      </article>
+      <article class="pers">
+        <div class="vid"><video src="/img/jornada-3.mp4" poster="/img/jornada-3.jpg" autoplay muted loop playsinline aria-label="Pipo, o pica-pau"></video></div>
+        <div class="txt"><h3>Pipo, o pica-pau</h3><span class="brinc">Medalhão de tradições</span><p>Um medalhão com as tradições da família, pra não esquecerem os costumes de vocês.</p></div>
+      </article>
+      <article class="pers mais">
+        <div class="vid"><span aria-hidden="true">???</span></div>
+        <div class="txt"><h3>E muitos outros</h3><span class="brinc">Outras brincadeiras</span><p>Outros personagens e outros recortes da vida, pra vocês não deixarem nada passar.</p></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- Manifesto -->
+<section class="manifesto">
+  <div class="borda cima" aria-hidden="true"><svg viewBox="0 0 1440 90" preserveAspectRatio="none"><path fill="#FDF9EF" d="M0 40C140 80 280 86 420 60S700 0 860 24 1200 84 1440 50V90H0Z"/></svg></div>
+  <div class="wrap"><h2>Viver ou guardar? <span>A gente prefere os dois.</span></h2></div>
+</section>
+
+<!-- O caderno -->
+<section class="sec caderno" id="caderno">
+  <div class="wrap cad-grade">
+    <div class="pilha">
+      <div class="moldura f1"><img loading="lazy" src="/img/novo2-hero.jpg" alt="Caderno Faz e Conta de capa azul, com discos na lateral"></div>
+      <div class="moldura f2"><img loading="lazy" src="/img/novo2-hero.jpg" alt="Envelope com os capítulos do mês: Um novo capítulo, O dia que tudo começou"></div>
+    </div>
+    <div>
+      <div class="parada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM6 3v18M10 8h6M10 12h6"/><path d="M3.5 7h3M3.5 12h3M3.5 17h3"/></svg></div>
+      <p class="eyebrow">O caderno</p>
+      <h2 class="titulo">O Caderno Faz e Conta cresce junto com vocês</h2>
+      <p class="lead">Chega na primeira box. Depois, todo mês, ganha páginas novas com as histórias que vocês viveram. Tudo num lugar só, sem depender do celular.</p>
+      <ol class="etapas">
+        <li><span class="num" style="background: var(--coral)">1</span><div><h3>Chega</h3><p>Na primeira box, vocês recebem o Caderno Faz e Conta.</p></div></li>
+        <li><span class="num" style="background: var(--amarelo)">2</span><div><h3>Encaixa</h3><p>Todo mês, as páginas novas chegam prontas pra entrar nos discos.</p></div></li>
+        <li><span class="num" style="background: var(--celeste)">3</span><div><h3>Cresce</h3><p>Aos pouquinhos, o caderno vai sendo preenchido com a infância do seu filho.</p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- Assinatura -->
+<section class="sec planos centro" id="planos">
+  <div class="borda cima" aria-hidden="true"><svg viewBox="0 0 1440 90" preserveAspectRatio="none"><path fill="#E4F2FC" d="M0 56C200 16 360 20 540 46S860 86 1040 52 1300 10 1440 34V90H0Z"/></svg></div>
+  <svg class="trilha" viewBox="0 0 180 170" aria-hidden="true"><path stroke="#F47C5A" stroke-opacity=".6" d="M90 0C150 50 30 100 90 170"/></svg>
+  <div class="wrap">
+    <div class="parada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></div>
+    <p class="eyebrow">Assinatura</p>
+    <h2 class="titulo">Uma assinatura só. Todo mês, uma história nova.</h2>
+    <div class="plano" style="text-align: left">
+      <div class="esq">
+        <span class="tag">Assinatura mensal</span>
+        <p class="preco"><span id="preco-men">R$ 159,00</span> <small>/mês</small></p>
+        <ul class="lista">
+          <li>1 adulto + 1 criança</li>
+          <li>Frete grátis pro Brasil</li>
+          <li>Cancele quando quiser</li>
+          <li id="extra-membro">+ R$ 15 por membro extra</li>
+        </ul>
+        <a class="btn btn-pri" href="/carrinho" data-assinar>Quero assinar <span class="seta"><svg width="16" height="16"><use href="#i-seta"/></svg></span></a>
+        <p class="obs">Pagamento no cartão de crédito, cobrança mensal.</p>
+      </div>
+      <div class="dir">
+        <svg class="estrela" style="top:22px;right:26px;width:18px" aria-hidden="true"><use href="#i-estrela"/></svg>
+        <div><h3>Na primeira box</h3><p>O Caderno Faz e Conta, a primeira brincadeira e as primeiras folhas.</p></div>
+        <div><h3>Todo mês depois</h3><p>Uma brincadeira nova e folhas novas pro caderno.</p></div>
+        <div><h3>Indique e ganhe</h3><p>Quem indica uma família ganha brindes.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Depoimentos -->
+<section class="sec depo centro" id="depoimentos">
+  <div class="borda cima" aria-hidden="true"><svg viewBox="0 0 1440 90" preserveAspectRatio="none"><path fill="#FDF9EF" d="M0 34C140 70 320 84 500 58S820 6 1000 30 1300 78 1440 46V90H0Z"/></svg></div>
+  <div class="wrap">
+    <div class="parada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.7 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg></div>
+    <p class="eyebrow">Quem já brinca com a gente</p>
+    <h2 class="titulo">Veja de perto</h2>
+    <div class="baloes">
+      <div class="balao"><div class="embed" data-permalink="https://www.instagram.com/reel/Dak9q5BRsDX/"><a href="https://www.instagram.com/reel/Dak9q5BRsDX/" target="_blank" rel="noopener"><span class="play"><svg width="26" height="26" viewBox="0 0 24 24"><path fill="#1E3A5F" d="M8 5v14l11-7z"/></svg></span>Assistir no Instagram</a></div></div>
+      <div class="balao"><div class="embed" data-permalink="https://www.instagram.com/reel/DZLG461qM0k/"><a href="https://www.instagram.com/reel/DZLG461qM0k/" target="_blank" rel="noopener"><span class="play"><svg width="26" height="26" viewBox="0 0 24 24"><path fill="#1E3A5F" d="M8 5v14l11-7z"/></svg></span>Assistir no Instagram</a></div></div>
+    </div>
+    <p class="conta"><b>+100 famílias</b> já guardam as histórias delas com a gente.</p>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="sec faq centro" id="faq">
+  <div class="borda cima" aria-hidden="true"><svg viewBox="0 0 1440 90" preserveAspectRatio="none"><path fill="#FCEFC8" d="M0 52C180 12 360 14 540 42S880 90 1060 58 1320 20 1440 40V90H0Z"/></svg></div>
+  <div class="wrap">
+    <div class="parada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.9M12 17.2v.1"/></svg></div>
+    <p class="eyebrow">Dúvidas</p>
+    <h2 class="titulo">Perguntas frequentes</h2>
+    <div class="faq-lista" id="faq-lista" style="text-align: left"></div>
+    <div class="ver"><button class="btn btn-sec" id="faq-mais" type="button">Ver todas as perguntas</button></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="borda cima" aria-hidden="true"><svg viewBox="0 0 1440 90" preserveAspectRatio="none"><path fill="#1E3A5F" d="M0 60C140 30 250 40 360 60S560 84 680 56 900 20 1040 44 1300 80 1440 46V90H0Z"/></svg></div>
+  <div class="wrap">
+    <div class="rod-grade">
+      <div>
+        <a class="logo" href="#topo"><img src="/img/logo-faz-e-conta-v2.png" alt="Faz e Conta"></a>
+        <p class="frase">A infância passa. As memórias ficam.</p>
+      </div>
+      <div>
+        <h4>Fale com a gente</h4>
+        <ul>
+          <li><a href="https://wa.me/5511947239640" target="_blank" rel="noopener">WhatsApp</a></li>
+          <li><a href="https://instagram.com/boxfazeconta" target="_blank" rel="noopener">Instagram</a></li>
+          <li><a href="mailto:contato@clubefazeconta.com.br">contato@clubefazeconta.com.br</a></li>
+          <li><a href="mailto:parceiros@clubefazeconta.com.br">parceiros@clubefazeconta.com.br</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Institucional</h4>
+        <ul>
+          <li><a href="#faq">Perguntas frequentes</a></li>
+          <li><a href="/politica-de-privacidade">Política de privacidade</a></li>
+          <li><a href="/trocas-e-cancelamento">Trocas e cancelamento</a></li>
+          <li><a href="/minha-conta">Painel do Assinante</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="base"><span>© 2026 Faz e Conta</span><span>Um jeito leve de guardar a infância</span></div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  // Assinar leva o cupom do link; preço e membro extra vêm do painel (Configurações › Preços).
+  var cupom = new URLSearchParams(location.search).get('cupom');
+  if (cupom) document.querySelectorAll('[data-assinar]').forEach(function (a) { a.href = '/carrinho?cupom=' + encodeURIComponent(cupom); });
+  var reais = function (v) { return 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  fetch('/api/carrinho/config').then(function (r) { return r.json(); }).then(function (c) {
+    if (c.precos && c.precos.plano) document.getElementById('preco-men').textContent = reais(c.precos.plano);
+    if (c.precos && c.precos.extra) document.getElementById('extra-membro').textContent = '+ ' + reais(c.precos.extra).replace(',00', '') + ' por membro extra';
+  }).catch(function () {});
+
+  var faq = [
+    ['Qual a idade da criança?', 'É pra crianças a partir de 3 anos. As brincadeiras são lúdicas e feitas pra divertir: se seu filho ainda adora brincar de faz de conta, ele vai aproveitar.'],
+    ['Vou ter que guardar um livro novo todo mês?', 'Não. É um único caderno de discos, o Caderno Faz e Conta, que chega na primeira box. Todo mês, as folhas novas encaixam nele.'],
+    ['Preciso usar o celular?', 'Não. Tudo acontece no papel, brincando junto. Sem celular e sem página em branco: as perguntas já vêm prontas.'],
+    ['Preciso escrever todo dia?', 'Não. Vocês preenchem as folhas do tema uma vez por mês, no tempo de vocês.'],
+    ['Tenho filhos de idades diferentes. Funciona?', 'Sim. As brincadeiras são pensadas pra família toda, com dicas pra cada um participar do seu jeito.'],
+    ['Posso escolher o que vem na box?', 'Não. Os temas seguem uma sequência pensada pra ir completando o caderno aos poucos, e cada experiência chega como surpresa.'],
+    ['Existe mais de um plano?', 'Não. É uma assinatura única. Você cancela quando quiser.'],
+    ['Quais as formas de pagamento?', 'Cartão de crédito, com cobrança mensal recorrente.'],
+    ['Preciso fazer o registro enquanto brinco?', 'Não. Dá pra registrar durante a brincadeira ou depois, com calma, juntos ou o adulto sozinho.'],
+    ['Preciso comprar algum material por fora?', 'Não, a box já traz tudo daquela experiência.'],
+    ['O que é um caderno de discos?', 'Um caderno com discos na lateral no lugar do espiral. As folhas entram e saem com facilidade, por isso as folhas novas se encaixam no caderno todo mês, sem furar nem colar.'],
+    ['Por que existe o membro adicional?', 'Cada box vem com a brincadeira pra 2 pessoas: 1 adulto e 1 criança. Quem mais quiser brincar com o próprio material, como o outro adulto ou um irmão, entra como membro adicional.'],
+    ['Adicionei um membro. O que ele recebe a mais?', 'Criança: um kit de atividade extra pra participar. Adulto: um kit de atividade extra e folhas de registro pra contar as histórias dele no caderno.'],
+    ['Tem alguém pra conversar se eu precisar?', 'Sim. O atendimento é feito por pessoas, com atenção e escuta, pelo WhatsApp.'],
+    ['Quando vou receber minha box?', 'Depois do pagamento, a box é postada em até 3 dias. O prazo da transportadora varia conforme o endereço.']
+  ];
+  var aberto = 0, todas = false, lista = document.getElementById('faq-lista');
+  function desenhar() {
+    lista.innerHTML = '';
+    (todas ? faq : faq.slice(0, 5)).forEach(function (f, i) {
+      var item = document.createElement('div'); item.className = 'faq-item' + (aberto === i ? ' aberto' : '');
+      var b = document.createElement('button'); b.className = 'faq-q'; b.type = 'button'; b.setAttribute('aria-expanded', aberto === i);
+      var t = document.createElement('span'); t.textContent = f[0];
+      var m = document.createElement('span'); m.className = 'mais'; m.textContent = '+'; m.setAttribute('aria-hidden', 'true');
+      b.appendChild(t); b.appendChild(m);
+      b.onclick = function () { aberto = aberto === i ? -1 : i; desenhar(); };
+      var p = document.createElement('p'); p.className = 'faq-a'; p.textContent = f[1];
+      item.appendChild(b); item.appendChild(p); lista.appendChild(item);
+    });
+    document.getElementById('faq-mais').style.display = todas ? 'none' : '';
+  }
+  document.getElementById('faq-mais').onclick = function () { todas = true; desenhar(); };
+  desenhar();
+
+  // Depoimentos: o vídeo do Instagram só carrega quando a seção chega perto da tela.
+  var dep = document.getElementById('depoimentos'), feito = false;
+  function carregar() {
+    if (feito) return; feito = true;
+    document.querySelectorAll('.embed[data-permalink]').forEach(function (el) {
+      var link = el.getAttribute('data-permalink');
+      el.innerHTML = '<blockquote class="instagram-media" data-instgrm-permalink="' + link + '" data-instgrm-version="14" style="background:#FFF;border:0;margin:0;padding:0;width:100%;min-width:0"></blockquote>';
+    });
+    var s = document.createElement('script'); s.async = true; s.src = 'https://www.instagram.com/embed.js'; document.body.appendChild(s);
+  }
+  if ('IntersectionObserver' in window) new IntersectionObserver(function (e, o) { if (e[0].isIntersecting) { carregar(); o.disconnect(); } }, { rootMargin: '400px' }).observe(dep);
+})();
+</script>
+</body>
+</html>
