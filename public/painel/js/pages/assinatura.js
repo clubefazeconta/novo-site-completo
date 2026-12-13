@@ -1,11 +1,12 @@
-import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, dinheiro, dataBR, lerForm, params, pessoa, opcoesGenero, idade, ICONE, copiar, hojeISO, debounce, linkPendente } from '/painel/js/core.js';
+import { api, h, $, $$, paginacao, montarPagina, avisar, abrirJanela, confirmar, dinheiro, dataBR, lerForm, params, pessoa, opcoesGenero, idade, ICONE, copiar, hojeISO, debounce, linkPendente } from '/painel/js/core.js';
 
 const main = montarPagina('assinantes', 'Ficha da assinatura');
 const { id } = params();
-const tag = (st, t, fs = 12) => `<span style="${st} padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: ${fs}px">${t}</span>`;
+const tag = (st, t, fs = 12) => `<span style="${st} padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: ${fs}px; white-space: nowrap">${t}</span>`;
 const OK = 'background: #E3F2EA; color: #24704B;', PEN = 'background: #FDE3D9; color: #9A3A1E;', OFF = 'background: #EDEBE6; color: #55525F;', AM = 'background: #FFF3CF; color: #7A5A00;', AZ = 'background: #EAF5FC; color: #2A5F8E;';
 const STATUS = { ativa: ['Ativa', OK], aguardando_pagamento: ['Aguardando pagamento', PEN], cancelada: ['Cancelada', OFF] };
-const ENVIO = { pagamento_confirmado: ['Pagamento confirmado', AZ], em_producao: ['Em produção', AM], embalado: ['Embalado', AM], enviado: ['Enviado', AZ], entregue: ['Entregue', OK] };
+const ENVIO = { a_preparar: ['A preparar', AZ], em_producao: ['Em produção', AM], embalado: ['Preparada', AM], enviado: ['Enviada', AZ], entregue: ['Entregue', OK], cancelada: ['Cancelada', OFF] };
+const FIN = { aguardando: ['Aguardando pagamento', AM], atraso: ['Em atraso', PEN], confirmado: ['Confirmado', OK], recusado: ['Recusado', PEN], estornado: ['Estornado', PEN] };
 const COB = {
   prevista: (c) => (String(c.vencimento || '').slice(0, 10) <= hojeISO()
     ? '<span style="color: #7A5A00; font-weight: 600">Aguardando pagamento</span>'
@@ -48,6 +49,14 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 const boxNome = (e) => (e.box_tipo === 'tematica' ? h(e.box_nome) : e.box_numero ? `Box ${e.box_numero}` : e.jornada_numero ? `Box ${e.jornada_numero} a definir` : '—');
 const ddmm = (v) => (v ? dataBR(v) : '—');
 
+// Histórico de envios e pagamentos: 10 por página.
+const POR_PAGINA = 10;
+const PG = { env: 1, pag: 1 };
+const fatia = (lista, k) => {
+  PG[k] = Math.min(PG[k], Math.max(1, Math.ceil(lista.length / POR_PAGINA)));
+  return lista.slice((PG[k] - 1) * POR_PAGINA, PG[k] * POR_PAGINA);
+};
+
 async function carregar() {
   const a = await api(`/assinaturas/${id}`);
   const cancelada = a.status === 'cancelada';
@@ -68,7 +77,7 @@ async function carregar() {
       <div style="display: flex; flex-wrap: wrap; gap: 8px">
         ${cancelada ? (a.provedor === 'mercadopago' ? '<button type="button" class="fc-btn" id="link-reat">Gerar link de reativação</button>' : `<button type="button" class="fc-btn" id="reativar">Reativar</button>${a.asaas_assinatura_id?.startsWith('sub_') ? '<button type="button" class="fc-btn" id="link-reat">Gerar link de reativação</button>' : ''}`) : '<button type="button" class="fc-btn" id="link">Gerar link de pagamento</button><button type="button" class="fc-btn" id="cancelar" style="border-color: #C24E2E; color: #9A3A1E">Cancelar assinatura</button>'}
       </div>
-      ${cancelada ? `<span style="font-size: 12px; color: #6B7A90; flex: 1 1 100%; margin-top: -4px; padding-top: 10px; border-top: 1px solid #F0EBDF; line-height: 1.5">${a.provedor === 'mercadopago' ? 'No Mercado Pago, assinatura cancelada não volta: para a família voltar, gere o <b>link de reativação</b> e ela paga de novo. ' : a.asaas_assinatura_id?.startsWith('sub_') ? '<b>Reativar</b> volta a cobrar no cartão que a família já cadastrou. O <b>link de reativação</b> é para ela pagar de novo, com outro cartão ou outro valor. ' : ''}A jornada e o ciclo do diário continuam de onde pararam.</span>` : ''}
+      ${cancelada ? `<span style="font-size: 12px; color: #6B7A90; flex: 1 1 100%; margin-top: -4px; padding-top: 10px; border-top: 1px solid #F0EBDF; line-height: 1.5">${a.provedor === 'mercadopago' ? 'No Mercado Pago, assinatura cancelada não volta: para a família voltar, gere o <b>link de reativação</b> e ela paga de novo. ' : a.asaas_assinatura_id?.startsWith('sub_') ? '<b>Reativar</b> volta a cobrar no cartão que a família já cadastrou. O <b>link de reativação</b> é para ela pagar de novo, com outro cartão ou outro valor. ' : ''}A jornada e o ciclo do caderno continuam de onde pararam.</span>` : ''}
     </section>
 
     <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
@@ -76,29 +85,32 @@ async function carregar() {
         <section class="fc-card">
           <h2 class="fc-h2">Histórico de envios</h2>
           <div style="overflow-x: auto">
-            <table class="fc-t" style="width: 100%; min-width: 680px; border-collapse: collapse; font-size: 14px">
-              <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Envio</th><th>Box</th><th>Pagamento</th><th>Envio</th><th>Rastreio</th><th>Status</th><th>Pesquisa</th></tr></thead>
+            <table class="fc-t" style="width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px">
+              <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Envio</th><th>Box</th><th>Vencimento</th><th>Pagamento</th><th>Envio</th><th>Rastreio</th><th>Status</th><th>Pesquisa</th></tr></thead>
               <tbody>
-                ${a.envios.map((e) => `<tr style="border-top: 1px solid #F0EBDF"><td style="font-weight: 600">${h(e.codigo)}</td><td>${boxNome(e)}${e.atividade ? ` · ${h(e.atividade)}` : ''}</td><td>${ddmm(e.pago_em)}</td><td>${ddmm(e.enviado_em)}</td>
+                ${fatia(a.envios, 'env').map((e) => `<tr style="border-top: 1px solid #F0EBDF"><td style="font-weight: 600">${h(e.codigo)}</td><td>${boxNome(e)}${e.atividade ? ` · ${h(e.atividade)}` : ''}${e.leva_diario && !e.antigo ? ' <span style="font-size: 12px; color: #4A5D78">+ caderno</span>' : ''}${e.ocorrencia ? `<div style="font-size: 12px; color: #9A3A1E; margin-top: 3px">⚠ ${h(e.ocorrencia)}</div>` : ''}</td>
+                  <td>${ddmm(e.vencimento)}</td><td>${e.antigo || e.financeiro === 'confirmado' ? ddmm(e.pago_em) : tag(FIN[e.financeiro][1], FIN[e.financeiro][0])}</td><td>${ddmm(e.enviado_em)}</td>
                   <td${!e.rastreio && e.logistica !== 'propria' ? ' style="color: #6B7A90"' : ''}>${e.logistica === 'propria' ? `<span>${h(e.entregador || 'Motoboy')}</span>` : e.rastreio ? `<a href="https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(e.rastreio)}" target="_blank" rel="noopener">${h(e.rastreio)}</a>` : '—'}</td>
-                  <td>${tag(ENVIO[e.status][1], ENVIO[e.status][0])}</td>
-                  <td${e.respostas ? '' : ' style="color: #6B7A90"'}>${e.respostas ? `<button type="button" class="fc-lnk" data-resp="${e.id}" data-cod="${h(e.codigo)}" data-box="${boxNome(e)}">Ver resposta</button>` : e.status === 'entregue' ? 'Não respondeu' : '—'}</td></tr>`).join('') || '<tr style="border-top: 1px solid #F0EBDF"><td colspan="7" style="padding: 24px; text-align: center; color: #6B7A90">Nenhum envio ainda.</td></tr>'}
+                  <td>${tag((ENVIO[e.status] || ['', OFF])[1], (ENVIO[e.status] || [e.status])[0])}</td>
+                  <td${e.respostas ? '' : ' style="color: #6B7A90"'}>${e.respostas ? `<button type="button" class="fc-lnk" data-resp="${e.id}" data-cod="${h(e.codigo)}" data-box="${boxNome(e)}">Ver resposta</button>` : e.status === 'entregue' ? 'Não respondeu' : '—'}</td></tr>`).join('') || '<tr style="border-top: 1px solid #F0EBDF"><td colspan="8" style="padding: 24px; text-align: center; color: #6B7A90">Nenhum envio ainda.</td></tr>'}
               </tbody>
             </table>
           </div>
+          <nav id="pg-env"></nav>
         </section>
         <section class="fc-card">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap"><h2 class="fc-h2">Pagamentos</h2>${a.provedor === 'mercadopago' ? (a.mp_assinatura_id ? '<button type="button" class="fc-lnk" id="puxar">Atualizar do Mercado Pago</button>' : '') : a.asaas_assinatura_id?.startsWith('sub_') ? '<button type="button" class="fc-lnk" id="puxar">Atualizar do Asaas</button>' : ''}</div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap"><h2 class="fc-h2">Pagamentos</h2>${a.provedor === 'mercadopago' ? (a.mp_assinatura_id ? '<button type="button" class="fc-lnk" id="puxar">Atualizar do Mercado Pago</button>' : '') : a.asaas_assinatura_id?.startsWith('sub_') ? '<span style="display: flex; gap: 16px"><button type="button" class="fc-lnk" id="conciliar">Conciliar histórico</button><button type="button" class="fc-lnk" id="puxar">Atualizar do Asaas</button></span>' : ''}</div>
           <div style="overflow-x: auto">
             <table class="fc-t" style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px">
               <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Data</th><th>Cobrança no ${a.provedor === 'mercadopago' ? 'Mercado Pago' : 'Asaas'}</th><th>Valor</th><th>Desconto</th><th>Situação</th><th>Envio</th><th style="text-align: right"></th></tr></thead>
               <tbody>
-                ${a.cobrancas.map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || c.mp_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
-                  <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao](c)}</td><td>${h(c.envio || '—')}</td>
+                ${fatia(a.cobrancas, 'pag').map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || c.mp_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
+                  <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao](c)}${c.historica ? '<div style="font-size: 11.5px; color: #6B7A90">assinatura antiga</div>' : ''}</td><td>${h(c.envio || '—')}</td>
                   <td style="text-align: right; white-space: nowrap">${c.link_fatura ? `<button type="button" class="fc-ico" data-copiar="${h(c.link_fatura)}" title="Copiar link da fatura para mandar à família" aria-label="Copiar link da fatura">${ICO_COMPARTILHAR}</button>` : ''}${c.asaas_cobranca_id?.startsWith('pay_') ? `<a class="fc-ico" href="${a.asaas_web}/payment/show/${encodeURIComponent(c.asaas_cobranca_id)}" target="_blank" rel="noopener" title="Ver a cobrança no Asaas" aria-label="Ver a cobrança no Asaas">${ICO_ABRIR}</a>` : ''}</td></tr>`).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="7" style="padding: 24px; text-align: center; color: #6B7A90">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Nenhuma cobrança ainda. Clique em "Atualizar do Asaas" para puxar.' : 'Sem o código da assinatura no Asaas (sub_…), não dá para puxar as cobranças.'}</td></tr>`}
               </tbody>
             </table>
           </div>
+          <nav id="pg-pag"></nav>
         </section>
       </div>
 
@@ -133,9 +145,9 @@ async function carregar() {
           <span style="font-size: 12px; color: #6B7A90">A mudança vale para envios que ainda não foram despachados.</span>
         </section>
         <section class="fc-card">
-          <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="fc-h2">Cor do diário</h2><button type="button" class="fc-lnk" id="cor">Trocar</button></div>
-          <div style="display: flex; gap: 10px; align-items: center; font-size: 14px">${a.cor_hex ? `<span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 6px; background: ${h(a.cor_hex)}"></span>` : ''}${h(a.cor_nome || 'Não escolhida')} · próximo diário no mês ${Math.floor((a.meses_pagos || 0) / 12) * 12 + 13}</div>
-          <span style="font-size: 12px; color: #6B7A90">A cor pode ser trocada até o próximo diário. Jornada: próxima é a Box ${a.proxima_box_numero}.</span>
+          <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="fc-h2">Cor do caderno</h2><button type="button" class="fc-lnk" id="cor">Trocar</button></div>
+          <div style="display: flex; gap: 10px; align-items: center; font-size: 14px">${a.cor_hex ? `<span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 6px; background: ${h(a.cor_hex)}"></span>` : ''}${h(a.cor_nome || 'Não escolhida')} · próximo Caderno Faz e Conta no mês ${Math.floor((a.meses_pagos || 0) / 12) * 12 + 13}</div>
+          <span style="font-size: 12px; color: #6B7A90">A cor pode ser trocada até o próximo Caderno Faz e Conta. Jornada: próxima é a Box ${a.proxima_box_numero}.</span>
         </section>
         <section class="fc-card">
           <h2 class="fc-h2">Cupom</h2>
@@ -150,6 +162,10 @@ async function carregar() {
     </div>`;
 
   $$('[data-copiar]').forEach((b) => b.onclick = () => copiar(b.dataset.copiar, 'Link da fatura copiado'));
+  $('#conciliar')?.addEventListener('click', () => conciliar(a));
+  const paginar = (el, k, total, sufixo) => { if (total > POR_PAGINA) paginacao(el, { pagina: PG[k], total, porPagina: POR_PAGINA, sufixo, ir: (n) => { PG[k] = n; carregar(); } }); };
+  paginar($('#pg-env'), 'env', a.envios.length, 'mais recentes primeiro');
+  paginar($('#pg-pag'), 'pag', a.cobrancas.length, 'mais recentes primeiro');
   $('#puxar')?.addEventListener('click', async (e) => {
     e.target.disabled = true; e.target.textContent = 'Puxando…';
     try { const r = await api(`/assinaturas/${id}/puxar-cobrancas`, { metodo: 'POST' }); avisar(`${r.total} cobrança${r.total === 1 ? '' : 's'} lida${r.total === 1 ? '' : 's'} do ${r.provedor === 'mercadopago' ? 'Mercado Pago' : 'Asaas'}${r.ambiente === 'sandbox' ? ' (teste)' : ''}`); carregar(); }
@@ -193,7 +209,7 @@ async function carregar() {
     if (noAsaas) {
       const j = abrirJanela({
         titulo: `Reativar ${a.codigo}?`,
-        conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55">A assinatura volta a ficar <b>ativa no Asaas</b>, com o valor de ${dinheiro(a.valor_mensal)}, e a próxima cobrança vai no cartão que a família já cadastrou. A jornada e o ciclo do diário continuam de onde pararam. Se o cartão não passar, gere o link de reativação.</p>
+        conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55">A assinatura volta a ficar <b>ativa no Asaas</b>, com o valor de ${dinheiro(a.valor_mensal)}, e a próxima cobrança vai no cartão que a família já cadastrou. A jornada e o ciclo do caderno continuam de onde pararam. Se o cartão não passar, gere o link de reativação.</p>
           <div style="display: flex; flex-direction: column; gap: 4px"><label for="r-data" style="${LBL}">Data da próxima cobrança</label><input id="r-data" name="proxima_cobranca" type="date" min="${hojeISO()}" value="${hojeISO()}" style="${CAMPO}"></div>`,
         rodape: `<button type="button" data-fechar style="${BTN_SEC}">Voltar</button><button type="button" id="ok" style="border: 0; background: #F47C5A; color: #1E3A5F; padding: 11px 20px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Reativar</button>`,
       });
@@ -202,7 +218,7 @@ async function carregar() {
       $('#ok', j.el).onclick = async () => { try { await api(`/assinaturas/${id}/reativar`, { metodo: 'POST', corpo: lerForm(j.el) }); j.fechar(); avisar('Assinatura reativada aqui e no Asaas'); carregar(); } catch (e) { avisar(e.message, true); } };
       return;
     }
-    if (!(await confirmar(`Reativar ${a.codigo}?`, 'A jornada e o ciclo do diário continuam de onde pararam.', 'Reativar'))) return;
+    if (!(await confirmar(`Reativar ${a.codigo}?`, 'A jornada e o ciclo do caderno continuam de onde pararam.', 'Reativar'))) return;
     try { await api(`/assinaturas/${id}/reativar`, { metodo: 'POST' }); avisar('Assinatura reativada'); carregar(); } catch (e) { avisar(e.message, true); }
   });
   const janelaMembro = (m) => {
@@ -245,9 +261,9 @@ async function carregar() {
   $('#cor').onclick = async () => {
     const cores = await api('/config/cores');
     const j = abrirJanela({
-      titulo: 'Cor do diário',
+      titulo: 'Cor do caderno',
       conteudo: `<div role="radiogroup" aria-label="Cor" style="display: flex; flex-wrap: wrap; gap: 8px">${cores.map((c) => `<label style="display: flex; align-items: center; gap: 8px; border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 10px 12px; font-size: 14px; cursor: pointer"><input type="radio" name="cor_diario_id" value="${c.id}"${a.cor_diario_id == c.id ? ' checked' : ''} style="accent-color: #1E3A5F"><span aria-hidden="true" style="width: 18px; height: 18px; border-radius: 5px; background: ${h(c.hex)}"></span>${h(c.nome)}</label>`).join('')}</div>
-        <span style="font-size: 12px; color: #6B7A90">Vale para o próximo diário.</span>`,
+        <span style="font-size: 12px; color: #6B7A90">Vale para o próximo Caderno Faz e Conta.</span>`,
       rodape: `<button type="button" data-fechar style="${BTN_SEC}">Cancelar</button><button type="button" id="ok" style="${BTN_PRI}">Salvar</button>`,
     });
     $('#ok', j.el).onclick = async () => { const v = $('[name=cor_diario_id]:checked', j.el)?.value; if (!v) return avisar('Escolha uma cor.', true); await api(`/assinaturas/${id}/cor`, { metodo: 'PUT', corpo: { cor_diario_id: v } }); j.fechar(); avisar('Cor salva'); carregar(); };
@@ -279,7 +295,7 @@ async function linkReativacao(a) {
   const j = abrirJanela({
     titulo: `Reativar ${a.codigo}`,
     subtitulo: `${h(a.nome)} · ${a.membros.length} membros`,
-    conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A5D78">A família paga de novo pela página segura do Asaas e a assinatura volta a ficar ativa, com a jornada e o diário de onde pararam. Confira membros, endereço e cor do diário antes de gerar.</p>
+    conteudo: `<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A5D78">A família paga de novo pela página segura do Asaas e a assinatura volta a ficar ativa, com a jornada e o caderno de onde pararam. Confira membros, endereço e cor do caderno antes de gerar.</p>
       <div style="display: flex; flex-direction: column; gap: 8px">
         <span id="rv-desc" style="font-size: 14px; font-weight: 600">Valor</span>
         <div role="radiogroup" aria-labelledby="rv-desc" id="descs" style="display: flex; flex-wrap: wrap; gap: 8px"></div>
@@ -342,3 +358,48 @@ async function linkReativacao(a) {
 }
 
 carregar().catch((e) => avisar(e.message, true));
+
+// Conciliar histórico: cobranças de outras assinaturas da mesma família no Asaas e pagamentos sem envio.
+// Nada é marcado sozinho: a equipe escolhe o que importar e a qual envio cada pagamento corresponde.
+async function conciliar(a) {
+  const j = abrirJanela({ titulo: 'Conciliar histórico', subtitulo: 'Lendo as assinaturas desta família no Asaas…', largo: true, conteudo: '<p class="mini">Carregando…</p>' });
+  let d;
+  try { d = await api(`/assinaturas/${id}/conciliar`); } catch (err) { j.fechar(); return avisar(err.message, true); }
+  const opcoesEnvio = (sug) => `<option value="">Sem envio</option>${d.envios.map((e) => `<option value="${e.id}" ${e.id === sug ? 'selected' : ''}>${h(e.codigo)} · ${h(e.box)}${e.pago_em ? ` · pago ${ddmm(e.pago_em)}` : ''}</option>`).join('')}`;
+  const ST = { RECEIVED: 'Paga', CONFIRMED: 'Paga', RECEIVED_IN_CASH: 'Paga', PENDING: 'Pendente', OVERDUE: 'Vencida', REFUNDED: 'Estornada' };
+  const SEL = 'border: 1.5px solid #DCD3BF; border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; color: #1E3A5F; background: #FFFFFF; max-width: 260px';
+  const blocos = d.outras.map((sub) => `<div style="border: 1px solid #ECE6D8; border-radius: 12px; overflow: hidden">
+      <div style="background: #FAF7EF; padding: 10px 14px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 14px"><b style="font-family: ui-monospace, monospace">${h(sub.id)}</b><span>${h(sub.status)}</span><span>${dinheiro(sub.valor)}/mês</span><span style="color: #4A5D78">${h(sub.descricao)}</span></div>
+      <table style="width: 100%; border-collapse: collapse; font-size: 13px">${sub.cobrancas.map((c) => `<tr style="border-top: 1px solid #F0EBDF">
+        <td style="padding: 8px 10px 8px 14px; width: 28px"><input type="checkbox" data-imp="${h(c.id)}" ${c.ja_importada ? 'disabled' : ''} aria-label="Importar ${h(c.id)}"></td>
+        <td style="padding: 8px">${ddmm(c.vencimento)}</td><td style="padding: 8px">${dinheiro(c.valor)}</td>
+        <td style="padding: 8px">${ST[c.status] || h(c.status)}${c.pago_em ? ` em ${ddmm(c.pago_em)}` : ''}</td>
+        <td style="padding: 8px">${c.ja_importada ? `<span style="color: #6B7A90">já está em ${h(c.ja_importada)}</span>` : c.pago_em ? `<select data-env="${h(c.id)}" style="${SEL}" aria-label="Envio deste pagamento">${opcoesEnvio(c.envio_sugerido)}</select>` : '<span style="color: #6B7A90">não paga</span>'}</td>
+      </tr>`).join('') || '<tr><td style="padding: 10px 14px; color: #6B7A90">Sem cobranças.</td></tr>'}</table></div>`).join('');
+  const semEnvio = d.sem_envio.map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td style="padding: 8px 10px 8px 14px">${ddmm(c.pago_em)}</td><td style="padding: 8px; font-family: ui-monospace, monospace; font-size: 12px">${h(c.asaas_cobranca_id || '')}</td><td style="padding: 8px">${dinheiro(c.valor)}</td>
+      <td style="padding: 8px"><select data-vinc="${c.id}" style="${SEL}" aria-label="Envio deste pagamento">${opcoesEnvio(c.envio_sugerido)}</select></td></tr>`).join('');
+  $('.modal-corpo', j.el).innerHTML = `
+    <p class="mini" style="margin: 0">Cobranças importadas aqui ficam como histórico: não criam envio, não contam mês pago e não mandam e-mail. A sugestão de envio é pela data do pagamento (até 7 dias de diferença); confira antes.</p>
+    <h3 style="margin: 6px 0 0; font-size: 15px">Outras assinaturas desta família no Asaas</h3>
+    ${blocos || '<p class="mini" style="margin: 0">Nenhuma outra assinatura deste cliente no Asaas.</p>'}
+    <h3 style="margin: 10px 0 0; font-size: 15px">Pagamentos desta assinatura sem envio</h3>
+    ${semEnvio ? `<div style="border: 1px solid #ECE6D8; border-radius: 12px; overflow: hidden"><table style="width: 100%; border-collapse: collapse; font-size: 13px">${semEnvio}</table></div>` : '<p class="mini" style="margin: 0">Todos os pagamentos confirmados já têm envio.</p>'}`;
+  $('.modal-topo .mini', j.el).textContent = `Cliente ${d.cliente} · assinatura atual ${d.atual}`;
+  const rod = document.createElement('div');
+  rod.className = 'modal-rodape';
+  rod.innerHTML = '<button type="button" class="btn leve" data-fechar>Voltar</button><button type="button" class="btn" id="concluir">Conciliar</button>';
+  $('.modal', j.el).appendChild(rod);
+  $('[data-fechar]', rod).onclick = j.fechar;
+  $('#concluir', rod).onclick = async (ev) => {
+    const importar = $$('[data-imp]:checked', j.el).map((x) => ({ asaas_cobranca_id: x.dataset.imp, envio_id: $(`[data-env="${x.dataset.imp}"]`, j.el)?.value || null }));
+    const vincular = $$('[data-vinc]', j.el).filter((x) => x.value).map((x) => ({ cobranca_id: x.dataset.vinc, envio_id: x.value }));
+    if (!importar.length && !vincular.length) return avisar('Marque as cobranças que quer importar ou escolha o envio de um pagamento.', true);
+    ev.target.disabled = true;
+    try {
+      const r = await api(`/assinaturas/${id}/conciliar`, { metodo: 'POST', corpo: { importar, vincular } });
+      j.fechar();
+      avisar(`${r.importadas} cobrança${r.importadas === 1 ? '' : 's'} importada${r.importadas === 1 ? '' : 's'} · ${r.ligadas} pagamento${r.ligadas === 1 ? '' : 's'} ligado${r.ligadas === 1 ? '' : 's'} a envio`);
+      carregar();
+    } catch (err) { avisar(err.message, true); ev.target.disabled = false; }
+  };
+}

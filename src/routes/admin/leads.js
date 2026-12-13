@@ -148,7 +148,7 @@ router.post('/:id/link', rota(async (req, res) => {
   const base = `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
   const url = `${base}/carrinho/${token}`;
   const primeiroNome = String(lead.nome || '').split(' ')[0];
-  res.json({ url, calc, mensagem: `Oi${primeiroNome ? `, ${primeiroNome}` : ''}! Seu link para finalizar a assinatura da Faz&Conta: ${url}` });
+  res.json({ url, calc, mensagem: `Oi${primeiroNome ? `, ${primeiroNome}` : ''}! Seu link para finalizar a assinatura da Faz e Conta: ${url}` });
 }));
 
 module.exports = router;

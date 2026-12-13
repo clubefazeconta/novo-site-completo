@@ -26,6 +26,7 @@ async function canceladaNoProvedor(assinaturaId, origem) {
   [assinaturaId, `Cancelada no ${origem}`, `Cancelada direto no ${origem} em ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })} (o sistema percebeu sozinho).`]);
   if (!r) return false;
   console.log(`assinatura ${assinaturaId} cancelada no ${origem}`);
+  await require('./envios').cancelarEnviosFuturos(assinaturaId);
   try { await avisarCancelamento(assinaturaId); } catch (err) { console.error('e-mail de cancelamento:', err.message); }
   return true;
 }

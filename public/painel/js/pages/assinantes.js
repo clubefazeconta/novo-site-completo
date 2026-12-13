@@ -88,15 +88,15 @@ async function cadastrarExistente() {
         <div class="campos"><label class="campo"><span>Nome</span><input name="nome"></label><label class="campo"><span>CPF</span><input name="cpf" inputmode="numeric"></label></div>
         <div class="campos"><label class="campo"><span>E-mail</span><input name="email" type="email"></label><label class="campo"><span>WhatsApp</span><input name="whatsapp"></label></div></div>
       <div class="grupo"><span class="titulo">3. Membros</span><div id="mem" class="grupo"></div><button type="button" class="btn leve pq" id="addm" style="align-self:flex-start;border-style:dashed">+ Membro extra</button></div>
-      <div class="grupo"><span class="titulo">4. Endereço e diário</span>
+      <div class="grupo"><span class="titulo">4. Endereço e caderno</span>
         <div class="campos"><label class="campo" style="flex:0 0 140px"><span>CEP</span><input name="cep" inputmode="numeric"></label><label class="campo"><span>Rua</span><input name="rua"></label><label class="campo" style="flex:0 0 100px"><span>Número</span><input name="numero"></label></div>
         <div class="campos"><label class="campo"><span>Complemento</span><input name="complemento"></label><label class="campo"><span>Bairro</span><input name="bairro"></label></div>
         <div class="campos"><label class="campo"><span>Cidade</span><input name="cidade"></label><label class="campo" style="flex:0 0 90px"><span>UF</span><input name="uf" maxlength="2"></label>
-          <label class="campo"><span>Cor do diário</span><select name="cor_diario_id"><option value="">—</option>${cores.map((c) => `<option value="${c.id}">${h(c.nome)}</option>`).join('')}</select></label></div></div>
+          <label class="campo"><span>Cor do caderno</span><select name="cor_diario_id"><option value="">—</option>${cores.map((c) => `<option value="${c.id}">${h(c.nome)}</option>`).join('')}</select></label></div></div>
       <div class="grupo"><span class="titulo">5. Onde a família está na jornada</span>
         <div class="campos"><label class="campo"><span>Última box da jornada recebida</span><select name="ultima_box"><option value="0">Nenhuma ainda</option>${boxes.jornada.map((b) => `<option value="${b.numero}">Box ${b.numero}</option>`).join('')}</select></label>
           <label class="campo"><span>Meses de assinatura pagos</span><input name="meses_pagos" type="number" min="0" value="0"></label></div>
-        <span class="mini">Os meses contam para o ciclo do diário (novo diário nos meses 13, 25…).</span></div>
+        <span class="mini">Os meses contam para o ciclo do caderno (novo Caderno Faz e Conta nos meses 13, 25…).</span></div>
       <div class="grupo"><span class="titulo">6. Envios antigos <span class="mini" style="font-weight:400">(opcional)</span></span><div id="ant" class="grupo"></div>
         <button type="button" class="btn leve pq" id="adda" style="align-self:flex-start;border-style:dashed">+ Adicionar envio antigo</button>
         <span class="mini">Para a família ver o histórico no painel. Entram como Entregue, com a pesquisa encerrada.</span></div>`,

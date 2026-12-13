@@ -2,7 +2,7 @@ import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, paginacao,
 
 const main = montarPagina('config', 'Configurações');
 const ABAS = [
-  ['precos', 'Preços'], ['cores', 'Cores do diário'], ['promocoes', 'Promoções'], ['cupons', 'Cupons'],
+  ['precos', 'Preços'], ['cores', 'Cores do caderno'], ['promocoes', 'Promoções'], ['cupons', 'Cupons'],
   ['comissoes', 'Comissões'], ['pesquisa', 'Pesquisa'], ['embalagem', 'Embalagem'], ['envios', 'Envios'], ['emails', 'E-mails'], ['cobranca', 'Cobrança'],
 ];
 let aba = new URLSearchParams(location.search).get('aba') || 'precos';
@@ -110,7 +110,7 @@ async function cores() {
   const cartao = (c) => {
     const foto = !!c.foto_id;
     return `<div style="flex: 1 1 240px; max-width: 320px; min-width: 0; border: 1px ${foto ? 'solid #ECE6D8' : 'dashed #DCD3BF'}; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column${foto ? '' : '; background: #FAF7EF'}">
-      ${foto ? `<div style="aspect-ratio: 4 / 3; max-width: 100%; background: ${h(c.hex)}22; overflow: hidden"><img src="/arquivos/${c.foto_id}" alt="Diário ${h(c.nome)}" style="width: 100%; height: 100%; object-fit: cover; display: block"></div>`
+      ${foto ? `<div style="aspect-ratio: 4 / 3; max-width: 100%; background: ${h(c.hex)}22; overflow: hidden"><img src="/arquivos/${c.foto_id}" alt="Caderno Faz e Conta ${h(c.nome)}" style="width: 100%; height: 100%; object-fit: cover; display: block"></div>`
         : `<div style="aspect-ratio: 4 / 3; max-width: 100%; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; text-align: center; padding: 12px; box-sizing: border-box; font-size: 13px; color: #6B7A90"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 16l-5-5-8 8"></path></svg><span>Sem foto ainda</span></div>`}
       <div style="padding: 14px; display: flex; flex-direction: column; gap: 12px">
         <div style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; background: ${h(c.hex)}; display: block"></span><span style="flex: 1 1 auto; font-weight: 600">${h(c.nome)}</span>
@@ -125,8 +125,8 @@ async function cores() {
   };
   conteudo.innerHTML = `
     <section style="${SECAO}; gap: 16px">
-      <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between"><h2 style="${H2}">Cores do diário</h2><button type="button" id="nova" style="${BTN_NOVO}">Nova cor</button></div>
-      <span style="${DESC}">Só as cores disponíveis aparecem no carrinho. A foto aparece quando a família escolhe a cor, para ver como fica o diário.</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between"><h2 style="${H2}">Cores do caderno</h2><button type="button" id="nova" style="${BTN_NOVO}">Nova cor</button></div>
+      <span style="${DESC}">Só as cores disponíveis aparecem no carrinho. A foto aparece quando a família escolhe a cor, para ver como fica o caderno.</span>
       <div style="display: flex; flex-wrap: wrap; gap: 16px">${lista.map(cartao).join('') || `<span style="${NOTA}">Nenhuma cor cadastrada.</span>`}</div>
       ${lista.length ? '<span style="font-size: 13px; color: #6B7A90">O X só aparece em cor que nenhuma família escolheu.</span>' : ''}
     </section>`;
@@ -153,7 +153,7 @@ function janelaCor(c = {}) {
           <div style="display: flex; align-items: center; gap: 10px; border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 6px 10px"><input id="cor-amostra" type="color" value="${h(c.hex || '#9BCB8A')}" style="width: 36px !important; height: 36px; border: 0; padding: 0; background: transparent; flex: 0 0 36px"><span id="cor-hex" style="font-family: ui-monospace, monospace; font-size: 13px; color: #4A5D78">${h((c.hex || '#9BCB8A').toUpperCase())}</span></div>
           <span style="font-size: 12px; color: #6B7A90">Bolinha de cor no carrinho</span></div>
       </div>
-      <div style="display: flex; flex-direction: column; gap: 8px"><span style="${LBL}">Foto do diário</span><div id="foto-area"></div></div>
+      <div style="display: flex; flex-direction: column; gap: 8px"><span style="${LBL}">Foto do caderno</span><div id="foto-area"></div></div>
       <div style="display: flex; flex-direction: column; gap: 4px">
         <label id="disp-l" style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500"><input type="checkbox" id="disp" style="width: 18px !important; height: 18px; accent-color: #1E3A5F">Disponível no carrinho</label>
         <span id="disp-ajuda" style="font-size: 12px; color: #6B7A90; padding-left: 26px">Envie a foto para poder deixar disponível</span>
@@ -471,7 +471,7 @@ async function embalagem() {
           <button type="button" data-del="${i.id}" aria-label="Excluir ${h(i.item)}" title="Excluir" style="width: 32px; height: 32px; border: 0; background: transparent; color: #9A3A1E; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center">${X14}</button></li>`).join('')}
       </ul>
       ${lista.length ? '' : `<span style="${NOTA}">Nenhum item ainda.</span>`}
-      <span style="${NOTA}">Itens automáticos, quando houver: diário (com a cor), foto da pesquisa impressa, brinde da promoção.</span>
+      <span style="${NOTA}">Itens automáticos, quando houver: Caderno Faz e Conta (com a cor), foto da pesquisa impressa, brinde da promoção.</span>
     </section>`;
   arrastavel($('#emb'), async (ids) => { try { await api('/config/embalagem-ordem', { metodo: 'PUT', corpo: { ids } }); avisar('Ordem salva'); } catch (e) { avisar(e.message, true); } });
   $$('[data-del]').forEach((b) => b.onclick = async () => { await api(`/config/embalagem/${b.dataset.del}`, { metodo: 'DELETE' }); embalagem(); });

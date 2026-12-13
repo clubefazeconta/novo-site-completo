@@ -4,6 +4,7 @@ export const MENU = [
   ['hoje', 'Hoje', '/painel/hoje'],
   ['leads', 'Leads', '/painel/leads'],
   ['assinantes', 'Assinantes', '/painel/assinantes'],
+  ['cobrancas', 'Cobranças', '/painel/cobrancas'],
   ['fila', 'Fila de produção', '/painel/fila'],
   ['envios', 'Envios', '/painel/envios'],
   ['boxes', 'Boxes', '/painel/boxes'],
@@ -79,7 +80,7 @@ export function pessoa(genero) {
 
 // Monta o topo com o menu e devolve o <main>.
 export function montarPagina(ativo, titulo) {
-  document.title = `${titulo} · Painel Faz&Conta`;
+  document.title = `${titulo} · Painel Faz e Conta`;
   const topo = document.createElement('div');
   topo.className = 'topo';
   topo.innerHTML = `<header class="topo-in">

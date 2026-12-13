@@ -10,6 +10,10 @@ const SITUACAO_ASAAS = {
   REFUNDED: 'estornada', REFUND_REQUESTED: 'estornada', REFUND_IN_PROGRESS: 'estornada',
   CHARGEBACK_REQUESTED: 'estornada', CHARGEBACK_DISPUTE: 'estornada', AWAITING_CHARGEBACK_REVERSAL: 'estornada',
 };
+// Bandeira e final do cartão, quando a cobrança traz (creditCard.creditCardBrand / creditCardNumber). Nunca o número inteiro.
+const cartaoDa = (c) => (c.creditCard && c.creditCard.creditCardNumber
+  ? `${String(c.creditCard.creditCardBrand || 'Cartão').toLowerCase().replace(/^./, (x) => x.toUpperCase())} final ${String(c.creditCard.creditCardNumber).slice(-4)}` : null);
+
 // Registra o histórico de cobranças, ajusta o status (ativa / aguardando pagamento) e cria os envios das pagas.
 async function puxarCobrancas(assinaturaId) {
   const a = await one('SELECT id, asaas_assinatura_id, asaas_ambiente, provedor FROM assinaturas WHERE id = $1', [assinaturaId]);
@@ -26,13 +30,13 @@ async function puxarCobrancas(assinaturaId) {
       const cheio = Number(c.originalValue ?? c.value);
       const pago = Number(c.value);
       const situacao = SITUACAO_ASAAS[c.status] || 'prevista';
-      await q(`INSERT INTO cobrancas (assinatura_id, asaas_cobranca_id, vencimento, pago_em, valor_cheio, desconto, valor_pago, situacao, asaas_status, link_fatura, forma_pagamento)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      await q(`INSERT INTO cobrancas (assinatura_id, asaas_cobranca_id, vencimento, pago_em, valor_cheio, desconto, valor_pago, situacao, asaas_status, link_fatura, forma_pagamento, cartao)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
                ON CONFLICT (asaas_cobranca_id) DO UPDATE SET vencimento=EXCLUDED.vencimento, pago_em=EXCLUDED.pago_em, valor_cheio=EXCLUDED.valor_cheio,
                  desconto=EXCLUDED.desconto, valor_pago=EXCLUDED.valor_pago, situacao=EXCLUDED.situacao, asaas_status=EXCLUDED.asaas_status,
-                 link_fatura=EXCLUDED.link_fatura, forma_pagamento=EXCLUDED.forma_pagamento, atualizado_em=now()`,
+                 link_fatura=EXCLUDED.link_fatura, forma_pagamento=EXCLUDED.forma_pagamento, cartao=coalesce(EXCLUDED.cartao, cobrancas.cartao), atualizado_em=now()`,
       [a.id, c.id, c.dueDate || null, situacao === 'paga' ? (c.clientPaymentDate || c.paymentDate || null) : null, cheio,
-        Math.max(0, Math.round((cheio - pago) * 100) / 100), situacao === 'paga' ? pago : null, situacao, c.status, c.invoiceUrl || null, c.billingType || null]);
+        Math.max(0, Math.round((cheio - pago) * 100) / 100), situacao === 'paga' ? pago : null, situacao, c.status, c.invoiceUrl || null, c.billingType || null, cartaoDa(c)]);
       total += 1;
     }
     if (!r.hasMore) break;
@@ -51,10 +55,10 @@ async function finalizar(assinaturaId) {
           AND NOT EXISTS (SELECT 1 FROM cobrancas p WHERE p.assinatura_id = a.id AND p.situacao = 'paga' AND p.vencimento >= c.vencimento)
       ) THEN 'aguardando_pagamento' ELSE 'ativa' END, atualizado_em = now()
     WHERE a.id = $1 AND a.status IN ('ativa', 'aguardando_pagamento')`, [assinaturaId]);
-  // Mensalidade paga sem envio: cria o envio e ele entra na fila de produção.
-  const envios = await require('./envios').criarEnvios(assinaturaId);
-  if (envios) require('./gatilhos-email').dispararEmails();
-  return envios;
+  // Mensalidade prevista (próximos 30 dias) ou paga sem envio: cria o envio; pagamento confirmado: conta o mês.
+  const r = await require('./envios').criarEnvios(assinaturaId);
+  if (r.confirmados || r.criados) require('./gatilhos-email').dispararEmails();
+  return r.criados;
 }
 
-module.exports = { puxarCobrancas, finalizar, SITUACAO_ASAAS };
+module.exports = { puxarCobrancas, finalizar, SITUACAO_ASAAS, cartaoDa };
