@@ -41,6 +41,7 @@ app.get('/', (req, res) => (req.query.cupom
   : res.sendFile(path.join(__dirname, 'public/site/inicio.html'))));
 
 // Prévia da página inicial nova (estilo da skill faz-e-conta-design), antes de virar a página oficial.
+app.get('/previa-livro', (req, res) => res.sendFile(path.join(__dirname, 'public/site/inicio-livro.html')));
 app.get('/previa-inicio', (req, res) => res.sendFile(path.join(__dirname, 'public/site/inicio-v2.html')));
 
 app.get('/health', async (req, res) => {
