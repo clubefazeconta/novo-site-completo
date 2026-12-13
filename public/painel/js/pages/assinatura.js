@@ -1,4 +1,4 @@
-import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, dinheiro, dataBR, lerForm, params, pessoa, opcoesGenero, idade, ICONE, copiar, hojeISO, debounce, linkPendente } from '/painel/js/core.js';
+import { api, h, $, $$, paginacao, montarPagina, avisar, abrirJanela, confirmar, dinheiro, dataBR, lerForm, params, pessoa, opcoesGenero, idade, ICONE, copiar, hojeISO, debounce, linkPendente } from '/painel/js/core.js';
 
 const main = montarPagina('assinantes', 'Ficha da assinatura');
 const { id } = params();
@@ -49,6 +49,14 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 const boxNome = (e) => (e.box_tipo === 'tematica' ? h(e.box_nome) : e.box_numero ? `Box ${e.box_numero}` : e.jornada_numero ? `Box ${e.jornada_numero} a definir` : '—');
 const ddmm = (v) => (v ? dataBR(v) : '—');
 
+// Histórico de envios e pagamentos: 10 por página.
+const POR_PAGINA = 10;
+const PG = { env: 1, pag: 1 };
+const fatia = (lista, k) => {
+  PG[k] = Math.min(PG[k], Math.max(1, Math.ceil(lista.length / POR_PAGINA)));
+  return lista.slice((PG[k] - 1) * POR_PAGINA, PG[k] * POR_PAGINA);
+};
+
 async function carregar() {
   const a = await api(`/assinaturas/${id}`);
   const cancelada = a.status === 'cancelada';
@@ -80,7 +88,7 @@ async function carregar() {
             <table class="fc-t" style="width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px">
               <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Envio</th><th>Box</th><th>Vencimento</th><th>Pagamento</th><th>Envio</th><th>Rastreio</th><th>Status</th><th>Pesquisa</th></tr></thead>
               <tbody>
-                ${a.envios.map((e) => `<tr style="border-top: 1px solid #F0EBDF"><td style="font-weight: 600">${h(e.codigo)}</td><td>${boxNome(e)}${e.atividade ? ` · ${h(e.atividade)}` : ''}${e.leva_diario && !e.antigo ? ' <span style="font-size: 12px; color: #4A5D78">+ caderno</span>' : ''}${e.ocorrencia ? `<div style="font-size: 12px; color: #9A3A1E; margin-top: 3px">⚠ ${h(e.ocorrencia)}</div>` : ''}</td>
+                ${fatia(a.envios, 'env').map((e) => `<tr style="border-top: 1px solid #F0EBDF"><td style="font-weight: 600">${h(e.codigo)}</td><td>${boxNome(e)}${e.atividade ? ` · ${h(e.atividade)}` : ''}${e.leva_diario && !e.antigo ? ' <span style="font-size: 12px; color: #4A5D78">+ caderno</span>' : ''}${e.ocorrencia ? `<div style="font-size: 12px; color: #9A3A1E; margin-top: 3px">⚠ ${h(e.ocorrencia)}</div>` : ''}</td>
                   <td>${ddmm(e.vencimento)}</td><td>${e.antigo || e.financeiro === 'confirmado' ? ddmm(e.pago_em) : tag(FIN[e.financeiro][1], FIN[e.financeiro][0])}</td><td>${ddmm(e.enviado_em)}</td>
                   <td${!e.rastreio && e.logistica !== 'propria' ? ' style="color: #6B7A90"' : ''}>${e.logistica === 'propria' ? `<span>${h(e.entregador || 'Motoboy')}</span>` : e.rastreio ? `<a href="https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(e.rastreio)}" target="_blank" rel="noopener">${h(e.rastreio)}</a>` : '—'}</td>
                   <td>${tag((ENVIO[e.status] || ['', OFF])[1], (ENVIO[e.status] || [e.status])[0])}</td>
@@ -88,6 +96,7 @@ async function carregar() {
               </tbody>
             </table>
           </div>
+          <nav id="pg-env"></nav>
         </section>
         <section class="fc-card">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap"><h2 class="fc-h2">Pagamentos</h2>${a.provedor === 'mercadopago' ? (a.mp_assinatura_id ? '<button type="button" class="fc-lnk" id="puxar">Atualizar do Mercado Pago</button>' : '') : a.asaas_assinatura_id?.startsWith('sub_') ? '<span style="display: flex; gap: 16px"><button type="button" class="fc-lnk" id="conciliar">Conciliar histórico</button><button type="button" class="fc-lnk" id="puxar">Atualizar do Asaas</button></span>' : ''}</div>
@@ -95,12 +104,13 @@ async function carregar() {
             <table class="fc-t" style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px">
               <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Data</th><th>Cobrança no ${a.provedor === 'mercadopago' ? 'Mercado Pago' : 'Asaas'}</th><th>Valor</th><th>Desconto</th><th>Situação</th><th>Envio</th><th style="text-align: right"></th></tr></thead>
               <tbody>
-                ${a.cobrancas.map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || c.mp_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
+                ${fatia(a.cobrancas, 'pag').map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${ddmm(c.pago_em || c.vencimento)}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || c.mp_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
                   <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao](c)}${c.historica ? '<div style="font-size: 11.5px; color: #6B7A90">assinatura antiga</div>' : ''}</td><td>${h(c.envio || '—')}</td>
                   <td style="text-align: right; white-space: nowrap">${c.link_fatura ? `<button type="button" class="fc-ico" data-copiar="${h(c.link_fatura)}" title="Copiar link da fatura para mandar à família" aria-label="Copiar link da fatura">${ICO_COMPARTILHAR}</button>` : ''}${c.asaas_cobranca_id?.startsWith('pay_') ? `<a class="fc-ico" href="${a.asaas_web}/payment/show/${encodeURIComponent(c.asaas_cobranca_id)}" target="_blank" rel="noopener" title="Ver a cobrança no Asaas" aria-label="Ver a cobrança no Asaas">${ICO_ABRIR}</a>` : ''}</td></tr>`).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="7" style="padding: 24px; text-align: center; color: #6B7A90">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Nenhuma cobrança ainda. Clique em "Atualizar do Asaas" para puxar.' : 'Sem o código da assinatura no Asaas (sub_…), não dá para puxar as cobranças.'}</td></tr>`}
               </tbody>
             </table>
           </div>
+          <nav id="pg-pag"></nav>
         </section>
       </div>
 
@@ -153,6 +163,9 @@ async function carregar() {
 
   $$('[data-copiar]').forEach((b) => b.onclick = () => copiar(b.dataset.copiar, 'Link da fatura copiado'));
   $('#conciliar')?.addEventListener('click', () => conciliar(a));
+  const paginar = (el, k, total, sufixo) => { if (total > POR_PAGINA) paginacao(el, { pagina: PG[k], total, porPagina: POR_PAGINA, sufixo, ir: (n) => { PG[k] = n; carregar(); } }); };
+  paginar($('#pg-env'), 'env', a.envios.length, 'mais recentes primeiro');
+  paginar($('#pg-pag'), 'pag', a.cobrancas.length, 'mais recentes primeiro');
   $('#puxar')?.addEventListener('click', async (e) => {
     e.target.disabled = true; e.target.textContent = 'Puxando…';
     try { const r = await api(`/assinaturas/${id}/puxar-cobrancas`, { metodo: 'POST' }); avisar(`${r.total} cobrança${r.total === 1 ? '' : 's'} lida${r.total === 1 ? '' : 's'} do ${r.provedor === 'mercadopago' ? 'Mercado Pago' : 'Asaas'}${r.ambiente === 'sandbox' ? ' (teste)' : ''}`); carregar(); }
