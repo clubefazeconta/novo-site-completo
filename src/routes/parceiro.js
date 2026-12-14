@@ -1,6 +1,6 @@
 // Painel dos parceiros (/afiliadas). Entrada por código de 6 números enviado ao e-mail cadastrado no parceiro.
 // O parceiro vê o próprio cupom, as comissões por mês (as mesmas do painel da equipe) e as famílias que usaram o cupom,
-// só com primeiro nome e inicial do sobrenome (sem contato nem endereço).
+// só com o código da assinatura e as iniciais do nome e do sobrenome (sem contato nem endereço).
 const crypto = require('crypto');
 const express = require('express');
 const jwt = require('jsonwebtoken');
@@ -88,9 +88,10 @@ function sessao(req) {
   if (!t) return null;
   try { return jwt.verify(decodeURIComponent(t.slice(COOKIE.length + 1)), process.env.JWT_SECRET).parceiro; } catch { return null; }
 }
-const nomeCurto = (nome) => {
-  const p = String(nome || '').trim().split(/\s+/);
-  return p.length > 1 ? `${p[0]} ${p[p.length - 1][0].toUpperCase()}.` : p[0] || '—';
+const iniciais = (nome) => {
+  const p = String(nome || '').trim().split(/\s+/).filter(Boolean);
+  if (!p.length) return '—';
+  return (p.length > 1 ? [p[0], p[p.length - 1]] : [p[0]]).map((x) => `${x[0].toUpperCase()}.`).join(' ');
 };
 
 router.get('/me', rota(async (req, res) => {
@@ -110,7 +111,7 @@ router.get('/me', rota(async (req, res) => {
     return { mes: iso, valor: Number(m.valor), familias: m.familias, pagamentos: m.pagamentos, pago_em: m.pago_em,
       valor_pago: m.valor_pago != null ? Number(m.valor_pago) : null, status: iso === mesAtual ? 'em_andamento' : m.pago_em ? 'pago' : 'a_receber' };
   });
-  const familias = p.cupom_id ? await many(`SELECT s.nome, a.status, a.criado_em,
+  const familias = p.cupom_id ? await many(`SELECT s.nome, a.codigo, a.status, a.criado_em,
       (SELECT count(*) FROM cobrancas c WHERE c.assinatura_id = a.id AND c.situacao = 'paga' AND NOT c.historica)::int AS mensalidades
     FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id WHERE a.cupom_id = $1 ORDER BY a.criado_em DESC`, [p.cupom_id]) : [];
   const site = email.siteUrl();
@@ -126,7 +127,7 @@ router.get('/me', rota(async (req, res) => {
       recebido: listaMeses.filter((m) => m.status === 'pago').reduce((t, m) => t + (m.valor_pago ?? m.valor), 0),
     },
     meses: listaMeses,
-    familias: familias.map((f) => ({ nome: nomeCurto(f.nome), status: f.status, desde: f.criado_em, mensalidades: f.mensalidades })),
+    familias: familias.map((f) => ({ assinatura: f.codigo, nome: iniciais(f.nome), status: f.status, desde: f.criado_em, mensalidades: f.mensalidades })),
   });
 }));
 
