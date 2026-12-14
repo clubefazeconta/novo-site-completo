@@ -108,7 +108,7 @@ async function carregar() {
               <tbody>
                 ${fatia(a.cobrancas, 'pag').map((c) => `<tr style="border-top: 1px solid #F0EBDF"><td>${c.vencimento ? ddmm(c.vencimento) : '—'}</td><td${c.pago_em ? '' : ' style="color: #6B7A90"'}>${c.pago_em ? ddmm(c.pago_em) : '—'}</td><td style="font-family: ui-monospace, monospace; font-size: 12px; color: #4A5D78">${h(c.asaas_cobranca_id || c.mp_cobranca_id || '—')}</td><td>${dinheiro(c.valor_pago ?? c.valor_cheio)}</td>
                   <td>${Number(c.desconto) ? (c.cupom ? `${h(c.cupom)} −${dinheiro(c.desconto)}` : `−${dinheiro(c.desconto)}`) : '—'}</td><td>${COB[c.situacao](c)}${c.historica ? '<div style="font-size: 11.5px; color: #6B7A90">assinatura antiga</div>' : ''}</td><td>${h(c.envio || '—')}</td>
-                  <td style="text-align: right; white-space: nowrap">${!c.historica && ['recusada', 'atrasada', 'vencida_sem_resposta'].includes(c.situacao) || (c.situacao === 'prevista' && String(c.vencimento).slice(0, 10) <= hojeISO()) ? `<button type="button" class="fc-ico" data-pendente="1" title="Link de pagamento (só cartão de crédito) para mandar à família" aria-label="Gerar link de pagamento">${ICO_COMPARTILHAR}</button>` : ''}${c.asaas_cobranca_id?.startsWith('pay_') ? `<a class="fc-ico" href="${a.asaas_web}/payment/show/${encodeURIComponent(c.asaas_cobranca_id)}" target="_blank" rel="noopener" title="Ver a cobrança no Asaas" aria-label="Ver a cobrança no Asaas">${ICO_ABRIR}</a>` : ''}</td></tr>`).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="8" style="padding: 24px; text-align: center; color: #6B7A90">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Nenhuma cobrança ainda. Clique em "Atualizar do Asaas" para puxar.' : 'Sem o código da assinatura no Asaas (sub_…), não dá para puxar as cobranças.'}</td></tr>`}
+                  <td style="text-align: right; white-space: nowrap">${c.situacao === 'paga' && !c.envio && !c.historica ? `<button type="button" class="fc-lnk" data-gerar-envio="${c.id}" data-pago="${ddmm(c.pago_em)}" style="font-size: 13px; margin-right: 6px">Criar envio</button>` : ''}${!c.historica && ['recusada', 'atrasada', 'vencida_sem_resposta'].includes(c.situacao) || (c.situacao === 'prevista' && String(c.vencimento).slice(0, 10) <= hojeISO()) ? `<button type="button" class="fc-ico" data-pendente="1" title="Link de pagamento (só cartão de crédito) para mandar à família" aria-label="Gerar link de pagamento">${ICO_COMPARTILHAR}</button>` : ''}${c.asaas_cobranca_id?.startsWith('pay_') ? `<a class="fc-ico" href="${a.asaas_web}/payment/show/${encodeURIComponent(c.asaas_cobranca_id)}" target="_blank" rel="noopener" title="Ver a cobrança no Asaas" aria-label="Ver a cobrança no Asaas">${ICO_ABRIR}</a>` : ''}</td></tr>`).join('') || `<tr style="border-top: 1px solid #F0EBDF"><td colspan="8" style="padding: 24px; text-align: center; color: #6B7A90">${a.asaas_assinatura_id?.startsWith('sub_') ? 'Nenhuma cobrança ainda. Clique em "Atualizar do Asaas" para puxar.' : 'Sem o código da assinatura no Asaas (sub_…), não dá para puxar as cobranças.'}</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -438,4 +438,18 @@ document.addEventListener('click', async (ev) => {
     try { await api(`/assinaturas/${aid}/envios-antigos/${e.id}`, { metodo: 'PUT', corpo: lerForm(j.el) }); j.fechar(); avisar('Envio corrigido'); carregar(); }
     catch (er) { avisar(er.message, true); }
   };
+});
+
+// Mensalidade paga sem envio (ex.: paga antes do cadastro e ainda não enviada): criar o envio dela.
+document.addEventListener('click', async (ev) => {
+  const bt = ev.target.closest('[data-gerar-envio]');
+  if (!bt) return;
+  if (!(await confirmar(`Criar envio da mensalidade paga em ${bt.dataset.pago}?`,
+    'Use quando essa mensalidade ainda não foi enviada. O envio entra na Fila de produção já com o pagamento confirmado; a box (jornada ou temática pela data) e o caderno seguem as regras de sempre, e os envios previstos depois dela são reorganizados.', 'Criar envio'))) return;
+  try {
+    const r = await api(`/assinaturas/${id}/cobrancas/${bt.dataset.gerarEnvio}/gerar-envio`, { metodo: 'POST' });
+    const e = r.envio;
+    avisar(e ? `Envio ${e.codigo} criado · ${e.tipo === 'tematica' ? e.nome : `Box ${e.numero}`}${e.leva_diario ? ' + caderno' : ''}` : 'Envio criado');
+    carregar();
+  } catch (er) { avisar(er.message, true); }
 });

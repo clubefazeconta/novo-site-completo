@@ -109,7 +109,7 @@ async function criarEnvios(assinaturaId) {
     // 1. Mensalidades sem envio: pagas (depois do cadastro) ou, no Asaas, previstas para os próximos 30 dias.
     const novas = await db.many(`SELECT c.* FROM cobrancas c
       WHERE c.assinatura_id = $1 AND NOT c.historica AND NOT EXISTS (SELECT 1 FROM envios e WHERE e.cobranca_id = c.id)
-        AND ((c.situacao = 'paga' AND c.pago_em IS NOT NULL AND c.pago_em >= $2)
+        AND ((c.situacao = 'paga' AND c.pago_em IS NOT NULL AND (c.pago_em >= $2 OR c.gerar_envio))
           OR ($3 AND c.situacao IN ('prevista', 'atrasada', 'vencida_sem_resposta', 'recusada') AND c.vencimento >= $5 AND c.vencimento <= $4))
       ORDER BY coalesce(c.vencimento, c.pago_em), c.id`,
     [a.id, inicio, a.status !== 'cancelada' && a.provedor === 'asaas', limite.toISOString().slice(0, 10), inicioPrevistas]);

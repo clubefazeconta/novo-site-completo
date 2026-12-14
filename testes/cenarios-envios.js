@@ -339,6 +339,24 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   await require(`${REPO}/src/lib/envios`).criarEnvios(aSil.id);
   confere(!(await envio(dezC.id)).leva_diario && (await assin(aSil.id)).meses_pagos === 1, 'cadastro com 0 meses e envio antigo é corrigido sozinho');
 
+  console.log('\n19. Existente com mensalidade paga antes do cadastro e ainda não enviada');
+  const sDan = await one(`INSERT INTO assinantes (nome, cpf, email, asaas_cliente_id) VALUES ('Danilo Teste', '52345678904', 'dan@ex.com', 'cus_dan') RETURNING id`).catch(async () => one(`INSERT INTO assinantes (nome, email, asaas_cliente_id) VALUES ('Danilo Teste', 'dan@ex.com', 'cus_dan') RETURNING id`));
+  const aDan = await one(`INSERT INTO assinaturas (assinante_id, status, dia_pagamento, valor_mensal, asaas_assinatura_id, cep, rua, numero, bairro, cidade, uf,
+      proxima_box_numero, meses_pagos, origem, asaas_ambiente) VALUES ($1, 'ativa', 12, 147.90, 'sub_dan', '03043020', 'Rua M', '187', 'Brás', 'São Paulo', 'SP', 1, 0, 'existente', 'producao') RETURNING *`, [sDan.id]);
+  A.subs.sub_dan = { id: 'sub_dan', customer: 'cus_dan', status: 'ACTIVE', value: 147.90, nextDueDate: dia(28) };
+  pay('pay_dan_dez', 'sub_dan', dia(-3), 'CONFIRMED', { customer: 'cus_dan', paymentDate: dia(-3), value: 147.90 });
+  pay('pay_dan_jan', 'sub_dan', dia(28), 'PENDING', { customer: 'cus_dan', value: 147.90 });
+  await puxarCobrancas(aDan.id);
+  confere(!(await daCobranca('pay_dan_dez')), 'paga antes do cadastro não gera envio sozinha');
+  const cDan = await one(`SELECT id FROM cobrancas WHERE asaas_cobranca_id = 'pay_dan_dez'`);
+  const gr = await api('POST', `/assinaturas/${aDan.id}/cobrancas/${cDan.id}/gerar-envio`);
+  confere(gr.ok && gr.envio, 'envio criado pela ficha', gr.erro);
+  const dDez = await daCobranca('pay_dan_dez'); const dJan = await daCobranca('pay_dan_jan');
+  confere(dDez.jornada_numero === 1 && dDez.leva_diario && dDez.pago_confirmado_em, 'mensalidade paga: Box 1 + caderno, pagamento confirmado', JSON.stringify([dDez.jornada_numero, dDez.leva_diario]));
+  confere(dJan.jornada_numero === 2 && !dJan.leva_diario, 'próxima prevista: Box 2 sem caderno', JSON.stringify([dJan.jornada_numero, dJan.leva_diario]));
+  const gr2 = await api('POST', `/assinaturas/${aDan.id}/cobrancas/${cDan.id}/gerar-envio`);
+  confere(gr2.erro, 'não cria envio duplicado');
+
   console.log(`\n${ok} ok · ${falhas} falha(s)`);
   process.exit(falhas ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

@@ -631,4 +631,23 @@ router.put('/assinaturas/:id/envios-antigos/:envioId', rota(async (req, res) => 
   res.json({ ok: true });
 }));
 
+// Mensalidade paga (ex.: antes do cadastro do assinante existente) que ainda não foi enviada: cria o envio dela.
+// Os previstos livres são refeitos depois, para a jornada e o caderno seguirem a ordem certa.
+router.post('/assinaturas/:id/cobrancas/:cobrancaId/gerar-envio', rota(async (req, res) => {
+  await tx(async (db) => {
+    const c = await db.one(`SELECT c.* FROM cobrancas c WHERE c.id = $1 AND c.assinatura_id = $2 FOR UPDATE`, [req.params.cobrancaId, req.params.id]);
+    exigir(c, 'Mensalidade não encontrada.');
+    exigir(c.situacao === 'paga' && c.pago_em, 'Só dá para criar envio de mensalidade paga.');
+    exigir(!c.historica, 'Essa mensalidade é do histórico antigo (já conciliada).');
+    const ja = await db.one('SELECT codigo FROM envios WHERE cobranca_id = $1', [c.id]);
+    exigir(!ja, `Essa mensalidade já tem o envio ${ja?.codigo}.`);
+    await db.q('UPDATE cobrancas SET gerar_envio = true WHERE id = $1', [c.id]);
+    await db.q(`DELETE FROM envios WHERE assinatura_id = $1 AND NOT antigo AND pago_confirmado_em IS NULL AND status = 'a_preparar' AND lote_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM cobrancas x WHERE x.id = envios.cobranca_id AND x.situacao = 'paga')`, [req.params.id]);
+  });
+  await require('../../lib/envios').criarEnvios(req.params.id);
+  const e = await one(`SELECT e.codigo, b.tipo, b.numero, b.nome, e.leva_diario FROM envios e LEFT JOIN boxes b ON b.id = e.box_id WHERE e.cobranca_id = $1`, [req.params.cobrancaId]);
+  res.json({ ok: true, envio: e });
+}));
+
 module.exports = router;
