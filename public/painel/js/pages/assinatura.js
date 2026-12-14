@@ -8,8 +8,10 @@ const STATUS = { ativa: ['Ativa', OK], aguardando_pagamento: ['Aguardando pagame
 const ENVIO = { a_preparar: ['A preparar', AZ], em_producao: ['Em produção', AM], embalado: ['Preparada', AM], enviado: ['Enviada', AZ], entregue: ['Entregue', OK], cancelada: ['Cancelada', OFF] };
 const FIN = { aguardando: ['Aguardando pagamento', AM], atraso: ['Em atraso', PEN], confirmado: ['Confirmado', OK], recusado: ['Recusado', PEN], estornado: ['Estornado', PEN] };
 const COB = {
-  prevista: (c) => (String(c.vencimento || '').slice(0, 10) <= hojeISO()
-    ? '<span style="color: #7A5A00; font-weight: 600">Aguardando pagamento</span>'
+  prevista: (c) => (String(c.vencimento || '').slice(0, 10) < hojeISO()
+    ? '<span style="color: #9A3A1E; font-weight: 600">Vencida, não paga</span>'
+    : String(c.vencimento || '').slice(0, 10) === hojeISO()
+    ? '<span style="color: #7A5A00; font-weight: 600">Vence hoje</span>'
     : '<span style="color: #6B7A90">Próxima cobrança</span>'),
   paga: () => '<span style="color: #24704B; font-weight: 600">Pago</span>',
   recusada: (c) => {
@@ -71,7 +73,7 @@ async function carregar() {
           <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 28px">${h(a.codigo)}</h1>
           <span style="${STATUS[a.status][1]} padding: 3px 10px; border-radius: 6px; font-weight: 600; font-size: 13px">${STATUS[a.status][0]}</span>
         </div>
-        <span style="font-size: 14px; color: #4A5D78"><a href="/painel/assinante?id=${a.assinante_id}" style="font-weight: 600">${h(a.nome)} · ${h(a.assinante_codigo)}</a> · desde ${dataBR(a.criado_em, true)}${a.dia_pagamento ? ` · pagamento todo dia ${a.dia_pagamento}` : ''} · ${dinheiro(a.valor_mensal)}/mês</span>
+        <span style="font-size: 14px; color: #4A5D78"><a href="/painel/assinante?id=${a.assinante_id}" style="font-weight: 600">${h(a.nome)} · ${h(a.assinante_codigo)}</a> · desde ${dataBR(a.desde || a.criado_em, true)}${a.origem === 'existente' ? ` <span style="color: #6B7A90">(cadastrada aqui em ${dataBR(a.criado_em)})</span>` : ''}${a.dia_pagamento ? ` · pagamento todo dia ${a.dia_pagamento}` : ''} · ${dinheiro(a.valor_mensal)}/mês</span>
         ${cancelada ? `<span style="font-size: 13px; color: #4A5D78; margin-top: 4px"><b style="color: #9A3A1E">Cancelada em ${dataBR(a.cancelada_em, true)}</b>${a.motivo_cancelamento ? ` · motivo: ${h(a.motivo_cancelamento)}` : ''}</span>` : ''}
       </div>
       <div style="display: flex; flex-wrap: wrap; gap: 8px">

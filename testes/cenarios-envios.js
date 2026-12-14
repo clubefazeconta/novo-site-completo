@@ -292,6 +292,27 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   const pub2 = await (await fetch(`http://localhost:3099/api/carrinho/reativar/${token}`)).json();
   confere(pub2.situacao === 'pago', 'link usado não abre de novo');
 
+  console.log('\n16. Existente cadastrada depois de uma mensalidade vencida e não paga');
+  const sSil = await one(`INSERT INTO assinantes (nome, cpf, email, whatsapp, asaas_cliente_id) VALUES ('Silmara Teste', '86288366757', 'sil@ex.com', '11988887777', 'cus_sil') RETURNING id`);
+  const aSil = await one(`INSERT INTO assinaturas (assinante_id, status, dia_pagamento, valor_mensal, asaas_assinatura_id, cep, rua, numero, bairro, cidade, uf,
+      proxima_box_numero, meses_pagos, origem, asaas_ambiente) VALUES ($1, 'ativa', 12, 139.20, 'sub_sil', '05854060', 'Rua X', '549', 'B', 'São Paulo', 'SP', 2, 1, 'existente', 'producao') RETURNING *`, [sSil.id]);
+  await q(`INSERT INTO membros (assinatura_id, nome, tipo, ordem) VALUES ($1, 'Silmara', 'adulto', 0), ($1, 'Miguel', 'crianca', 1)`, [aSil.id]);
+  await q(`INSERT INTO envios (assinatura_id, box_id, status, pago_em, enviado_em, entregue_em, logistica, antigo, pago_confirmado_em)
+    VALUES ($1, (SELECT id FROM boxes WHERE tipo='jornada' AND numero=1), 'entregue', $2, $2, $2, 'propria', true, now())`, [aSil.id, dia(-28)]);
+  A.subs.sub_sil = { id: 'sub_sil', customer: 'cus_sil', status: 'ACTIVE', value: 139.20, nextDueDate: dia(29) };
+  pay('pay_sil_nov', 'sub_sil', dia(-32), 'RECEIVED', { customer: 'cus_sil', paymentDate: dia(-28), value: 139.20 });
+  pay('pay_sil_dez', 'sub_sil', dia(-2), 'PENDING', { customer: 'cus_sil', value: 139.20 });
+  pay('pay_sil_jan', 'sub_sil', dia(29), 'PENDING', { customer: 'cus_sil', value: 139.20 });
+  await puxarCobrancas(aSil.id);
+  const silDez = await daCobranca('pay_sil_dez');
+  const silJan = await daCobranca('pay_sil_jan');
+  confere(silDez && silDez.jornada_numero === 2, 'mensalidade vencida 2 dias antes do cadastro ganha a Box 2', JSON.stringify(silDez && [silDez.jornada_numero, silDez.vencimento]));
+  confere(silJan && silJan.jornada_numero === 3, 'a do mês seguinte fica com a Box 3', JSON.stringify(silJan && silJan.jornada_numero));
+  confere(!(await daCobranca('pay_sil_nov')), 'mensalidade já paga antes do cadastro não gera envio novo');
+  const fichaSil = await api('GET', `/assinaturas/${aSil.id}`);
+  confere(fichaSil.envios.find((e) => e.id === silDez.id)?.financeiro === 'atraso', 'envio da mensalidade vencida aparece Em atraso');
+  confere(String(fichaSil.desde).slice(0, 10) === dia(-28), '"desde" é o primeiro pagamento, não o dia do cadastro', fichaSil.desde);
+
   console.log(`\n${ok} ok · ${falhas} falha(s)`);
   process.exit(falhas ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

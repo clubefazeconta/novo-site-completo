@@ -184,6 +184,12 @@ router.get('/assinaturas/:id', rota(async (req, res) => {
     LEFT JOIN cores_diario cd ON cd.id = a.cor_diario_id
     WHERE a.id = $1`, [req.params.id]);
   exigir(a, 'Assinatura não encontrada.');
+  // Assinante existente: "desde" é a primeira mensalidade ou envio que se conhece, não o dia do cadastro aqui.
+  if (a.origem === 'existente') {
+    a.desde = (await one(`SELECT least(
+        (SELECT min(coalesce(pago_em::date, vencimento)) FROM cobrancas WHERE assinatura_id = $1),
+        (SELECT min(coalesce(pago_em, enviado_em)) FROM envios WHERE assinatura_id = $1 AND antigo)) AS d`, [a.id]))?.d || null;
+  }
   a.membros = await many('SELECT * FROM membros WHERE assinatura_id = $1 ORDER BY ordem, id', [a.id]);
   // Ordem cronológica de verdade: data do envio; sem envio ainda, data do pagamento ou do vencimento (nunca a data de importação).
   a.envios = await many(`SELECT e.*, b.tipo AS box_tipo, b.numero AS box_numero, b.nome AS box_nome, b.atividade,

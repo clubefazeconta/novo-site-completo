@@ -34,7 +34,9 @@ const DIAS_PREVISTO = 30;
 
 // Status financeiro do envio, a partir da cobrança (alias c). Usado nas consultas do painel.
 const FINANCEIRO_SQL = (c = 'c', e = 'e') => `CASE WHEN ${c}.id IS NULL THEN (CASE WHEN ${e}.antigo OR ${e}.pago_confirmado_em IS NOT NULL THEN 'confirmado' ELSE 'aguardando' END)
-  WHEN ${c}.situacao = 'paga' THEN 'confirmado' WHEN ${c}.situacao = 'prevista' THEN 'aguardando'
+  WHEN ${c}.situacao = 'paga' THEN 'confirmado'
+  WHEN ${c}.situacao = 'prevista' AND ${c}.vencimento < (now() AT TIME ZONE 'America/Sao_Paulo')::date THEN 'atraso'
+  WHEN ${c}.situacao = 'prevista' THEN 'aguardando'
   WHEN ${c}.situacao IN ('atrasada', 'vencida_sem_resposta') THEN 'atraso'
   WHEN ${c}.situacao = 'recusada' THEN 'recusado' WHEN ${c}.situacao = 'estornada' THEN 'estornado' ELSE 'aguardando' END`;
 // Pode despachar? Só com o pagamento contado (ou envio antigo) e a cobrança ainda paga (sem estorno).
@@ -89,14 +91,24 @@ async function criarEnvios(assinaturaId) {
     const limite = new Date(`${hoje()}T12:00:00Z`);
     limite.setUTCDate(limite.getUTCDate() + DIAS_PREVISTO);
     const promo = a.promocao_id ? await db.one('SELECT * FROM promocoes WHERE id = $1', [a.promocao_id]) : null;
+    // Assinante existente: a mensalidade em aberto que venceu pouco antes do cadastro também é desta assinatura
+    // (ex.: venceu dia 12 e foi cadastrada dia 14). Vale tudo que vence depois da última mensalidade paga;
+    // sem nenhuma paga, até 31 dias antes do cadastro.
+    let inicioPrevistas = inicio;
+    if (a.origem === 'existente') {
+      const r = await db.one(`SELECT least($2::date, coalesce(
+          (SELECT max(vencimento) + 1 FROM cobrancas WHERE assinatura_id = $1 AND situacao = 'paga' AND NOT historica),
+          $2::date - 31)) AS d`, [a.id, inicio]);
+      inicioPrevistas = r.d;
+    }
 
     // 1. Mensalidades sem envio: pagas (depois do cadastro) ou, no Asaas, previstas para os próximos 30 dias.
     const novas = await db.many(`SELECT c.* FROM cobrancas c
       WHERE c.assinatura_id = $1 AND NOT c.historica AND NOT EXISTS (SELECT 1 FROM envios e WHERE e.cobranca_id = c.id)
         AND ((c.situacao = 'paga' AND c.pago_em IS NOT NULL AND c.pago_em >= $2)
-          OR ($3 AND c.situacao IN ('prevista', 'atrasada', 'vencida_sem_resposta', 'recusada') AND c.vencimento >= $2 AND c.vencimento <= $4))
+          OR ($3 AND c.situacao IN ('prevista', 'atrasada', 'vencida_sem_resposta', 'recusada') AND c.vencimento >= $5 AND c.vencimento <= $4))
       ORDER BY coalesce(c.vencimento, c.pago_em), c.id`,
-    [a.id, inicio, a.status !== 'cancelada' && a.provedor === 'asaas', limite.toISOString().slice(0, 10)]);
+    [a.id, inicio, a.status !== 'cancelada' && a.provedor === 'asaas', limite.toISOString().slice(0, 10), inicioPrevistas]);
     let criados = 0;
     for (const c of novas) {
       const paga = c.situacao === 'paga';
