@@ -36,6 +36,32 @@ main{max-width:1100px;margin:0 auto;padding:36px 40px 56px;box-sizing:border-box
 .tab td{padding:12px 8px;border-top:1px solid #F0EBDF}
 .tag{padding:2px 8px;border-radius:6px;font-weight:600;font-size:12.5px;white-space:nowrap}
 .rolar{overflow-x:auto}
+/* Entrada */
+.ent{background:#1E3A5F;color:#FDF9EF;position:relative;overflow:hidden}
+.ent-in{max-width:1100px;margin:0 auto;padding:28px 40px 120px;box-sizing:border-box;display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;position:relative;z-index:1}
+.ent h1{font-family:'Fredoka',sans-serif;font-weight:600;font-size:clamp(34px,4.4vw,52px);line-height:1.05;margin:0}
+.ent h1 em{font-style:normal;color:#F5CE66}
+.sobre{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#F47C5A}
+.foto{background:#FFFFFF;padding:8px;border-radius:24px;box-shadow:0 18px 40px rgba(0,0,0,.28);transform:rotate(-3deg);max-width:420px}
+.foto img{display:block;width:100%;border-radius:18px}
+.form-card{background:#FDF9EF;color:#1E3A5F;border-radius:24px;padding:30px;display:flex;flex-direction:column;gap:16px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.btn{border-radius:999px}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 0 #D9603F}
+.campo:focus{border-color:#F47C5A;outline:none}
+.onda{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:90px;display:block}
+.estrela{position:absolute;color:#F5CE66}
+.passos{max-width:1100px;margin:0 auto;padding:8px 40px 64px;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.passo{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.num{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Fredoka',sans-serif;font-weight:600;font-size:26px;color:#1E3A5F}
+.passo b{font-family:'Fredoka',sans-serif;font-weight:600;font-size:20px}
+.passo span{color:#4A5D78;line-height:1.5}
+@media (prefers-reduced-motion:no-preference){.ent-in>*{animation:sobe .6s ease both}.ent-in>*+*{animation-delay:.12s}@keyframes sobe{from{opacity:0;transform:translateY(12px)}}}
+@media (max-width:860px){
+  .ent-in{grid-template-columns:1fr;padding:20px 16px 100px;gap:28px}
+  .foto{display:none}
+  .estrela.pq{display:none}
+  .passos{grid-template-columns:1fr;padding:8px 16px 48px}
+}
 @media (max-width:760px){
   .topo header{padding:14px 16px}
   main{padding:24px 16px 40px}
@@ -50,26 +76,48 @@ main{max-width:1100px;margin:0 auto;padding:36px 40px 56px;box-sizing:border-box
   <button type="button" class="sair" id="sair" hidden>Sair</button>
 </header></div>
 
-<main>
-  <!-- Entrada -->
-  <section id="entrar" class="card" style="max-width:460px;align-self:center;width:100%;display:flex;flex-direction:column;gap:16px" hidden>
-    <h1 class="fd" style="margin:0;font-size:28px">Entrar</h1>
-    <p id="ent-txt" style="margin:0;color:#4A5D78;line-height:1.5">Digite o e-mail cadastrado como parceiro. Vamos mandar um código de 6 números.</p>
-    <form id="f-email" style="display:flex;flex-direction:column;gap:12px">
-      <label class="cap" for="email">E-mail</label>
-      <input id="email" class="campo" type="email" autocomplete="email" inputmode="email" required>
-      <button class="btn" type="submit">Receber código</button>
-    </form>
-    <form id="f-codigo" style="display:flex;flex-direction:column;gap:12px" hidden>
-      <label class="cap" for="codigo">Código</label>
-      <input id="codigo" class="campo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="letter-spacing:.3em;font-size:22px;text-align:center" required>
-      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="manter"> Manter logado neste dispositivo por 30 dias</label>
-      <button class="btn" type="submit">Entrar</button>
-      <button type="button" id="outro" style="border:0;background:none;color:#1E3A5F;text-decoration:underline;font:inherit;font-size:14px;cursor:pointer">Usar outro e-mail</button>
-    </form>
-    <div id="ent-erro" class="erro" role="alert" hidden></div>
+<div id="entrar" hidden>
+  <section class="ent">
+    <svg class="estrela pq" style="top:30px;left:46%;width:18px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 6.6L21 11l-6.4 2.4L12 20l-2.6-6.6L3 11l6.4-2.4z"/></svg>
+    <svg class="estrela pq" style="top:120px;left:4%;width:12px;opacity:.8" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 6.6L21 11l-6.4 2.4L12 20l-2.6-6.6L3 11l6.4-2.4z"/></svg>
+    <svg class="estrela" style="bottom:130px;right:5%;width:14px;opacity:.8" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 6.6L21 11l-6.4 2.4L12 20l-2.6-6.6L3 11l6.4-2.4z"/></svg>
+    <svg class="estrela" style="top:26px;right:7%;width:44px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    <div class="ent-in">
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <span class="sobre">Painel do Parceiro</span>
+        <h1>Seu cupom, suas famílias e <em>suas comissões</em>, num lugar só.</h1>
+        <p style="margin:0;font-size:17px;line-height:1.55;color:#DCE6F2;max-width:480px">Acompanhe quem assinou a Faz e Conta com o seu cupom e quanto você tem pra receber a cada mês.</p>
+        <div class="foto" style="margin-top:10px"><img src="/img/novo2-hero.jpg" alt="Caderno Faz e Conta azul, as folhas de registro, a box e a atividade surpresa"></div>
+      </div>
+      <div class="form-card">
+        <h2 class="fd" style="margin:0;font-size:30px">Entrar</h2>
+        <p id="ent-txt" style="margin:0;color:#4A5D78;line-height:1.5">Digite o e-mail que você cadastrou com a gente. Vamos mandar um código de 6 números.</p>
+        <form id="f-email" style="display:flex;flex-direction:column;gap:12px">
+          <label class="cap" for="email">E-mail</label>
+          <input id="email" class="campo" type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com" required>
+          <button class="btn" type="submit">Receber código</button>
+        </form>
+        <form id="f-codigo" style="display:flex;flex-direction:column;gap:12px" hidden>
+          <label class="cap" for="codigo">Código</label>
+          <input id="codigo" class="campo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="letter-spacing:.3em;font-size:22px;text-align:center" required>
+          <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="manter" style="width:18px;height:18px;accent-color:#1E3A5F"> Manter logado neste dispositivo por 30 dias</label>
+          <button class="btn" type="submit">Entrar</button>
+          <button type="button" id="outro" style="border:0;background:none;color:#1E3A5F;text-decoration:underline;font:inherit;font-size:14px;cursor:pointer">Usar outro e-mail</button>
+        </form>
+        <div id="ent-erro" class="erro" role="alert" hidden></div>
+        <span id="ajuda" hidden style="font-size:13px;color:#6B7A90">Ainda não é parceiro? <a href="https://wa.me/" id="wa-ajuda" target="_blank" rel="noopener" style="color:#C24E2E;font-weight:600">Fale com a gente</a>.</span>
+      </div>
+    </div>
+    <svg class="onda" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50 C 180 10, 360 10, 540 42 S 900 88, 1080 52 S 1340 14, 1440 40 L1440 90 L0 90 Z" fill="#FDF9EF"/></svg>
   </section>
+  <section class="passos" aria-label="Como funciona">
+    <div class="passo"><span class="num" style="background:#F47C5A">1</span><b>Compartilhe seu cupom</b><span>Mande o seu link pra quem tem criança em casa.</span></div>
+    <div class="passo"><span class="num" style="background:#F5CE66">2</span><b>A família assina</b><span>Ela ganha o desconto do seu cupom e recebe a box todo mês.</span></div>
+    <div class="passo"><span class="num" style="background:#8CC9F0">3</span><b>Você acompanha aqui</b><span>Cada mensalidade paga entra na sua comissão do mês.</span></div>
+  </section>
+</div>
 
+<main id="area" hidden>
   <!-- Painel -->
   <div id="painel" style="display:flex;flex-direction:column;gap:22px" hidden></div>
 </main>
@@ -90,7 +138,7 @@ async function api(caminho, corpo) {
 function erro(msg) { const e = $('#ent-erro'); e.textContent = msg || ''; e.hidden = !msg; }
 
 function mostrarEntrada() {
-  $('#entrar').hidden = false; $('#painel').hidden = true; $('#sair').hidden = true;
+  $('#entrar').hidden = false; $('#area').hidden = true; $('#painel').hidden = true; $('#sair').hidden = true;
 }
 $('#f-email').onsubmit = async (ev) => {
   ev.preventDefault(); erro('');
@@ -110,7 +158,8 @@ $('#f-codigo').onsubmit = async (ev) => {
     carregar();
   } catch (e) { erro(e.message); } finally { b.disabled = false; }
 };
-$('#outro').onclick = () => { $('#f-codigo').hidden = true; $('#f-email').hidden = false; erro(''); $('#ent-txt').textContent = 'Digite o e-mail cadastrado como parceiro. Vamos mandar um código de 6 números.'; };
+$('#outro').onclick = () => { $('#f-codigo').hidden = true; $('#f-email').hidden = false; erro(''); $('#ent-txt').textContent = 'Digite o e-mail que você cadastrou com a gente. Vamos mandar um código de 6 números.'; };
+fetch('/api/carrinho/config').then((r) => r.json()).then((c) => { if (c.whatsapp) { $('#wa-ajuda').href = `https://wa.me/${String(c.whatsapp).replace(/\D/g, '')}`; $('#ajuda').hidden = false; } }).catch(() => {});
 $('#sair').onclick = async () => { await api('/sair', {}); location.reload(); };
 
 const SIT = {
@@ -123,7 +172,7 @@ const STATUS = { ativa: ['Ativa', 'background:#E3F2EA;color:#24704B'], aguardand
 async function carregar() {
   let d;
   try { d = await api('/me'); } catch (e) { if (e.status === 401) return mostrarEntrada(); erro(e.message); return mostrarEntrada(); }
-  $('#entrar').hidden = true; $('#painel').hidden = false; $('#sair').hidden = false;
+  $('#entrar').hidden = true; $('#area').hidden = false; $('#painel').hidden = false; $('#sair').hidden = false;
   const regra = d.regra ? `Você ganha ${String(d.regra.percentual).replace('.', ',')}% ${d.regra.regra === 'primeira' ? 'da primeira mensalidade' : 'de todas as mensalidades'} de cada família que assina com o seu cupom.` : '';
   const wa = d.link ? `https://wa.me/?text=${encodeURIComponent(`Conhece a Faz e Conta? Uma box por mês pra brincar junto e guardar as histórias da infância. Assina com o meu cupom: ${d.link}`)}` : null;
   $('#painel').innerHTML = `
