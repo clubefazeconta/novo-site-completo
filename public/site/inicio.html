@@ -377,6 +377,9 @@ a{text-decoration:none}
   #lp-header > a:first-child img { width: 42px !important; }
   #lp-menu-btn { width: 34px !important; }
 }
+.promo-tag { animation: promoPulse 1.8s ease-in-out infinite; }
+@keyframes promoPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { .promo-tag { animation: none; } }
 </style>
 </head>
 <body>
@@ -549,7 +552,7 @@ a{text-decoration:none}
 <div class="pl">
 <div class="lift-soft" style="background: #FFF9EE; border: 1px solid #f1e8d6; border-radius: 28px; padding: clamp(20px, 3cqi, 36px); display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 36px rgba(30, 58, 95, 0.1)">
 <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px">
-<div style="display: flex; align-items: baseline; gap: 6px"><span style="font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: clamp(34px, 4cqi, 46px); line-height: 1" id="preco-men">R$ 159,00</span><span style="color: #4a5d75">/mês</span></div>
+<div id="promo" style="display: flex; flex-direction: column; gap: 4px"><span class="promo-tag" id="promo-tag" style="align-self: flex-start; background: #E2623F; color: #ffffff; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 6px 14px; border-radius: 999px; margin-bottom: 6px; box-shadow: 0 6px 14px rgba(226, 98, 63, 0.35)">Promoção &middot; 16% OFF</span><span id="promo-de" style="font-size: 15px; color: #4a5d75">De <s>R$ 189,00</s> por <strong style="color: #E2623F">(economize R$ 30/mês)</strong></span><div style="display: flex; align-items: baseline; gap: 6px"><span style="font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: clamp(34px, 4cqi, 46px); line-height: 1" id="preco-men">R$ 159,00</span><span style="color: #4a5d75">/mês</span></div></div>
 <span style="font-size: 13px; font-weight: 600; color: #4a5d75">Assinatura mensal</span>
 </div>
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; font-size: 14px; line-height: 1.35"><span style="display: flex; gap: 8px; align-items: flex-start"><span style="width: 7px; height: 7px; border-radius: 50%; background: #F47C5A; flex: none; margin-top: 6px"></span>Cancele quando quiser</span><span style="display: flex; gap: 8px; align-items: flex-start"><span style="width: 7px; height: 7px; border-radius: 50%; background: #F47C5A; flex: none; margin-top: 6px"></span>1 adulto + 1 criança</span><span style="display: flex; gap: 8px; align-items: flex-start"><span style="width: 7px; height: 7px; border-radius: 50%; background: #F47C5A; flex: none; margin-top: 6px"></span>Frete grátis pro Brasil</span><span style="display: flex; gap: 8px; align-items: flex-start"><span style="width: 7px; height: 7px; border-radius: 50%; background: #F47C5A; flex: none; margin-top: 6px"></span><span id="extra-membro">+ R$ 15 por membro extra</span></span></div>
@@ -715,6 +718,14 @@ a{text-decoration:none}
   var reais = function (v) { return 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   fetch('/api/carrinho/config').then(function (r) { return r.json(); }).then(function (c) {
     if (c.precos && c.precos.plano) document.getElementById('preco-men').textContent = reais(c.precos.plano);
+    // Promoção: preço "de" fixo em R$ 189; a economia e o % saem do preço atual. Some se o preço chegar a 189.
+    if (c.precos && c.precos.plano) {
+      var DE = 189, por = Number(c.precos.plano), eco = DE - por;
+      if (eco > 0) {
+        document.getElementById('promo-tag').innerHTML = 'Promoção &middot; ' + Math.round((eco / DE) * 100) + '% OFF';
+        document.getElementById('promo-de').innerHTML = 'De <s>R$ 189,00</s> por <strong style="color: #E2623F">(economize ' + reais(eco).replace(',00', '') + '/mês)</strong>';
+      } else { document.getElementById('promo-tag').remove(); document.getElementById('promo-de').remove(); }
+    }
     if (c.precos && c.precos.extra) { var e = document.getElementById('extra-membro'); if (e) e.textContent = '+ ' + reais(c.precos.extra).replace(',00', '') + ' por membro extra'; }
   }).catch(function () {});
 })();
