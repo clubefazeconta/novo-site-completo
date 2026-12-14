@@ -328,6 +328,17 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   const dup = await api('PUT', `/assinaturas/${aSil.id}/envios-antigos/${dezB.id}`, { box_id: natal.id });
   confere(dup.erro && /antigos/.test(dup.erro), 'envio que não é antigo não pode ser editado por aqui');
 
+  console.log('\n18. Caderno vai na primeira box enviada (antiga), não na próxima');
+  const silM = await assin(aSil.id);
+  confere(silM.meses_pagos >= 1, 'meses pagos contam o envio antigo', String(silM.meses_pagos));
+  const dezC = await daCobranca('pay_sil_dez');
+  confere(dezC && !dezC.leva_diario, 'próxima box não leva caderno de novo');
+  await q(`UPDATE assinaturas SET meses_pagos = 0 WHERE id = $1`, [aSil.id]);
+  await q(`UPDATE envios SET leva_diario = true WHERE id = $1`, [dezC.id]);
+  await api('POST', `/assinaturas/${aSil.id}/atualizar`).catch(() => {});
+  await require(`${REPO}/src/lib/envios`).criarEnvios(aSil.id);
+  confere(!(await envio(dezC.id)).leva_diario && (await assin(aSil.id)).meses_pagos === 1, 'cadastro com 0 meses e envio antigo é corrigido sozinho');
+
   console.log(`\n${ok} ok · ${falhas} falha(s)`);
   process.exit(falhas ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

@@ -91,6 +91,10 @@ async function criarEnvios(assinaturaId) {
     const limite = new Date(`${hoje()}T12:00:00Z`);
     limite.setUTCDate(limite.getUTCDate() + DIAS_PREVISTO);
     const promo = a.promocao_id ? await db.one('SELECT * FROM promocoes WHERE id = $1', [a.promocao_id]) : null;
+    // Meses pagos nunca menos que os envios já pagos (ex.: cadastro de existente com "0 meses" e um envio antigo).
+    const jaPagos = (await db.one(`SELECT count(*)::int AS n FROM envios WHERE assinatura_id = $1 AND status <> 'cancelada'
+      AND (antigo OR pago_confirmado_em IS NOT NULL)`, [a.id])).n;
+    if (jaPagos > a.meses_pagos) a.meses_pagos = jaPagos;
     // Assinante existente: a mensalidade em aberto que venceu pouco antes do cadastro também é desta assinatura
     // (ex.: venceu dia 12 e foi cadastrada dia 14). Vale tudo que vence depois da última mensalidade paga;
     // sem nenhuma paga, até 31 dias antes do cadastro.
@@ -197,6 +201,15 @@ async function criarEnvios(assinaturaId) {
 
     await db.q('UPDATE assinaturas SET proxima_box_numero = $1, meses_pagos = $2, atualizado_em = now() WHERE id = $3', [a.proxima_box_numero, a.meses_pagos, a.id]);
     await renumerarPendentes(db, a);
+    // Caderno nos previstos ainda livres: mês de cada um = meses pagos + posição na fila (caderno nos meses 1, 13, 25…).
+    const prev = await db.many(`SELECT id, leva_diario, status, lote_id FROM envios WHERE assinatura_id = $1 AND NOT antigo AND pago_confirmado_em IS NULL
+        AND status <> 'cancelada' ORDER BY vencimento NULLS LAST, id`, [a.id]);
+    for (let i = 0; i < prev.length; i++) {
+      const leva = (a.meses_pagos + i + 1) % 12 === 1;
+      if (leva !== prev[i].leva_diario && livre(prev[i])) {
+        await db.q('UPDATE envios SET leva_diario = $1, cor_diario_id = $2, atualizado_em = now() WHERE id = $3', [leva, leva ? a.cor_diario_id : null, prev[i].id]);
+      }
+    }
     return { criados, confirmados: pagos.length };
   });
 }
