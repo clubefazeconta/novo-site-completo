@@ -7,7 +7,6 @@ const jwt = require('jsonwebtoken');
 const { one, many, tx } = require('../db');
 const { rota, Erro, exigir } = require('../lib/util');
 const email = require('../lib/email');
-const { COBRANCAS_COM_COMISSAO } = require('./admin/parceiros');
 
 const router = express.Router();
 const COOKIE = 'sessao_parceiro';
@@ -100,17 +99,24 @@ router.get('/me', rota(async (req, res) => {
   const p = await one(`SELECT p.*, cu.codigo AS cupom, cu.id AS cupom_id FROM parceiros p LEFT JOIN cupons cu ON cu.parceiro_id = p.id
     WHERE lower(p.email) = $1 ORDER BY p.id LIMIT 1`, [mail]);
   if (!p) throw new Erro('Esse e-mail não está mais cadastrado como parceiro. Fale com a gente.', 401);
-  const regra = await one('SELECT valor FROM configuracoes WHERE chave = $1', [`comissao_${p.tipo}`]);
-  const meses = await many(`SELECT x.mes, sum(x.comissao) AS valor, count(DISTINCT x.assinatura_id)::int AS familias, count(*)::int AS pagamentos,
-       cp.pago_em, cp.valor AS valor_pago
-     FROM (${COBRANCAS_COM_COMISSAO}) x LEFT JOIN comissoes_pagas cp ON cp.parceiro_id = $1 AND cp.mes = x.mes
-     GROUP BY x.mes, cp.pago_em, cp.valor ORDER BY x.mes DESC`, [p.id]);
-  const mesAtual = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7) + '-01';
-  const listaMeses = meses.map((m) => {
-    const iso = String(m.mes instanceof Date ? m.mes.toISOString() : m.mes).slice(0, 10);
-    return { mes: iso, valor: Number(m.valor), familias: m.familias, pagamentos: m.pagamentos, pago_em: m.pago_em,
-      valor_pago: m.valor_pago != null ? Number(m.valor_pago) : null, status: iso === mesAtual ? 'em_andamento' : m.pago_em ? 'pago' : 'a_receber' };
-  });
+  // Funil do link por mês: acessos (cliques no link), leads (e-mail no carrinho com o cupom) e assinantes (assinaturas com o cupom).
+  const funil = p.cupom_id ? await many(`
+    WITH ev AS (
+      SELECT date_trunc('month', criado_em AT TIME ZONE 'America/Sao_Paulo')::date AS mes, 'a' AS t FROM cupom_acessos WHERE cupom_id = $1
+      UNION ALL
+      SELECT date_trunc('month', criado_em AT TIME ZONE 'America/Sao_Paulo')::date, 'l' FROM leads WHERE upper(cupom_codigo) = upper($2) AND parceiro_id IS NULL
+      UNION ALL
+      SELECT date_trunc('month', criado_em AT TIME ZONE 'America/Sao_Paulo')::date, 's' FROM assinaturas WHERE cupom_id = $1
+    ), meses AS (
+      SELECT generate_series(least(coalesce((SELECT min(mes) FROM ev), date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo')::date),
+                                   date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo')::date),
+                             date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 month')::date AS mes
+    )
+    SELECT to_char(m.mes, 'YYYY-MM-DD') AS mes,
+           count(ev.t) FILTER (WHERE ev.t = 'a')::int AS acessos,
+           count(ev.t) FILTER (WHERE ev.t = 'l')::int AS leads,
+           count(ev.t) FILTER (WHERE ev.t = 's')::int AS assinantes
+    FROM meses m LEFT JOIN ev ON ev.mes = m.mes GROUP BY m.mes ORDER BY m.mes DESC`, [p.cupom_id, p.cupom]) : [];
   const familias = p.cupom_id ? await many(`SELECT s.nome, a.codigo, a.status, a.criado_em,
       (SELECT count(*) FROM cobrancas c WHERE c.assinatura_id = a.id AND c.situacao = 'paga' AND NOT c.historica)::int AS mensalidades
     FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id WHERE a.cupom_id = $1 ORDER BY a.criado_em DESC`, [p.cupom_id]) : [];
@@ -118,17 +124,25 @@ router.get('/me', rota(async (req, res) => {
   res.json({
     nome: p.nome, tipo: TIPOS[p.tipo] || 'Parceiro', cupom: p.cupom,
     link: p.cupom ? `${site}/?cupom=${encodeURIComponent(p.cupom)}` : null,
-    regra: regra ? (typeof regra.valor === 'string' ? JSON.parse(regra.valor) : regra.valor) : null,
-    resumo: {
-      familias: familias.length,
-      ativas: familias.filter((f) => f.status !== 'cancelada').length,
-      mes_atual: listaMeses.find((m) => m.status === 'em_andamento')?.valor || 0,
-      a_receber: listaMeses.filter((m) => m.status === 'a_receber').reduce((t, m) => t + m.valor, 0),
-      recebido: listaMeses.filter((m) => m.status === 'pago').reduce((t, m) => t + (m.valor_pago ?? m.valor), 0),
-    },
-    meses: listaMeses,
+    funil,
     familias: familias.map((f) => ({ assinatura: f.codigo, nome: iniciais(f.nome), status: f.status, desde: f.criado_em, mensalidades: f.mensalidades })),
   });
+}));
+
+// Clique no link do parceiro. O mesmo visitante conta uma vez a cada 24h por cupom.
+router.post('/acesso', rota(async (req, res) => {
+  limitar(req, 'p-acesso', 60);
+  const codigo = String(req.body?.cupom || '').trim().toUpperCase().slice(0, 40);
+  const visitante = String(req.body?.visitante || '').replace(/[^\w-]/g, '').slice(0, 64) || null;
+  if (!codigo) return res.json({ ok: true });
+  const c = await one('SELECT id FROM cupons WHERE upper(codigo) = $1 AND parceiro_id IS NOT NULL', [codigo]);
+  if (!c) return res.json({ ok: true });
+  if (visitante) {
+    const ja = await one(`SELECT 1 FROM cupom_acessos WHERE cupom_id = $1 AND visitante = $2 AND criado_em > now() - interval '24 hours'`, [c.id, visitante]);
+    if (ja) return res.json({ ok: true });
+  }
+  await one('INSERT INTO cupom_acessos (cupom_id, visitante) VALUES ($1, $2) RETURNING id', [c.id, visitante]);
+  res.json({ ok: true });
 }));
 
 module.exports = router;

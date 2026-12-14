@@ -68,6 +68,8 @@ main{max-width:1100px;margin:0 auto;padding:36px 40px 56px;box-sizing:border-box
   .card{padding:18px}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .opc{display:none}
+  .kpi b{font-size:24px}
+  .kpis .card{padding:14px}
   .tab{min-width:0!important}
 }
 </style>
@@ -87,8 +89,8 @@ main{max-width:1100px;margin:0 auto;padding:36px 40px 56px;box-sizing:border-box
     <div class="ent-in">
       <div style="display:flex;flex-direction:column;gap:18px">
         <span class="sobre">Painel do Parceiro</span>
-        <h1>Seu cupom, suas famílias e <em>suas comissões</em>, num lugar só.</h1>
-        <p style="margin:0;font-size:17px;line-height:1.55;color:#DCE6F2;max-width:480px">Acompanhe quem assinou a Faz e Conta com o seu cupom e quanto você tem pra receber a cada mês.</p>
+        <h1>Seu link, suas famílias e <em>tudo o que ele trouxe</em>, num lugar só.</h1>
+        <p style="margin:0;font-size:17px;line-height:1.55;color:#DCE6F2;max-width:480px">Veja quantas pessoas abriram o seu link, quantas deixaram o e-mail e quantas assinaram, mês a mês.</p>
         <div class="foto" style="margin-top:10px"><img src="/img/novo2-hero.jpg" alt="Caderno Faz e Conta azul, as folhas de registro, a box e a atividade surpresa"></div>
       </div>
       <div class="form-card">
@@ -115,7 +117,7 @@ main{max-width:1100px;margin:0 auto;padding:36px 40px 56px;box-sizing:border-box
   <section class="passos" aria-label="Como funciona">
     <div class="passo"><span class="num" style="background:#F47C5A">1</span><b>Compartilhe seu cupom</b><span>Mande o seu link pra quem tem criança em casa.</span></div>
     <div class="passo"><span class="num" style="background:#F5CE66">2</span><b>A família assina</b><span>Ela ganha o desconto do seu cupom e recebe a box todo mês.</span></div>
-    <div class="passo"><span class="num" style="background:#8CC9F0">3</span><b>Você acompanha aqui</b><span>Cada mensalidade paga entra na sua comissão do mês.</span></div>
+    <div class="passo"><span class="num" style="background:#8CC9F0">3</span><b>Você acompanha aqui</b><span>Acessos, leads e assinantes do seu link, mês a mês.</span></div>
   </section>
 </div>
 
@@ -164,23 +166,19 @@ $('#outro').onclick = () => { $('#f-codigo').hidden = true; $('#f-email').hidden
 fetch('/api/carrinho/config').then((r) => r.json()).then((c) => { if (c.whatsapp) { $('#wa-ajuda').href = `https://wa.me/${String(c.whatsapp).replace(/\D/g, '')}`; $('#ajuda').hidden = false; } }).catch(() => {});
 $('#sair').onclick = async () => { await api('/sair', {}); location.reload(); };
 
-const SIT = {
-  em_andamento: ['Em andamento', 'background:#EDEBE6;color:#55525F'],
-  a_receber: ['A receber', 'background:#FBEFC9;color:#6B4E00'],
-  pago: ['Pago', 'background:#E3F2EA;color:#24704B'],
-};
 const STATUS = { ativa: ['Ativa', 'background:#E3F2EA;color:#24704B'], aguardando_pagamento: ['Aguardando pagamento', 'background:#FBEFC9;color:#6B4E00'], cancelada: ['Cancelada', 'background:#EDEBE6;color:#6B7A90'] };
 
 async function carregar() {
   let d;
   try { d = await api('/me'); } catch (e) { if (e.status === 401) return mostrarEntrada(); erro(e.message); return mostrarEntrada(); }
   $('#entrar').hidden = true; $('#area').hidden = false; $('#painel').hidden = false; $('#sair').hidden = false;
-  const regra = d.regra ? `Você ganha ${String(d.regra.percentual).replace('.', ',')}% ${d.regra.regra === 'primeira' ? 'da primeira mensalidade' : 'de todas as mensalidades'} de cada família que assina com o seu cupom.` : '';
   const wa = d.link ? `https://wa.me/?text=${encodeURIComponent(`Conhece a Faz e Conta? Uma box por mês pra brincar junto e guardar as histórias da infância. Assina com o meu cupom: ${d.link}`)}` : null;
+  const total = d.funil.reduce((t, m) => ({ acessos: t.acessos + m.acessos, leads: t.leads + m.leads, assinantes: t.assinantes + m.assinantes }), { acessos: 0, leads: 0, assinantes: 0 });
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
   $('#painel').innerHTML = `
     <div style="display:flex;flex-direction:column;gap:6px">
       <h1 class="fd" style="margin:0;font-size:34px">Olá, ${h(String(d.nome).split(' ')[0])}!</h1>
-      <span style="color:#4A5D78">${h(d.tipo)}${regra ? ` · ${h(regra)}` : ''}</span>
+      <span style="color:#4A5D78">Veja quantas pessoas chegaram pelo seu link e quantas viraram família Faz e Conta.</span>
     </div>
     <section class="card" style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between">
       ${d.cupom ? `<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
@@ -193,32 +191,47 @@ async function carregar() {
         <a class="btn2" href="${wa}" target="_blank" rel="noopener">Mandar no WhatsApp</a>
       </div>` : '<span>Seu cupom ainda não foi criado. Fale com a gente.</span>'}
     </section>
-    <section class="kpis">
-      <div class="card kpi"><span class="rot">Famílias ativas</span><b>${d.resumo.ativas}</b><span class="rot">de ${d.resumo.familias} com o seu cupom</span></div>
-      <div class="card kpi"><span class="rot">Comissão deste mês</span><b>${reais(d.resumo.mes_atual)}</b><span class="rot">em andamento</span></div>
-      <div class="card kpi"><span class="rot">A receber</span><b>${reais(d.resumo.a_receber)}</b><span class="rot">meses fechados</span></div>
-      <div class="card kpi"><span class="rot">Já recebido</span><b>${reais(d.resumo.recebido)}</b><span class="rot">no total</span></div>
+    <section style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
+        <h2 class="fd" style="margin:0;font-size:22px">Seu link</h2>
+        <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:#4A5D78">Mês
+          <select id="mes" class="campo" style="width:auto;padding:9px 12px;font-size:15px">
+            <option value="">Desde o início</option>
+            ${d.funil.map((m, i) => `<option value="${m.mes}"${i === 0 ? ' selected' : ''}>${mesAno(m.mes)}</option>`).join('')}
+          </select>
+        </label>
+      </div>
+      <div class="kpis" id="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
     </section>
     <section class="card" style="display:flex;flex-direction:column;gap:14px">
-      <h2 class="fd" style="margin:0;font-size:22px">Comissões por mês</h2>
-      <div class="rolar"><table class="tab" style="min-width:520px">
-        <thead><tr><th>Mês</th><th class="opc">Famílias</th><th class="opc">Mensalidades</th><th>Comissão</th><th>Situação</th></tr></thead>
-        <tbody>${d.meses.map((m) => `<tr><td>${mesAno(m.mes)}</td><td class="opc">${m.familias}</td><td class="opc">${m.pagamentos}</td><td style="font-weight:600">${reais(m.valor_pago ?? m.valor)}</td>
-          <td><span class="tag" style="${SIT[m.status][1]}">${SIT[m.status][0]}${m.status === 'pago' && m.pago_em ? ` em ${dm(m.pago_em)}` : ''}</span></td></tr>`).join('')
-          || '<tr><td colspan="5" style="padding:22px;text-align:center;color:#6B7A90">Ainda sem comissões. Assim que uma família pagar usando o seu cupom, aparece aqui.</td></tr>'}</tbody>
+      <h2 class="fd" style="margin:0;font-size:22px">Mês a mês</h2>
+      <div class="rolar"><table class="tab">
+        <thead><tr><th>Mês</th><th>Acessos</th><th>Leads</th><th>Assinantes</th></tr></thead>
+        <tbody id="meses"></tbody>
       </table></div>
-      <span class="rot">A comissão do mês fecha no fim do mês e é paga depois. Mensalidades que não geram comissão (pela sua regra) não entram aqui.</span>
+      <span class="rot">Acessos: cada pessoa que abriu o seu link (a mesma pessoa conta uma vez por dia). Leads: quem deixou o e-mail no carrinho com o seu cupom. Assinantes: quem assinou com o seu cupom.</span>
     </section>
     <section class="card" style="display:flex;flex-direction:column;gap:14px">
-      <h2 class="fd" style="margin:0;font-size:22px">Famílias que usaram o seu cupom</h2>
-      <div class="rolar"><table class="tab" style="min-width:520px">
-        <thead><tr><th>Assinatura</th><th>Família</th><th class="opc">Desde</th><th>Situação</th><th class="opc">Mensalidades pagas</th></tr></thead>
+      <h2 class="fd" style="margin:0;font-size:22px">Famílias que assinaram com o seu cupom</h2>
+      <div class="rolar"><table class="tab">
+        <thead><tr><th>Assinatura</th><th>Família</th><th class="opc">Desde</th><th>Situação</th></tr></thead>
         <tbody>${d.familias.map((f) => `<tr><td style="font-weight:600">${h(f.assinatura)}</td><td>${h(f.nome)}</td><td class="opc">${dm(f.desde)}</td>
-          <td><span class="tag" style="${(STATUS[f.status] || STATUS.ativa)[1]}">${(STATUS[f.status] || [f.status])[0]}</span></td><td class="opc">${f.mensalidades}</td></tr>`).join('')
-          || '<tr><td colspan="5" style="padding:22px;text-align:center;color:#6B7A90">Nenhuma família ainda.</td></tr>'}</tbody>
+          <td><span class="tag" style="${(STATUS[f.status] || STATUS.ativa)[1]}">${(STATUS[f.status] || [f.status])[0]}</span></td></tr>`).join('')
+          || '<tr><td colspan="4" style="padding:22px;text-align:center;color:#6B7A90">Nenhuma família ainda.</td></tr>'}</tbody>
       </table></div>
       <span class="rot">Por privacidade, aparecem só o código da assinatura e as iniciais da família.</span>
     </section>`;
+  const mostrar = () => {
+    const sel = $('#mes').value;
+    const m = sel ? d.funil.find((x) => x.mes === sel) : total;
+    $('#kpis').innerHTML = `
+      <div class="card kpi"><span class="rot">Acessos</span><b>${m.acessos}</b><span class="rot">abriram o seu link</span></div>
+      <div class="card kpi"><span class="rot">Leads</span><b>${m.leads}</b><span class="rot">${m.acessos ? `${pct(m.leads, m.acessos)} dos acessos` : 'deixaram o e-mail'}</span></div>
+      <div class="card kpi"><span class="rot">Assinantes</span><b>${m.assinantes}</b><span class="rot">${m.leads ? `${pct(m.assinantes, m.leads)} dos leads` : 'assinaram'}</span></div>`;
+    $('#meses').innerHTML = d.funil.map((x) => `<tr style="${x.mes === sel ? 'background:#FBEFC9' : ''}"><td style="font-weight:${x.mes === sel ? 600 : 400}">${mesAno(x.mes)}</td><td>${x.acessos}</td><td>${x.leads}</td><td>${x.assinantes}</td></tr>`).join('');
+  };
+  $('#mes').onchange = mostrar;
+  mostrar();
   $('#copiar')?.addEventListener('click', async (ev) => {
     try { await navigator.clipboard.writeText(d.link); ev.target.textContent = 'Copiado!'; } catch { prompt('Copie o link:', d.link); }
   });
