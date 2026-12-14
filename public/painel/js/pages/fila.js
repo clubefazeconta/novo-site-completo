@@ -1,4 +1,4 @@
-// Fila de produção: envios com pagamento confirmado esperando um lote, e os lotes em andamento.
+// Fila de produção: envios esperando um lote, separados em "Pronta pra envio" (pagamento confirmado) e "Aguardar"; e os lotes em andamento.
 import { api, h, $, $$, montarPagina, avisar, hojeISO } from '/painel/js/core.js';
 
 const main = montarPagina('fila', 'Fila de produção');
@@ -71,21 +71,20 @@ function desenharFila() {
   }
   const filtros = [{ chave: 'todas', rotulo: 'Todas', n: FILA.total }, ...FILA.boxes];
   const itens = FILA.itens;
-  const todosSel = itens.length && itens.every((e) => estado.sel.has(e.id));
-  c.innerHTML = `
-    <div role="group" aria-label="Filtrar pela box" style="display: flex; flex-wrap: wrap; align-self: flex-start; background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 10px; padding: 4px">
-      ${filtros.map((f) => `<button type="button" data-box="${h(f.chave)}" aria-pressed="${estado.box === f.chave}" style="display: inline-flex; align-items: center; font-family: inherit; font-size: 14px; border: 0; padding: 8px 12px 8px 14px; border-radius: 7px; cursor: pointer; ${estado.box === f.chave ? 'font-weight: 600; background: #1E3A5F; color: #FDF9EF;' : `font-weight: 500; background: transparent; color: ${f.chave === 'definir' ? '#9A3A1E' : '#1E3A5F'};`}">${h(f.rotulo)}<span style="display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 8px; box-sizing: border-box; border-radius: 99px; font-size: 12px; font-weight: 700; ${estado.box === f.chave ? 'background: #FDF9EF; color: #1E3A5F;' : f.chave === 'definir' ? 'background: #FDE3D9; color: #9A3A1E;' : 'background: #F0EBDF; color: #1E3A5F;'}">${f.n}</span></button>`).join('')}
-    </div>
-    ${estado.box === 'definir' ? '<div role="status" style="background: #FFF3CF; color: #7A5A00; border-radius: 12px; padding: 10px 14px; font-size: 14px">Estes envios ainda não têm box: a box da jornada com esse número não foi cadastrada. Cadastre em <a href="/painel/boxes">Boxes</a> e eles passam para a box certa sozinhos.</div>' : ''}
-    <div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; overflow-x: auto">
+  const prontas = itens.filter((e) => e.financeiro === 'confirmado');
+  const aguardar = itens.filter((e) => e.financeiro !== 'confirmado');
+  const secao = (grupo, titulo, sub, lista, vazio) => `
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px"><h2 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 22px">${titulo}</h2><span style="font-size: 14px; color: #4A5D78">${plural(lista.length, 'envio', 'envios')} · ${sub}</span></div>
+      ${lista.length ? `<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; overflow-x: auto">
       <table style="width: 100%; min-width: 980px; border-collapse: collapse; font-size: 14px">
         <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF">
-          <th style="padding: 12px 14px; width: 32px"><input type="checkbox" id="todos" aria-label="Selecionar todos" ${todosSel ? 'checked' : ''} style="${CHK}"></th>
+          <th style="padding: 12px 14px; width: 32px"><input type="checkbox" data-todos="${grupo}" aria-label="Selecionar todos de ${titulo}" ${lista.every((e) => estado.sel.has(e.id)) ? 'checked' : ''} style="${CHK}"></th>
           <th style="padding: 12px 8px; font-weight: 600">Prazo</th><th style="padding: 12px 8px; font-weight: 600">Vencimento</th><th style="padding: 12px 8px; font-weight: 600">Pagamento</th><th style="padding: 12px 8px; font-weight: 600">Envio</th>
           <th style="padding: 12px 8px; font-weight: 600">Assinante</th><th style="padding: 12px 8px; font-weight: 600">Membros</th><th style="padding: 12px 8px; font-weight: 600">Box</th><th style="padding: 12px 8px; font-weight: 600">Aniversário</th>
         </tr></thead>
         <tbody>
-          ${itens.map((e) => `<tr style="border-top: 1px solid #F0EBDF">
+          ${lista.map((e) => `<tr style="border-top: 1px solid #F0EBDF">
             <td style="padding: 12px 14px"><input type="checkbox" data-sel="${e.id}" aria-label="Selecionar ${h(e.codigo)}" ${estado.sel.has(e.id) ? 'checked' : ''} style="${CHK}"></td>
             <td style="padding: 12px 8px">${prazo(e.prazo)}</td>
             <td style="padding: 12px 8px">${dm(e.vencimento || e.pago_em)}</td>
@@ -98,11 +97,19 @@ function desenharFila() {
           </tr>`).join('')}
         </tbody>
       </table>
+    </div>` : `<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; padding: 22px; text-align: center; color: #6B7A90">${vazio}</div>`}
+    </section>`;
+  c.innerHTML = `
+    <div role="group" aria-label="Filtrar pela box" style="display: flex; flex-wrap: wrap; align-self: flex-start; background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 10px; padding: 4px">
+      ${filtros.map((f) => `<button type="button" data-box="${h(f.chave)}" aria-pressed="${estado.box === f.chave}" style="display: inline-flex; align-items: center; font-family: inherit; font-size: 14px; border: 0; padding: 8px 12px 8px 14px; border-radius: 7px; cursor: pointer; ${estado.box === f.chave ? 'font-weight: 600; background: #1E3A5F; color: #FDF9EF;' : `font-weight: 500; background: transparent; color: ${f.chave === 'definir' ? '#9A3A1E' : '#1E3A5F'};`}">${h(f.rotulo)}<span style="display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 8px; box-sizing: border-box; border-radius: 99px; font-size: 12px; font-weight: 700; ${estado.box === f.chave ? 'background: #FDF9EF; color: #1E3A5F;' : f.chave === 'definir' ? 'background: #FDE3D9; color: #9A3A1E;' : 'background: #F0EBDF; color: #1E3A5F;'}">${f.n}</span></button>`).join('')}
     </div>
+    ${estado.box === 'definir' ? '<div role="status" style="background: #FFF3CF; color: #7A5A00; border-radius: 12px; padding: 10px 14px; font-size: 14px">Estes envios ainda não têm box: a box da jornada com esse número não foi cadastrada. Cadastre em <a href="/painel/boxes">Boxes</a> e eles passam para a box certa sozinhos.</div>' : ''}
+    ${secao('prontas', 'Pronta pra envio', 'pagamento confirmado', prontas, 'Nenhum envio com pagamento confirmado aqui.')}
+    ${secao('aguardar', 'Aguardar', 'pagamento ainda não confirmado (dá para preparar, mas só sai depois do pagamento)', aguardar, 'Nenhum envio aguardando pagamento.')}
     <span style="font-size: 13px; color: #6B7A90; margin-top: -6px">O prazo é a data do pagamento + 5 dias úteis (enquanto não pagou, conta do vencimento). Dá para preparar antes do pagamento, mas a box só sai com o pagamento confirmado. O lote é de uma box só: filtre pela box, selecione e crie o lote.</span>`;
   $$('[data-box]').forEach((b) => b.onclick = () => { estado.box = b.dataset.box; estado.sel.clear(); carregarFila(); });
   $$('[data-sel]').forEach((x) => x.onchange = () => { const id = Number(x.dataset.sel); if (x.checked) estado.sel.add(id); else estado.sel.delete(id); desenhar(); });
-  $('#todos').onchange = (ev) => { itens.forEach((e) => (ev.target.checked ? estado.sel.add(e.id) : estado.sel.delete(e.id))); desenhar(); };
+  $$('[data-todos]').forEach((x) => x.onchange = (ev) => { (x.dataset.todos === 'prontas' ? prontas : aguardar).forEach((e) => (ev.target.checked ? estado.sel.add(e.id) : estado.sel.delete(e.id))); desenhar(); });
 }
 
 function desenharLotes() {
@@ -156,7 +163,7 @@ function desenhar() {
   abas();
   acoes();
   $('#sub').textContent = estado.aba === 'fila'
-    ? (FILA ? `${plural(FILA.total, 'envio', 'envios')} com pagamento confirmado esperando um lote` : '')
+    ? (FILA ? `${plural(FILA.itens.filter((e) => e.financeiro === 'confirmado').length, 'envio pronto', 'envios prontos')} pra envio · ${plural(FILA.itens.filter((e) => e.financeiro !== 'confirmado').length, 'aguardando', 'aguardando')} pagamento` : '')
     : 'Clique num lote para continuar de onde parou';
   if (estado.aba === 'fila' && FILA) desenharFila();
   if (estado.aba === 'lotes' && LOTES) desenharLotes();
