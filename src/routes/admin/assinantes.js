@@ -597,4 +597,38 @@ router.post('/assinantes/existente', rota(async (req, res) => {
   res.json(out);
 }));
 
+// Corrigir um envio antigo (cadastrado à mão): box, datas, rastreio e a mensalidade paga a que ele corresponde.
+// A próxima box da jornada é recalculada pelos envios já pagos, e os envios previstos são renumerados.
+router.put('/assinaturas/:id/envios-antigos/:envioId', rota(async (req, res) => {
+  const b = req.body;
+  await tx(async (db) => {
+    const a = await db.one('SELECT * FROM assinaturas WHERE id = $1 FOR UPDATE', [req.params.id]);
+    exigir(a, 'Assinatura não encontrada.');
+    const e = await db.one('SELECT * FROM envios WHERE id = $1 AND assinatura_id = $2', [req.params.envioId, a.id]);
+    exigir(e && e.antigo, 'Só dá para editar aqui envios antigos (cadastrados à mão).');
+    const box = await db.one('SELECT id, tipo, numero FROM boxes WHERE id = $1', [b.box_id || 0]);
+    exigir(box, 'Escolha a box.');
+    let cobrancaId = null;
+    if (b.cobranca_id) {
+      const c = await db.one(`SELECT id FROM cobrancas WHERE id = $1 AND assinatura_id = $2 AND situacao = 'paga'`, [b.cobranca_id, a.id]);
+      exigir(c, 'Essa mensalidade não está paga ou não é desta assinatura.');
+      const outro = await db.one('SELECT codigo FROM envios WHERE cobranca_id = $1 AND id <> $2', [c.id, e.id]);
+      exigir(!outro, `Essa mensalidade já está ligada ao envio ${outro?.codigo}.`);
+      cobrancaId = c.id;
+    }
+    await db.q(`UPDATE envios SET box_id = $1, pago_em = $2, enviado_em = $3, entregue_em = coalesce($3, entregue_em), rastreio = $4,
+        logistica = CASE WHEN $4::text IS NULL THEN 'propria' ELSE 'melhor_envio' END, cobranca_id = $5, atualizado_em = now() WHERE id = $6`,
+    [box.id, data(b.pago_em), data(b.enviado_em), texto(b.rastreio, 60), cobrancaId, e.id]);
+    // Próxima da jornada = maior Box da jornada já paga (antiga ou com pagamento contado) + 1.
+    const m = await db.one(`SELECT max(bx.numero) AS n FROM envios en JOIN boxes bx ON bx.id = en.box_id
+      WHERE en.assinatura_id = $1 AND bx.tipo = 'jornada' AND en.status <> 'cancelada' AND (en.antigo OR en.pago_confirmado_em IS NOT NULL)`, [a.id]);
+    await db.q('UPDATE assinaturas SET proxima_box_numero = $1, atualizado_em = now() WHERE id = $2', [(m?.n || 0) + 1, a.id]);
+    await db.q(`DELETE FROM envios WHERE assinatura_id = $1 AND NOT antigo AND pago_confirmado_em IS NULL AND status = 'a_preparar' AND lote_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM cobrancas c WHERE c.id = envios.cobranca_id AND c.situacao = 'paga')`, [a.id]);
+  });
+  // Os envios previstos (ainda não pagos, na fila e fora de lote) são refeitos com a box certa: temática e jornada.
+  await require('../../lib/envios').criarEnvios(req.params.id);
+  res.json({ ok: true });
+}));
+
 module.exports = router;

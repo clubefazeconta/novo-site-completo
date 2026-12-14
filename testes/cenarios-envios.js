@@ -313,6 +313,21 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   confere(fichaSil.envios.find((e) => e.id === silDez.id)?.financeiro === 'atraso', 'envio da mensalidade vencida aparece Em atraso');
   confere(String(fichaSil.desde).slice(0, 10) === dia(-28), '"desde" é o primeiro pagamento, não o dia do cadastro', fichaSil.desde);
 
+  console.log('\n17. Corrigir envio antigo: era a temática de Natal, pago na mensalidade de novembro');
+  const antigoSil = await one(`SELECT id FROM envios WHERE assinatura_id = $1 AND antigo`, [aSil.id]);
+  const natal = await one(`SELECT id FROM boxes WHERE tipo = 'tematica' LIMIT 1`);
+  const cobNov = await one(`SELECT id FROM cobrancas WHERE asaas_cobranca_id = 'pay_sil_nov'`);
+  const ed = await api('PUT', `/assinaturas/${aSil.id}/envios-antigos/${antigoSil.id}`, { box_id: natal.id, pago_em: dia(-28), enviado_em: dia(-21), cobranca_id: cobNov.id });
+  confere(ed.ok, 'envio antigo salvo', ed.erro);
+  const silA = await assin(aSil.id);
+  confere(silA.proxima_box_numero === 1, 'sem Box da jornada paga, a próxima volta a ser a Box 1', String(silA.proxima_box_numero));
+  const dezB = await daCobranca('pay_sil_dez'); const janB = await daCobranca('pay_sil_jan');
+  confere(dezB?.jornada_numero === 1 && janB?.jornada_numero === 2, 'previstos refeitos: dezembro Box 1, janeiro Box 2', JSON.stringify([dezB?.jornada_numero, janB?.jornada_numero]));
+  const novSil = await daCobranca('pay_sil_nov');
+  confere(novSil?.id === antigoSil.id, 'mensalidade de novembro ligada ao envio antigo');
+  const dup = await api('PUT', `/assinaturas/${aSil.id}/envios-antigos/${dezB.id}`, { box_id: natal.id });
+  confere(dup.erro && /antigos/.test(dup.erro), 'envio que não é antigo não pode ser editado por aqui');
+
   console.log(`\n${ok} ok · ${falhas} falha(s)`);
   process.exit(falhas ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

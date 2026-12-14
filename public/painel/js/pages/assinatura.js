@@ -90,7 +90,7 @@ async function carregar() {
             <table class="fc-t" style="width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px">
               <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF"><th>Envio</th><th>Box</th><th>Vencimento</th><th>Pagamento</th><th>Envio</th><th>Rastreio</th><th>Status</th><th>Pesquisa</th></tr></thead>
               <tbody>
-                ${fatia(a.envios, 'env').map((e) => `<tr style="border-top: 1px solid #F0EBDF"><td style="font-weight: 600">${h(e.codigo)}</td><td>${boxNome(e)}${e.atividade ? ` · ${h(e.atividade)}` : ''}${e.leva_diario && !e.antigo ? ' <span style="font-size: 12px; color: #4A5D78">+ caderno</span>' : ''}${e.ocorrencia ? `<div style="font-size: 12px; color: #9A3A1E; margin-top: 3px">⚠ ${h(e.ocorrencia)}</div>` : ''}</td>
+                ${fatia(a.envios, 'env').map((e) => `<tr style="border-top: 1px solid #F0EBDF"><td style="font-weight: 600">${h(e.codigo)}${e.antigo ? `<br><button type="button" class="fc-lnk" data-ed-antigo="${e.id}" style="font-size: 12px; font-weight: 500">Editar</button>` : ''}</td><td>${boxNome(e)}${e.atividade ? ` · ${h(e.atividade)}` : ''}${e.leva_diario && !e.antigo ? ' <span style="font-size: 12px; color: #4A5D78">+ caderno</span>' : ''}${e.ocorrencia ? `<div style="font-size: 12px; color: #9A3A1E; margin-top: 3px">⚠ ${h(e.ocorrencia)}</div>` : ''}</td>
                   <td>${ddmm(e.vencimento)}</td><td>${e.antigo || e.financeiro === 'confirmado' ? ddmm(e.pago_em) : tag(FIN[e.financeiro][1], FIN[e.financeiro][0])}</td><td>${ddmm(e.enviado_em)}</td>
                   <td${!e.rastreio && e.logistica !== 'propria' ? ' style="color: #6B7A90"' : ''}>${e.logistica === 'propria' ? `<span>${h(e.entregador || 'Motoboy')}</span>` : e.rastreio ? `<a href="https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(e.rastreio)}" target="_blank" rel="noopener">${h(e.rastreio)}</a>` : '—'}</td>
                   <td>${tag((ENVIO[e.status] || ['', OFF])[1], (ENVIO[e.status] || [e.status])[0])}</td>
@@ -406,3 +406,36 @@ async function conciliar(a) {
     } catch (err) { avisar(err.message, true); ev.target.disabled = false; }
   };
 }
+
+// Corrigir envio antigo (cadastrado à mão): box, datas, rastreio e a mensalidade paga a que corresponde.
+document.addEventListener('click', async (ev) => {
+  const bt = ev.target.closest('[data-ed-antigo]');
+  if (!bt) return;
+  const aid = id;
+  const [a, boxes] = await Promise.all([api(`/assinaturas/${aid}`), api('/boxes')]);
+  const e = a.envios.find((x) => String(x.id) === bt.dataset.edAntigo);
+  if (!e) return;
+  const d10 = (v) => (v ? String(v).slice(0, 10) : '');
+  const opBox = [...boxes.jornada.map((b) => [b.id, `Box ${b.numero}${b.atividade ? ` · ${b.atividade}` : ''}`]), ...boxes.tematicas.map((b) => [b.id, b.nome])];
+  const pagas = a.cobrancas.filter((c) => c.situacao === 'paga' && (!c.envio || c.envio === e.codigo));
+  const ligada = a.cobrancas.find((c) => c.envio === e.codigo);
+  const j = abrirJanela({
+    titulo: `Editar envio antigo ${e.codigo}`,
+    conteudo: `<div style="display: flex; flex-direction: column; gap: 4px"><label for="ea-box" style="${LBL}">Box</label>
+        <select id="ea-box" name="box_id" style="${CAMPO}">${opBox.map(([id, n]) => `<option value="${id}"${e.box_id == id ? ' selected' : ''}>${h(n)}</option>`).join('')}</select></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px">
+        <div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px"><label for="ea-pag" style="${LBL}">Data do pagamento</label><input id="ea-pag" type="date" name="pago_em" value="${d10(e.pago_em)}" style="${CAMPO}"></div>
+        <div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px"><label for="ea-env" style="${LBL}">Data do envio</label><input id="ea-env" type="date" name="enviado_em" value="${d10(e.enviado_em)}" style="${CAMPO}"></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px"><label for="ea-ras" style="${LBL}">Rastreio (opcional)</label><input id="ea-ras" name="rastreio" value="${h(e.rastreio || '')}" style="${CAMPO}"></div>
+      <div style="display: flex; flex-direction: column; gap: 4px"><label for="ea-cob" style="${LBL}">Mensalidade paga deste envio</label>
+        <select id="ea-cob" name="cobranca_id" style="${CAMPO}"><option value="">Nenhuma (paga fora deste sistema)</option>${pagas.map((c) => `<option value="${c.id}"${ligada && ligada.id === c.id ? ' selected' : ''}>Paga em ${dataBR(c.pago_em || c.vencimento)} · ${dinheiro(c.valor_pago ?? c.valor_cheio)} · ${h(c.asaas_cobranca_id || c.mp_cobranca_id || '')}</option>`).join('')}</select></div>
+      <span style="font-size: 12px; color: #6B7A90; line-height: 1.5">Ao salvar, a próxima box da jornada é recalculada pelos envios já pagos, e os envios previstos que ainda estão na fila (fora de lote) são refeitos com a box certa.</span>`,
+    rodape: `<button type="button" data-fechar style="${BTN_SEC}">Cancelar</button><button type="button" id="ok" style="${BTN_PRI}">Salvar</button>`,
+  });
+  j.el.querySelector('.modal')?.style.setProperty('max-width', '520px');
+  $('#ok', j.el).onclick = async () => {
+    try { await api(`/assinaturas/${aid}/envios-antigos/${e.id}`, { metodo: 'PUT', corpo: lerForm(j.el) }); j.fechar(); avisar('Envio corrigido'); carregar(); }
+    catch (er) { avisar(er.message, true); }
+  };
+});
