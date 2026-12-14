@@ -118,6 +118,20 @@ async function detalhe(id) {
       </dl>
     </section>
     <section style="${SECAO}; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+        <h2 style="${H2}">Link do parceiro</h2>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #4A5D78">Mês
+          <select id="fmes" style="border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 9px 12px; font-family: inherit; font-size: 14px; color: #1E3A5F; background: #FFFFFF">
+            <option value="">Desde o início</option>${p.funil.map((m, i) => `<option value="${m.mes}"${i === 0 ? ' selected' : ''}>${mesCurto(m.mes)}</option>`).join('')}
+          </select></label>
+      </div>
+      <div id="fkpis" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px"></div>
+      <div style="overflow-x: auto"><table style="width: 100%; border-collapse: collapse; font-size: 14px">
+        <thead><tr style="${THS}"><th style="padding: 10px 8px; font-weight: 600">Mês</th><th style="padding: 10px 8px; font-weight: 600">Acessos</th><th style="padding: 10px 8px; font-weight: 600">Leads</th><th style="padding: 10px 8px; font-weight: 600">Assinantes</th></tr></thead>
+        <tbody id="funil"></tbody></table></div>
+      <span style="font-size: 13px; color: #6B7A90">Acessos: quem abriu o link do parceiro (a mesma pessoa conta uma vez por dia; contagem desde 13/12/2026). Leads: e-mail no carrinho com o cupom. Assinantes: assinaturas com o cupom. É o mesmo que o parceiro vê no painel dele.</span>
+    </section>
+    <section style="${SECAO}; display: flex; flex-direction: column; gap: 12px">
       <h2 style="${H2}">Comissões por mês</h2>
       <div style="overflow-x: auto"><table style="width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px">
         <thead><tr style="${THS}"><th style="padding: 10px 8px; font-weight: 600">Mês</th><th style="padding: 10px 8px; font-weight: 600">Pagamentos</th><th style="padding: 10px 8px; font-weight: 600">Pago pelas famílias</th><th style="padding: 10px 8px; font-weight: 600">Comissão</th><th style="padding: 10px 8px; font-weight: 600">Status</th><th style="padding: 10px 8px; font-weight: 600; text-align: right"></th></tr></thead>
@@ -157,6 +171,18 @@ async function detalhe(id) {
       || '<tr style="border-top: 1px solid #F0EBDF"><td colspan="6" style="padding: 24px; text-align: center; color: #6B7A90">Ninguém usou o cupom ainda.</td></tr>';
     navPg($('#pg-f'), { pagina: est.pf, total: p.familias.length, ir: (n) => { est.pf = n; desenharFams(); } });
   };
+  const desenharFunil = () => {
+    const sel = $('#fmes').value;
+    const tot = p.funil.reduce((t, m) => ({ acessos: t.acessos + m.acessos, leads: t.leads + m.leads, assinantes: t.assinantes + m.assinantes }), { acessos: 0, leads: 0, assinantes: 0 });
+    const m = sel ? p.funil.find((x) => x.mes === sel) : tot;
+    const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+    const kpi = (rot, n, sub) => `<div style="background: #FAF7EF; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #6B7A90">${rot}</span><b style="font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 26px">${n}</b><span style="font-size: 12px; color: #6B7A90">${sub}</span></div>`;
+    $('#fkpis').innerHTML = kpi('Acessos', m.acessos, 'abriram o link') + kpi('Leads', m.leads, m.acessos ? `${pct(m.leads, m.acessos)} dos acessos` : 'e-mail no carrinho') + kpi('Assinantes', m.assinantes, m.leads ? `${pct(m.assinantes, m.leads)} dos leads` : 'assinaram');
+    $('#funil').innerHTML = p.funil.map((x) => `<tr style="border-top: 1px solid #F0EBDF;${x.mes === sel ? ' background: #FBEFC9; font-weight: 600' : ''}"><td style="padding: 10px 8px">${mesCurto(x.mes)}</td><td style="padding: 10px 8px">${x.acessos}</td><td style="padding: 10px 8px">${x.leads}</td><td style="padding: 10px 8px">${x.assinantes}</td></tr>`).join('')
+      || '<tr style="border-top: 1px solid #F0EBDF"><td colspan="4" style="padding: 20px; text-align: center; color: #6B7A90">Sem cupom.</td></tr>';
+  };
+  $('#fmes').onchange = desenharFunil;
+  desenharFunil();
   desenharMeses();
   desenharFams();
 

@@ -7,6 +7,7 @@ const jwt = require('jsonwebtoken');
 const { one, many, tx } = require('../db');
 const { rota, Erro, exigir } = require('../lib/util');
 const email = require('../lib/email');
+const { funilParceiro } = require('../lib/funil-parceiro');
 
 const router = express.Router();
 const COOKIE = 'sessao_parceiro';
@@ -99,24 +100,7 @@ router.get('/me', rota(async (req, res) => {
   const p = await one(`SELECT p.*, cu.codigo AS cupom, cu.id AS cupom_id FROM parceiros p LEFT JOIN cupons cu ON cu.parceiro_id = p.id
     WHERE lower(p.email) = $1 ORDER BY p.id LIMIT 1`, [mail]);
   if (!p) throw new Erro('Esse e-mail não está mais cadastrado como parceiro. Fale com a gente.', 401);
-  // Funil do link por mês: acessos (cliques no link), leads (e-mail no carrinho com o cupom) e assinantes (assinaturas com o cupom).
-  const funil = p.cupom_id ? await many(`
-    WITH ev AS (
-      SELECT date_trunc('month', criado_em AT TIME ZONE 'America/Sao_Paulo')::date AS mes, 'a' AS t FROM cupom_acessos WHERE cupom_id = $1
-      UNION ALL
-      SELECT date_trunc('month', criado_em AT TIME ZONE 'America/Sao_Paulo')::date, 'l' FROM leads WHERE upper(cupom_codigo) = upper($2) AND parceiro_id IS NULL
-      UNION ALL
-      SELECT date_trunc('month', criado_em AT TIME ZONE 'America/Sao_Paulo')::date, 's' FROM assinaturas WHERE cupom_id = $1
-    ), meses AS (
-      SELECT generate_series(least(coalesce((SELECT min(mes) FROM ev), date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo')::date),
-                                   date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo')::date),
-                             date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 month')::date AS mes
-    )
-    SELECT to_char(m.mes, 'YYYY-MM-DD') AS mes,
-           count(ev.t) FILTER (WHERE ev.t = 'a')::int AS acessos,
-           count(ev.t) FILTER (WHERE ev.t = 'l')::int AS leads,
-           count(ev.t) FILTER (WHERE ev.t = 's')::int AS assinantes
-    FROM meses m LEFT JOIN ev ON ev.mes = m.mes GROUP BY m.mes ORDER BY m.mes DESC`, [p.cupom_id, p.cupom]) : [];
+  const funil = await funilParceiro(p.cupom_id, p.cupom);
   const familias = p.cupom_id ? await many(`SELECT s.nome, a.codigo, a.status, a.criado_em,
       (SELECT count(*) FROM cobrancas c WHERE c.assinatura_id = a.id AND c.situacao = 'paga' AND NOT c.historica)::int AS mensalidades
     FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id WHERE a.cupom_id = $1 ORDER BY a.criado_em DESC`, [p.cupom_id]) : [];

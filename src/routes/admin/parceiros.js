@@ -3,6 +3,8 @@ const express = require('express');
 const { q, one, many } = require('../../db');
 const { rota, Erro, exigir, texto, numero, data, paginacao } = require('../../lib/util');
 
+const { funilParceiro } = require('../../lib/funil-parceiro');
+
 const router = express.Router();
 const TIPOS = ['parceiro', 'embaixador1', 'embaixador2'];
 
@@ -92,7 +94,8 @@ router.get('/:id', rota(async (req, res) => {
        (SELECT count(*) FROM cobrancas c WHERE c.assinatura_id = a.id AND c.situacao = 'paga')::int AS mensalidades_pagas
      FROM assinaturas a JOIN assinantes s ON s.id = a.assinante_id WHERE a.cupom_id = $1 ORDER BY a.criado_em DESC`, [p.cupom_id || 0]);
   const regra = await one(`SELECT valor FROM configuracoes WHERE chave = $1`, ['comissao_' + p.tipo]);
-  res.json({ ...p, regra_atual: regra ? (typeof regra.valor === 'string' ? JSON.parse(regra.valor) : regra.valor) : null, meses, familias });
+  const funil = await funilParceiro(p.cupom_id, p.cupom);
+  res.json({ ...p, funil, regra_atual: regra ? (typeof regra.valor === 'string' ? JSON.parse(regra.valor) : regra.valor) : null, meses, familias });
 }));
 
 router.get('/:id/meses/:mes', rota(async (req, res) => {
