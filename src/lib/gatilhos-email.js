@@ -14,7 +14,7 @@ const primeiro = (nome) => String(nome || '').split(' ')[0];
 
 async function cadastrosRecebidos() {
   const leads = await many(`SELECT l.*, cd.nome AS cor FROM leads l LEFT JOIN cores_diario cd ON cd.id = l.cor_diario_id
-    WHERE l.convertido_em IS NULL AND l.email_cadastro_enviado_em IS NULL AND coalesce(l.temperatura, '') <> 'perdido'
+    WHERE l.convertido_em IS NULL AND l.parceiro_id IS NULL AND l.email_cadastro_enviado_em IS NULL AND coalesce(l.temperatura, '') <> 'perdido'
       AND l.criado_em <= now() - interval '30 minutes' AND l.criado_em > now() - interval '24 hours'
     ORDER BY l.id LIMIT 50`);
   for (const l of leads) {

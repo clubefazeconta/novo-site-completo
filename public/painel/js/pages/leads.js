@@ -60,7 +60,7 @@ $('#busca').addEventListener('input', debounce((e) => { estado.busca = e.target.
 
 async function carregar() {
   const r = await api(`/leads?aba=${estado.aba}&pagina=${estado.pagina}&busca=${encodeURIComponent(estado.busca)}`);
-  $('#abas').innerHTML = [['nao', 'Não pagos', r.contagens.nao], ['conv', 'Convertidos', r.contagens.conv], ['perd', 'Perdidos', r.contagens.perd]]
+  $('#abas').innerHTML = [['nao', 'Não pagos', r.contagens.nao], ['conv', 'Convertidos', r.contagens.conv], ['parc', 'Parceiros', r.contagens.parc], ['perd', 'Perdidos', r.contagens.perd]]
     .map(([id, n, c]) => `<button type="button" role="tab" data-aba="${id}" aria-selected="${estado.aba === id}" style="${estado.aba === id ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F; font-weight: 500;'} font-family: inherit; font-size: 14px; border: 0; padding: 9px 16px; border-radius: 7px; cursor: pointer">${n} · ${c}</button>`).join('');
   $$('#abas button').forEach((b) => b.onclick = () => { estado.aba = b.dataset.aba; estado.pagina = 1; carregar(); });
 
@@ -76,10 +76,17 @@ async function carregar() {
         <td style="${TD}">${l.membros} membros</td>
         <td style="${TD}">${l.recusado_em ? `<span title="${h(l.recusa_motivo ? `Motivo: ${l.recusa_motivo}` : 'O cartão foi recusado na página de pagamento')}" style="display: inline-block; background: #FDE3D9; color: #9A3A1E; padding: 3px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; white-space: nowrap">Cartão recusado</span>${l.recusa_motivo ? `<div style="font-size: 12px; color: #9A3A1E; margin-top: 4px">${h(l.recusa_motivo)}</div>` : ''}` : PAROU[l.etapa]}</td>
         ${linkStatus(l)}
-        <td style="padding: 8px; text-align: right; white-space: nowrap"><button type="button" data-ed="${l.id}" style="${BTN_EDITAR}">Editar</button><button type="button" data-link="${l.id}" style="${BTN_LINK}">Gerar link</button></td></tr>`).join('') || vazio(8, 'Nenhum lead aqui.')) + '</tbody></table></div>';
+        <td style="padding: 8px; text-align: right; white-space: nowrap"><button type="button" data-ed="${l.id}" style="${BTN_EDITAR}">Editar</button><button type="button" data-parc="${l.id}" style="${BTN_EDITAR}">É parceiro</button><button type="button" data-link="${l.id}" style="${BTN_LINK}">Gerar link</button></td></tr>`).join('') || vazio(8, 'Nenhum lead aqui.')) + '</tbody></table></div>';
   } else if (estado.aba === 'conv') {
     html = cab(['Entrou em', 'Nome', 'Pagou em', 'Como pagou', 'Assinatura'], 860) + (r.itens.map((l) => `<tr style="border-top: 1px solid #F0EBDF"><td style="padding: 12px 14px">${dm(l.criado_em)}</td><td style="${TD}; font-weight: 600">${h(l.nome)}</td><td style="${TD}">${dm(l.convertido_em)}</td>
         <td style="${TD}">${l.link_pago_em ? 'Link gerado pela equipe' : l.email_cadastro_enviado_em ? 'E-mail "Recebemos seu cadastro"' : 'Carrinho, na hora'}</td><td style="${TD}">${l.assinatura ? `<a href="/painel/assinantes?aba=assinaturas" style="font-weight: 600">${h(l.assinatura)}</a>` : '—'}</td></tr>`).join('') || vazio(5, 'Nenhum lead convertido ainda.')) + '</tbody></table></div>';
+  } else if (estado.aba === 'parc') {
+    const TIPO = { parceiro: 'Parceiro', embaixador1: 'Embaixador 1', embaixador2: 'Embaixador 2' };
+    const ender = (e) => (e ? [e.cidade, e.uf || e.estado].filter(Boolean).join(' / ') || '—' : 'Sem endereço');
+    html = cab(['Entrou em', 'Nome', 'Tipo', 'Cupom', 'Caderno', 'Endereço', 'Membros', 'Ações'], 1040) + (r.itens.map((l) => `<tr style="border-top: 1px solid #F0EBDF"><td style="padding: 12px 14px">${dm(l.criado_em)}</td><td style="${TD}; font-weight: 600">${h(l.nome)}${obsTag(l.observacoes)}</td>
+        <td style="${TD}">${TIPO[l.parceiro_tipo] || '—'}</td><td style="${TD}; font-weight: 600">${h(l.cupom || '—')}</td><td style="${TD}">${h(l.cor || '—')}</td><td style="${TD}">${h(ender(l.endereco))}</td><td style="${TD}">${l.membros} membros</td>
+        <td style="padding: 8px; text-align: right; white-space: nowrap"><button type="button" data-ed="${l.id}" style="${BTN_EDITAR}">Editar</button><a href="/painel/parceiros?id=${l.parceiro_id}" style="${BTN_LINK}; text-decoration: none; display: inline-block">Ver parceiro</a></td></tr>`).join('') || vazio(8, 'Nenhum lead marcado como parceiro.')) + '</tbody></table></div>'
+      + '<span style="display: block; margin-top: 10px; font-size: 13px; color: #6B7A90">Parceiros não pagam e não entram na fila de envios. A box deles é enviada por fora. O cadastro (endereço, caderno e membros) fica aqui no lead.</span>';
   } else {
     html = cab(['Entrou em', 'Nome', 'WhatsApp', 'Perdido em', 'Ações'], 900) + (r.itens.map((l) => `<tr style="border-top: 1px solid #F0EBDF"><td style="padding: 12px 14px">${dm(l.criado_em)}</td><td style="${TD}; font-weight: 600">${h(l.nome)}${obsTag(l.observacoes)}</td><td style="${TD}">${h(fone(l.whatsapp))}</td><td style="${TD}">${dm(l.perdido_em)}</td>
         <td style="padding: 8px; text-align: right; white-space: nowrap"><button type="button" data-ed="${l.id}" style="${BTN_EDITAR}">Editar</button><button type="button" data-voltar="${l.id}" style="border: 1.5px solid #1E3A5F; background: #FFFFFF; color: #1E3A5F; padding: 7px 12px; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Voltar para não pagos</button></td></tr>`).join('') || vazio(5, 'Nenhum lead perdido.')) + '</tbody></table></div>'
@@ -94,6 +101,43 @@ async function carregar() {
   $$('[data-voltar]').forEach((b) => b.onclick = async () => { await api(`/leads/${b.dataset.voltar}/temperatura`, { metodo: 'PATCH', corpo: { temperatura: null } }); avisar('Lead voltou para Não pagos'); carregar(); });
   $$('[data-ed]').forEach((b) => b.onclick = () => editar(b.dataset.ed));
   $$('[data-link]').forEach((b) => b.onclick = () => gerarLink(b.dataset.link));
+  $$('[data-parc]').forEach((b) => b.onclick = () => virarParceiro(b.dataset.parc));
+}
+
+async function virarParceiro(id) {
+  const l = await api(`/leads/${id}`);
+  let unidade = 'percentual';
+  const sugestao = String(l.nome || '').split(' ')[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const j = abrirJanela({
+    titulo: 'Marcar como parceiro',
+    subtitulo: `${h(l.nome || l.email)} · ${h(l.email)}`,
+    conteudo: `<span style="font-size: 14px; color: #4A5D78; line-height: 1.5">Cria o parceiro com o nome, e-mail, CPF e WhatsApp do lead, e o cupom dele. Ele sai de Não pagos, não recebe e-mail de carrinho e não entra na fila de envios. Com esse e-mail ele entra no Painel do Parceiro.</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px">
+        <div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px"><label for="pc-tipo" style="${LBL}">Tipo</label><select id="pc-tipo" name="tipo" style="${CAMPO}"><option value="parceiro">Parceiro</option><option value="embaixador1">Embaixador 1</option><option value="embaixador2">Embaixador 2</option></select></div>
+        <div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px"><label for="pc-cod" style="${LBL}">Código do cupom</label><input id="pc-cod" name="codigo" value="${h(sugestao)}" style="${CAMPO}; text-transform: uppercase"></div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+        <div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px"><label for="pc-valor" style="${LBL}">Desconto que a família ganha</label><input id="pc-valor" name="valor" inputmode="decimal" style="${CAMPO}"></div>
+        <div role="group" aria-label="Unidade" id="pc-unid" style="display: flex; background: #FAF7EF; border: 1px solid #ECE6D8; border-radius: 10px; padding: 4px"></div>
+      </div>
+      <div role="radiogroup" aria-label="Vale para" style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px"><label style="display: flex; align-items: center; gap: 8px"><input type="radio" name="aplica_em" value="primeiro_mes" checked style="width: 18px; height: 18px; accent-color: #1E3A5F">Só o primeiro mês</label><label style="display: flex; align-items: center; gap: 8px"><input type="radio" name="aplica_em" value="todas" style="width: 18px; height: 18px; accent-color: #1E3A5F">Todas as mensalidades</label></div>`,
+    rodape: `<button type="button" data-fechar style="border: 1px solid #DCD3BF; background: #FFFFFF; color: #1E3A5F; padding: 11px 18px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Cancelar</button>
+      <button type="button" id="pc-ok" style="border: 0; background: #F47C5A; color: #1E3A5F; padding: 11px 20px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Marcar como parceiro</button>`,
+  });
+  $$('[data-fechar]', j.el).forEach((x) => x.addEventListener('click', j.fechar));
+  const unid = () => {
+    $('#pc-unid', j.el).innerHTML = [['percentual', '%'], ['valor', 'R$']].map(([v, n]) => `<button type="button" data-u="${v}" aria-pressed="${unidade === v}" style="border: 0; ${unidade === v ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F;'} padding: 9px 16px; border-radius: 7px; font-family: inherit; font-size: 14px; cursor: pointer">${n}</button>`).join('');
+    $$('[data-u]', j.el).forEach((b) => b.onclick = () => { unidade = b.dataset.u; unid(); });
+  };
+  unid();
+  $('#pc-ok', j.el).onclick = async () => {
+    const d = { tipo_desconto: unidade };
+    $$('[name]', j.el).forEach((el) => { if (el.type === 'radio') { if (el.checked) d[el.name] = el.value; } else d[el.name] = el.value; });
+    try {
+      const r = await api(`/leads/${id}/parceiro`, { metodo: 'POST', corpo: d });
+      j.fechar(); avisar('Agora é parceiro'); estado.aba = 'parc'; carregar();
+    } catch (e) { avisar(e.message, true); }
+  };
 }
 
 async function editar(id) {

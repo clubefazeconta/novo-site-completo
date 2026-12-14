@@ -9,11 +9,12 @@ const router = express.Router();
 const TEMPERATURAS = ['frio', 'morno', 'quente', 'perdido'];
 
 router.get('/', rota(async (req, res) => {
-  const aba = ['nao', 'conv', 'perd'].includes(req.query.aba) ? req.query.aba : 'nao';
+  const aba = ['nao', 'conv', 'perd', 'parc'].includes(req.query.aba) ? req.query.aba : 'nao';
   const filtros = {
-    nao: `l.convertido_em IS NULL AND (l.temperatura IS NULL OR l.temperatura <> 'perdido')`,
+    nao: `l.convertido_em IS NULL AND l.parceiro_id IS NULL AND (l.temperatura IS NULL OR l.temperatura <> 'perdido')`,
     conv: `l.convertido_em IS NOT NULL`,
-    perd: `l.convertido_em IS NULL AND l.temperatura = 'perdido'`,
+    perd: `l.convertido_em IS NULL AND l.parceiro_id IS NULL AND l.temperatura = 'perdido'`,
+    parc: `l.parceiro_id IS NOT NULL`,
   };
   const busca = texto(req.query.busca, 100);
   const params = [];
@@ -27,18 +28,22 @@ router.get('/', rota(async (req, res) => {
   const itens = await many(`SELECT l.id, coalesce(l.nome, l.email) AS nome, l.whatsapp, l.email, l.etapa, l.temperatura, l.perdido_em, l.observacoes, l.criado_em, l.convertido_em,
       l.email_cadastro_enviado_em,
       (SELECT count(*) FROM membros m WHERE m.lead_id = l.id)::int AS membros,
-      a.codigo AS assinatura, a.origem,
+      a.codigo AS assinatura, a.origem, l.endereco, cd.nome AS cor, p.id AS parceiro_id, p.tipo AS parceiro_tipo, cu.codigo AS cupom,
       lk.expira_em AS link_expira_em, lk.pago_em AS link_pago_em, ck.recusado_em, ck.recusa_motivo
     FROM leads l
     LEFT JOIN LATERAL (SELECT recusado_em, recusa_motivo FROM checkouts WHERE lead_id = l.id ORDER BY id DESC LIMIT 1) ck ON true
     LEFT JOIN assinaturas a ON a.id = l.assinatura_id
+    LEFT JOIN cores_diario cd ON cd.id = l.cor_diario_id
+    LEFT JOIN parceiros p ON p.id = l.parceiro_id
+    LEFT JOIN cupons cu ON cu.parceiro_id = p.id
     LEFT JOIN LATERAL (SELECT expira_em, pago_em FROM links_pagamento WHERE lead_id = l.id ORDER BY criado_em DESC LIMIT 1) lk ON true
-    WHERE ${where} ORDER BY ${aba === 'conv' ? 'l.convertido_em' : aba === 'perd' ? 'l.perdido_em' : 'l.criado_em'} DESC
+    WHERE ${where} ORDER BY ${aba === 'conv' ? 'l.convertido_em' : aba === 'perd' ? 'l.perdido_em' : aba === 'parc' ? 'l.atualizado_em' : 'l.criado_em'} DESC
     LIMIT ${limite} OFFSET ${offset}`, params);
   const contagens = await one(`SELECT
       count(*) FILTER (WHERE ${filtros.nao})::int AS nao,
       count(*) FILTER (WHERE ${filtros.conv})::int AS conv,
-      count(*) FILTER (WHERE ${filtros.perd})::int AS perd
+      count(*) FILTER (WHERE ${filtros.perd})::int AS perd,
+      count(*) FILTER (WHERE ${filtros.parc})::int AS parc
     FROM leads l`);
   res.json({ total, itens, contagens });
 }));
@@ -104,6 +109,37 @@ router.put('/:id', rota(async (req, res) => {
     }
   });
   res.json({ ok: true });
+}));
+
+// Lead vira parceiro: cria o parceiro com os dados do lead e o cupom dele. Não cria assinatura nem envio.
+const TIPOS_PARCEIRO = ['parceiro', 'embaixador1', 'embaixador2'];
+router.post('/:id/parceiro', rota(async (req, res) => {
+  const b = req.body;
+  exigir(TIPOS_PARCEIRO.includes(b.tipo), 'Escolha o tipo.');
+  const codigo = texto(b.codigo, 40)?.toUpperCase().replace(/\s+/g, '');
+  exigir(codigo && /^[A-Z0-9_-]+$/.test(codigo), 'O código do cupom usa só letras, números, - e _.');
+  exigir(['valor', 'percentual'].includes(b.tipo_desconto), 'Escolha desconto em R$ ou em %.');
+  const valor = numero(b.valor);
+  exigir(valor > 0, 'Informe o desconto do cupom.');
+  if (b.tipo_desconto === 'percentual') exigir(valor <= 100, 'O desconto em % vai até 100.');
+  const r = await tx(async (db) => {
+    const l = await db.one('SELECT * FROM leads WHERE id = $1 FOR UPDATE', [req.params.id]);
+    exigir(l, 'Lead não encontrado.');
+    exigir(!l.convertido_em, 'Esse lead já pagou e virou assinante.');
+    exigir(!l.parceiro_id, 'Esse lead já é parceiro.');
+    exigir(l.nome, 'Preencha o nome do lead antes (Editar).');
+    const ja = await db.one('SELECT nome FROM parceiros WHERE lower(email) = lower($1)', [l.email]);
+    exigir(!ja, `Já existe um parceiro com esse e-mail (${ja?.nome}).`);
+    const usado = await db.one('SELECT 1 FROM cupons WHERE upper(codigo) = $1', [codigo]);
+    exigir(!usado, `O cupom ${codigo} já existe. Escolha outro código.`);
+    const p = await db.one(`INSERT INTO parceiros (nome, email, documento, whatsapp, tipo) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+      [l.nome, l.email, l.cpf || null, l.whatsapp, b.tipo]);
+    await db.q(`INSERT INTO cupons (codigo, tipo_desconto, valor, aplica_em, parceiro_id) VALUES ($1,$2,$3,$4,$5)`,
+      [codigo, b.tipo_desconto, valor, b.aplica_em === 'todas' ? 'todas' : 'primeiro_mes', p.id]);
+    await db.q('UPDATE leads SET parceiro_id = $1, atualizado_em = now() WHERE id = $2', [p.id, l.id]);
+    return p;
+  });
+  res.json({ ok: true, parceiro_id: r.id });
 }));
 
 // Prévia de valores para a janela "Gerar link".
