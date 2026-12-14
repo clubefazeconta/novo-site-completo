@@ -12,9 +12,11 @@ app.use(cookieParser());
 
 // Painel interno: a página de login é aberta; as outras páginas checam a sessão pela API.
 app.use('/painel', (req, res, next) => (req.originalUrl === '/painel' ? res.redirect('/painel/') : next()));
-app.use('/painel', express.static(path.join(__dirname, 'public/painel'), { extensions: ['html'] }));
+// HTML/JS/CSS do painel e do site: o navegador sempre confere se tem versão nova (ETag), pra atualização chegar na hora.
+const semCacheVelho = { setHeaders: (res, arquivo) => { if (/\.(html|js|css)$/.test(arquivo)) res.setHeader('Cache-Control', 'no-cache'); } };
+app.use('/painel', express.static(path.join(__dirname, 'public/painel'), { extensions: ['html'], ...semCacheVelho }));
 app.use('/assets', express.static(path.join(__dirname, 'public/assets')));
-app.use('/site', express.static(path.join(__dirname, 'public/site')));
+app.use('/site', express.static(path.join(__dirname, 'public/site'), semCacheVelho));
 app.get(['/carrinho', '/carrinho/:token'], (req, res) => res.sendFile(path.join(__dirname, 'public/site/carrinho.html')));
 app.get('/reativar/:token', (req, res) => res.sendFile(path.join(__dirname, 'public/site/reativar.html')));
 app.get(['/minha-conta', '/minha-conta/dados'], (req, res) => res.sendFile(path.join(__dirname, 'public/site/minha-conta.html')));
