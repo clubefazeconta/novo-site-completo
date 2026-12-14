@@ -67,6 +67,8 @@ main{max-width:1100px;margin:0 auto;padding:36px 40px 56px;box-sizing:border-box
   main{padding:24px 16px 40px}
   .card{padding:18px}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .opc{display:none}
+  .tab{min-width:0!important}
 }
 </style>
 </head>
@@ -200,8 +202,8 @@ async function carregar() {
     <section class="card" style="display:flex;flex-direction:column;gap:14px">
       <h2 class="fd" style="margin:0;font-size:22px">Comissões por mês</h2>
       <div class="rolar"><table class="tab" style="min-width:520px">
-        <thead><tr><th>Mês</th><th>Famílias</th><th>Mensalidades</th><th>Comissão</th><th>Situação</th></tr></thead>
-        <tbody>${d.meses.map((m) => `<tr><td>${mesAno(m.mes)}</td><td>${m.familias}</td><td>${m.pagamentos}</td><td style="font-weight:600">${reais(m.valor_pago ?? m.valor)}</td>
+        <thead><tr><th>Mês</th><th class="opc">Famílias</th><th class="opc">Mensalidades</th><th>Comissão</th><th>Situação</th></tr></thead>
+        <tbody>${d.meses.map((m) => `<tr><td>${mesAno(m.mes)}</td><td class="opc">${m.familias}</td><td class="opc">${m.pagamentos}</td><td style="font-weight:600">${reais(m.valor_pago ?? m.valor)}</td>
           <td><span class="tag" style="${SIT[m.status][1]}">${SIT[m.status][0]}${m.status === 'pago' && m.pago_em ? ` em ${dm(m.pago_em)}` : ''}</span></td></tr>`).join('')
           || '<tr><td colspan="5" style="padding:22px;text-align:center;color:#6B7A90">Ainda sem comissões. Assim que uma família pagar usando o seu cupom, aparece aqui.</td></tr>'}</tbody>
       </table></div>
@@ -210,9 +212,9 @@ async function carregar() {
     <section class="card" style="display:flex;flex-direction:column;gap:14px">
       <h2 class="fd" style="margin:0;font-size:22px">Famílias que usaram o seu cupom</h2>
       <div class="rolar"><table class="tab" style="min-width:520px">
-        <thead><tr><th>Assinatura</th><th>Família</th><th>Desde</th><th>Situação</th><th>Mensalidades pagas</th></tr></thead>
-        <tbody>${d.familias.map((f) => `<tr><td style="font-weight:600">${h(f.assinatura)}</td><td>${h(f.nome)}</td><td>${dm(f.desde)}</td>
-          <td><span class="tag" style="${(STATUS[f.status] || STATUS.ativa)[1]}">${(STATUS[f.status] || [f.status])[0]}</span></td><td>${f.mensalidades}</td></tr>`).join('')
+        <thead><tr><th>Assinatura</th><th>Família</th><th class="opc">Desde</th><th>Situação</th><th class="opc">Mensalidades pagas</th></tr></thead>
+        <tbody>${d.familias.map((f) => `<tr><td style="font-weight:600">${h(f.assinatura)}</td><td>${h(f.nome)}</td><td class="opc">${dm(f.desde)}</td>
+          <td><span class="tag" style="${(STATUS[f.status] || STATUS.ativa)[1]}">${(STATUS[f.status] || [f.status])[0]}</span></td><td class="opc">${f.mensalidades}</td></tr>`).join('')
           || '<tr><td colspan="5" style="padding:22px;text-align:center;color:#6B7A90">Nenhuma família ainda.</td></tr>'}</tbody>
       </table></div>
       <span class="rot">Por privacidade, aparecem só o código da assinatura e as iniciais da família.</span>
