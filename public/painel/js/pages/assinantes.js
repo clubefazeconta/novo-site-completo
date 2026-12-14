@@ -124,9 +124,30 @@ async function cadastrarExistente() {
   };
   desenhar();
   const preencher = (nome, valor) => { const el = $(`[name="${nome}"]`, j.el); if (el && valor !== undefined && valor !== null && valor !== '') el.value = valor; };
+  // CEP: com 8 dígitos, busca no ViaCEP e completa rua, bairro, cidade e UF (mantém o que já tinha se o ViaCEP não trouxer).
+  const campoCep = $('[name="cep"]', j.el);
+  const buscarCep = async () => {
+    const d = campoCep.value.replace(/\D/g, '');
+    if (d.length !== 8) return;
+    try {
+      const r = await fetch(`https://viacep.com.br/ws/${d}/json/`).then((x) => x.json());
+      if (r.erro) { avisar('CEP não encontrado. Preencha o endereço à mão.', true); return; }
+      for (const [k, v] of [['rua', r.logradouro], ['bairro', r.bairro], ['cidade', r.localidade], ['uf', r.uf]]) { const el = $(`[name="${k}"]`, j.el); if (el && v) el.value = v; }
+      if (!$('[name="numero"]', j.el).value) $('[name="numero"]', j.el).focus();
+    } catch { /* sem busca automática: preenche à mão */ }
+  };
+  if (campoCep) {
+    campoCep.maxLength = 9;
+    campoCep.addEventListener('input', () => {
+      const d = campoCep.value.replace(/\D/g, '').slice(0, 8);
+      campoCep.value = d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+      if (d.length === 8) buscarCep();
+    });
+  }
   const usarAssinatura = (c, x) => {
     preencher('asaas_cliente_id', c.id);
     for (const k of ['nome', 'email', 'cep', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf']) preencher(k, c[k]);
+    if (c.cep && (!c.bairro || !c.cidade || !c.uf)) buscarCep();
     preencher('cpf', cpfFormatado(c.cpf));
     preencher('whatsapp', c.whatsapp);
     if (c.nome && !membros[0].nome) { membros[0].nome = c.nome.split(' ')[0]; desenhar(); }
