@@ -3,7 +3,7 @@ import { api, h, $, $$, montarPagina, avisar, abrirJanela, confirmar, paginacao,
 const main = montarPagina('config', 'Configurações');
 const ABAS = [
   ['precos', 'Preços'], ['cores', 'Cores do caderno'], ['promocoes', 'Promoções'], ['cupons', 'Cupons'],
-  ['comissoes', 'Comissões'], ['pesquisa', 'Pesquisa'], ['embalagem', 'Embalagem'], ['envios', 'Envios'], ['emails', 'E-mails'], ['cobranca', 'Cobrança'],
+  ['comissoes', 'Comissões'], ['pesquisa', 'Pesquisa'], ['embalagem', 'Embalagem'], ['envios', 'Envios'],  ['emails', 'E-mails'], ['enviados', 'E-mails enviados'], ['cobranca', 'Cobrança'],
 ];
 let aba = new URLSearchParams(location.search).get('aba') || 'precos';
 if (!ABAS.some(([id]) => id === aba)) aba = 'precos';
@@ -64,7 +64,7 @@ function render() {
   $('#abas').innerHTML = ABAS.map(([id, n]) => `<button type="button" role="tab" data-aba="${id}" aria-selected="${aba === id}" style="${aba === id ? 'background: #1E3A5F; color: #FDF9EF; font-weight: 600;' : 'background: transparent; color: #1E3A5F; font-weight: 500;'} font-family: inherit; font-size: 14px; border: 0; padding: 9px 14px; border-radius: 7px; cursor: pointer">${n}</button>`).join('');
   $$('#abas [data-aba]').forEach((b) => b.onclick = () => { aba = b.dataset.aba; history.replaceState(null, '', `?aba=${aba}`); render(); });
   conteudo.innerHTML = '';
-  ({ precos, cores, promocoes, cupons, comissoes, pesquisa, embalagem, envios: remetente, emails, cobranca })[aba]().catch((e) => avisar(e.message, true));
+  ({ precos, cores, promocoes, cupons, comissoes, pesquisa, embalagem, envios: remetente, emails, enviados, cobranca })[aba]().catch((e) => avisar(e.message, true));
 }
 
 // ---------- Preços ----------
@@ -485,6 +485,42 @@ async function embalagem() {
     $('#salvar', j.el).onclick = salvar;
     $('#emb-item', j.el).onkeydown = (e) => { if (e.key === 'Enter') salvar(); };
   };
+}
+
+// ---------- E-mails enviados ----------
+const filtroEnv = { pagina: 1, status: '', chave: '', busca: '' };
+async function enviados() {
+  const r = await api(`/config/emails/enviados?pagina=${filtroEnv.pagina}&status=${filtroEnv.status}&chave=${encodeURIComponent(filtroEnv.chave)}&busca=${encodeURIComponent(filtroEnv.busca)}`);
+  const quando = (v) => new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  const SEL = 'border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 9px 12px; font-family: inherit; font-size: 14px; color: #1E3A5F; background: #FFFFFF';
+  $('#conteudo').innerHTML = `
+    <section style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 22px">E-mails enviados</h2>
+        <span style="font-size: 13px; color: #6B7A90">E-mails automáticos para as famílias, do mais recente para o mais antigo. Códigos de acesso e e-mails de teste não entram.${r.erros_30d ? ` <b style="color: #9A3A1E">${r.erros_30d} com erro nos últimos 30 dias.</b>` : ''}</span></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px">
+        <input id="ee-busca" placeholder="Nome, e-mail ou assunto" value="${h(filtroEnv.busca)}" style="${SEL}; flex: 1 1 220px">
+        <select id="ee-chave" style="${SEL}"><option value="">Todos os e-mails</option>${r.tipos.map((t) => `<option value="${t.chave}"${filtroEnv.chave === t.chave ? ' selected' : ''}>${h(t.nome)}</option>`).join('')}</select>
+        <select id="ee-status" style="${SEL}"><option value="">Enviados e com erro</option><option value="enviado"${filtroEnv.status === 'enviado' ? ' selected' : ''}>Só enviados</option><option value="erro"${filtroEnv.status === 'erro' ? ' selected' : ''}>Só com erro</option></select>
+      </div>
+      <div style="overflow-x: auto"><table style="width: 100%; min-width: 860px; border-collapse: collapse; font-size: 14px">
+        <thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF">
+          <th style="padding: 10px 8px; font-weight: 600">Quando</th><th style="padding: 10px 8px; font-weight: 600">E-mail</th><th style="padding: 10px 8px; font-weight: 600">Para</th><th style="padding: 10px 8px; font-weight: 600">Família</th><th style="padding: 10px 8px; font-weight: 600">Situação</th></tr></thead>
+        <tbody>${r.itens.map((x) => `<tr style="border-top: 1px solid #F0EBDF; vertical-align: top">
+          <td style="padding: 11px 8px; white-space: nowrap">${quando(x.criado_em)}</td>
+          <td style="padding: 11px 8px"><span style="font-weight: 600">${h(x.email)}</span>${x.assunto ? `<div style="font-size: 12.5px; color: #6B7A90; margin-top: 2px">${h(x.assunto)}</div>` : ''}</td>
+          <td style="padding: 11px 8px">${h(x.para)}</td>
+          <td style="padding: 11px 8px">${x.assinatura_id ? `<a href="/painel/assinatura?id=${x.assinatura_id}">${h(x.nome || x.assinatura)}</a> <span style="color: #6B7A90">· ${h(x.assinatura)}${x.envio ? ` · ${h(x.envio)}` : ''}</span>` : x.lead_id ? `${h(x.nome || '—')} <span style="color: #6B7A90">· lead</span>` : '—'}</td>
+          <td style="padding: 11px 8px">${x.status === 'enviado' ? '<span style="padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 13px; background: #E3F2EA; color: #24704B">Enviado</span>' : `<span style="padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 13px; background: #FDE3D9; color: #9A3A1E">Erro</span>${x.erro ? `<div style="font-size: 12px; color: #9A3A1E; margin-top: 4px; max-width: 260px">${h(x.erro)}</div>` : ''}`}</td></tr>`).join('')
+          || '<tr style="border-top: 1px solid #F0EBDF"><td colspan="5" style="padding: 24px; text-align: center; color: #6B7A90">Nenhum e-mail por aqui.</td></tr>'}</tbody>
+      </table></div>
+      <nav id="ee-pg" style="border-top: 1px solid #F0EBDF; padding-top: 12px"></nav>
+    </section>`;
+  paginacao($('#ee-pg'), { pagina: filtroEnv.pagina, total: r.total, porPagina: 20, ir: (n) => { filtroEnv.pagina = n; enviados(); } });
+  const recarregar = () => { filtroEnv.pagina = 1; enviados().catch((e) => avisar(e.message, true)); };
+  if (filtroEnv.foco) { const b = $('#ee-busca'); b.focus(); b.setSelectionRange(b.value.length, b.value.length); filtroEnv.foco = false; }
+  let t; $('#ee-busca').oninput = (ev) => { clearTimeout(t); t = setTimeout(() => { filtroEnv.busca = ev.target.value.trim(); filtroEnv.foco = true; recarregar(); }, 350); };
+  $('#ee-chave').onchange = (ev) => { filtroEnv.chave = ev.target.value; recarregar(); };
+  $('#ee-status').onchange = (ev) => { filtroEnv.status = ev.target.value; recarregar(); };
 }
 
 // ---------- E-mails ----------

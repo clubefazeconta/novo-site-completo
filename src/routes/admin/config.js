@@ -359,6 +359,30 @@ router.post('/config/emails/:chave/teste', rota(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Registro dos e-mails automáticos (um por e-mail e referência; o reenvio atualiza a mesma linha).
+router.get('/config/emails/enviados', rota(async (req, res) => {
+  const { limite, offset } = paginacao(req, 20);
+  const conds = []; const vals = [];
+  if (['enviado', 'erro'].includes(req.query.status)) { vals.push(req.query.status); conds.push(`ee.status = $${vals.length}`); }
+  if (req.query.chave) { vals.push(req.query.chave); conds.push(`ee.chave = $${vals.length}`); }
+  const busca = texto(req.query.busca, 120);
+  if (busca) { vals.push(`%${busca}%`); conds.push(`(ee.para ILIKE $${vals.length} OR s.nome ILIKE $${vals.length} OR l.nome ILIKE $${vals.length} OR ee.assunto ILIKE $${vals.length})`); }
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+  const base = `FROM emails_enviados ee
+    LEFT JOIN templates_email t ON t.chave = ee.chave
+    LEFT JOIN envios e ON split_part(ee.referencia, ':', 1) = 'envio' AND e.id = nullif(split_part(ee.referencia, ':', 2), '')::int
+    LEFT JOIN leads l ON split_part(ee.referencia, ':', 1) = 'lead' AND l.id = nullif(split_part(ee.referencia, ':', 2), '')::int
+    LEFT JOIN assinaturas a ON a.id = coalesce(e.assinatura_id, CASE WHEN split_part(ee.referencia, ':', 1) = 'assinatura' THEN nullif(split_part(ee.referencia, ':', 2), '')::int END)
+    LEFT JOIN assinantes s ON s.id = a.assinante_id
+    ${where}`;
+  const itens = await many(`SELECT ee.id, ee.chave, coalesce(t.nome, ee.chave) AS email, ee.para, ee.assunto, ee.status, ee.erro, ee.criado_em,
+      e.codigo AS envio, a.id AS assinatura_id, a.codigo AS assinatura, coalesce(s.nome, l.nome) AS nome, l.id AS lead_id
+    ${base} ORDER BY ee.criado_em DESC, ee.id DESC LIMIT ${limite} OFFSET ${offset}`, vals);
+  const total = (await one(`SELECT count(*)::int AS n ${base}`, vals)).n;
+  const erros = (await one(`SELECT count(*)::int AS n FROM emails_enviados WHERE status = 'erro' AND criado_em > now() - interval '30 days'`)).n;
+  res.json({ itens, total, erros_30d: erros, tipos: await many(`SELECT chave, nome FROM templates_email WHERE chave <> 'codigo_acesso' ORDER BY nome`) });
+}));
+
 router.get('/config/emails', rota(async (req, res) => {
   res.json(await many('SELECT * FROM templates_email ORDER BY CASE chave WHEN \'cadastro_recebido\' THEN 1 WHEN \'pagamento_confirmado\' THEN 2 WHEN \'pedido_despachado\' THEN 3 WHEN \'entregue\' THEN 4 WHEN \'lembrete_pesquisa\' THEN 5 ELSE 6 END'));
 }));
