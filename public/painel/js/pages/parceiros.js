@@ -1,4 +1,4 @@
-import { api, h, $, $$, montarPagina, avisar, abrirJanela, paginacao, dinheiro, dataBR, copiar, params, hojeISO } from '/painel/js/core.js';
+import { api, h, $, $$, montarPagina, avisar, abrirJanela, paginacao, dinheiro, dataBR, copiar, params, hojeISO , linkCupom } from '/painel/js/core.js';
 
 const main = montarPagina('parceiros', 'Parceiros');
 const TIPO = { parceiro: 'Parceiro', embaixador1: 'Embaixador 1', embaixador2: 'Embaixador 2' };
@@ -240,7 +240,7 @@ async function detalhe(id) {
   }
 
   $('#ed').onclick = () => janela(p, () => detalhe(id));
-  $('#link')?.addEventListener('click', () => copiar(`${location.origin}/carrinho?cupom=${encodeURIComponent(p.cupom)}`, 'Link do parceiro copiado'));
+  $('#link')?.addEventListener('click', () => linkCupom(p.cupom).then((u) => copiar(u, 'Link do parceiro copiado')));
   $('#pix')?.addEventListener('click', () => copiar(p.chave_pix, 'Chave Pix copiada'));
 }
 

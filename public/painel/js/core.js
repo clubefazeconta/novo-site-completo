@@ -230,3 +230,13 @@ export async function linkPendente(assinaturaId, nome = '') {
   $('#lp-cl', j.el).onclick = () => copiar(r.url, 'Link copiado');
   $('#lp-cw', j.el).onclick = () => copiar(r.mensagem, 'Mensagem copiada');
 }
+
+// Link de cupom com o endereço oficial do site (SITE_URL), mesmo se o painel estiver aberto por outro endereço.
+let _siteUrl = null;
+export async function linkCupom(codigo) {
+  if (!_siteUrl) {
+    try { _siteUrl = (await fetch('/api/carrinho/config').then((r) => r.json())).site_url; } catch { /* usa o endereço atual */ }
+    _siteUrl = String(_siteUrl || location.origin).replace(/\/$/, '');
+  }
+  return `${_siteUrl}/?cupom=${encodeURIComponent(codigo)}`;
+}

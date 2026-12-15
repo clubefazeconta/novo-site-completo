@@ -109,7 +109,7 @@ router.get('/config', rota(async (req, res) => {
   const amb = (await one(`SELECT valor FROM configuracoes WHERE chave = 'asaas_ambiente_cobranca'`))?.valor;
   const whatsapp = soDigitos((await one(`SELECT valor FROM configuracoes WHERE chave = 'atendimento'`))?.valor?.whatsapp || '') || null;
   res.json({
-    cores, precos, whatsapp,
+    cores, precos, whatsapp, site_url: require('../lib/email').siteUrl(),
     promocao: promo ? { nome: promo.nome, tipo: promo.tipo, brinde_frase: promo.brinde_frase, brinde_imagem_id: promo.brinde_imagem_id } : null,
     teste: amb !== 'producao',
   });
