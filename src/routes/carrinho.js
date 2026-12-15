@@ -162,12 +162,19 @@ router.post('/inicio', rota(async (req, res) => {
   exigir(email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Confira o e-mail.');
   if (await one('SELECT 1 FROM assinantes WHERE lower(email) = $1', [email])) throw new Erro(MSG_JA_ASSINANTE, 409);
   const cupom = texto(req.body.cupom, 40)?.toUpperCase() || null;
+  const utm = {};
+  for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
+    const v = texto(req.body.utm?.[k], 200)?.replace(/[\s\p{Cc}]+/gu, ' ');
+    if (v) utm[k] = v;
+  }
+  const utmJson = Object.keys(utm).length ? JSON.stringify(utm) : null;
   const atual = await leadAberto(req);
   // Mesmo carrinho trocando o e-mail: atualiza o lead. Nunca reaproveita um lead só pelo e-mail
   // (quem digita o e-mail de outra pessoa não pode ver nem mexer nos dados dela).
   const l = atual
-    ? await one(`UPDATE leads SET email = $1, cupom_codigo = coalesce($2, cupom_codigo), atualizado_em = now() WHERE id = $3 RETURNING id`, [email, cupom, atual.id])
-    : await one(`INSERT INTO leads (email, cupom_codigo, etapa) VALUES ($1, $2, 'familia') RETURNING id`, [email, cupom]);
+    ? await one(`UPDATE leads SET email = $1, cupom_codigo = coalesce($2, cupom_codigo), cupom_via = CASE WHEN $2::text IS NOT NULL THEN coalesce(cupom_via, 'link') ELSE cupom_via END,
+        utm = coalesce(utm, $4::jsonb), atualizado_em = now() WHERE id = $3 RETURNING id`, [email, cupom, atual.id, utmJson])
+    : await one(`INSERT INTO leads (email, cupom_codigo, cupom_via, utm, etapa) VALUES ($1, $2, CASE WHEN $2::text IS NOT NULL THEN 'link' END, $3::jsonb, 'familia') RETURNING id`, [email, cupom, utmJson]);
   res.json({ token: req.get('x-link-carrinho') ? null : tokenLead(l.id) });
 }));
 
@@ -318,6 +325,10 @@ router.post('/pagar', rota(async (req, res) => {
   const total = (await one('SELECT count(*)::int AS n FROM membros WHERE lead_id = $1', [l.id])).n;
   const r = await resumo(total, link, link ? null : (texto(req.body.cupom, 40) || l.cupom_codigo));
   exigir(r.calc.primeira.valor > 0, 'Valor inválido. Fale com a gente pelo WhatsApp.');
+  // Cupom digitado no pagamento (diferente do que veio pelo link): fica registrado no lead.
+  if (!link && r.cupom && String(r.cupom.codigo).toUpperCase() !== String(l.cupom_codigo || '').toUpperCase()) {
+    await q(`UPDATE leads SET cupom_codigo = $1, cupom_via = 'digitado', atualizado_em = now() WHERE id = $2`, [r.cupom.codigo, l.id]);
+  }
 
   const ambiente = await ambienteCobranca();
   const provedor = await provedorCobranca();

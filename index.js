@@ -41,7 +41,10 @@ app.use('/api/pesquisa', require('./src/routes/pesquisa'));
 
 // Links de cupom já enviados apontam para a raiz (/?cupom=...): levam ao carrinho com o cupom.
 app.get('/', (req, res) => (req.query.cupom
-  ? res.redirect(`/carrinho?cupom=${encodeURIComponent(String(req.query.cupom).slice(0, 40))}`)
+  // Link do parceiro vai direto pro carrinho, levando junto as UTMs.
+  ? res.redirect(`/carrinho?${new URLSearchParams(Object.entries({ cupom: String(req.query.cupom).slice(0, 40),
+    ...Object.fromEntries(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']
+      .filter((k) => typeof req.query[k] === 'string' && req.query[k]).map((k) => [k, req.query[k].slice(0, 200)])) }))}`)
   : res.sendFile(path.join(__dirname, 'public/site/inicio.html'))));
 
 app.get('/health', async (req, res) => {

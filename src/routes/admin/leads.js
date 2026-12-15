@@ -28,7 +28,7 @@ router.get('/', rota(async (req, res) => {
   const itens = await many(`SELECT l.id, coalesce(l.nome, l.email) AS nome, l.whatsapp, l.email, l.etapa, l.temperatura, l.perdido_em, l.observacoes, l.criado_em, l.convertido_em,
       l.email_cadastro_enviado_em,
       (SELECT count(*) FROM membros m WHERE m.lead_id = l.id)::int AS membros,
-      a.codigo AS assinatura, a.origem, l.endereco, cd.nome AS cor, p.id AS parceiro_id, p.tipo AS parceiro_tipo, cu.codigo AS cupom,
+      a.codigo AS assinatura, a.origem, l.endereco, l.cupom_codigo, l.cupom_via, l.utm, lp.nome AS cupom_parceiro, cd.nome AS cor, p.id AS parceiro_id, p.tipo AS parceiro_tipo, cu.codigo AS cupom,
       lk.expira_em AS link_expira_em, lk.pago_em AS link_pago_em, ck.recusado_em, ck.recusa_motivo
     FROM leads l
     LEFT JOIN LATERAL (SELECT recusado_em, recusa_motivo FROM checkouts WHERE lead_id = l.id ORDER BY id DESC LIMIT 1) ck ON true
@@ -36,6 +36,8 @@ router.get('/', rota(async (req, res) => {
     LEFT JOIN cores_diario cd ON cd.id = l.cor_diario_id
     LEFT JOIN parceiros p ON p.id = l.parceiro_id
     LEFT JOIN cupons cu ON cu.parceiro_id = p.id
+    LEFT JOIN cupons lc ON upper(lc.codigo) = upper(l.cupom_codigo)
+    LEFT JOIN parceiros lp ON lp.id = lc.parceiro_id
     LEFT JOIN LATERAL (SELECT expira_em, pago_em FROM links_pagamento WHERE lead_id = l.id ORDER BY criado_em DESC LIMIT 1) lk ON true
     WHERE ${where} ORDER BY ${aba === 'conv' ? 'l.convertido_em' : aba === 'perd' ? 'l.perdido_em' : aba === 'parc' ? 'l.atualizado_em' : 'l.criado_em'} DESC
     LIMIT ${limite} OFFSET ${offset}`, params);

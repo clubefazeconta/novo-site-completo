@@ -58,6 +58,24 @@ main.innerHTML = `
   <nav id="pg"></nav>`;
 $('#busca').addEventListener('input', debounce((e) => { estado.busca = e.target.value; estado.pagina = 1; carregar(); }));
 
+// De onde veio: cupom (pelo link do parceiro ou digitado) e UTMs do primeiro acesso.
+const UTM_ROT = { utm_source: 'Origem', utm_medium: 'Meio', utm_campaign: 'Campanha', utm_content: 'Conteúdo', utm_term: 'Termo' };
+function origem(l) {
+  const partes = [];
+  if (l.cupom_codigo) {
+    partes.push(`<span style="display: inline-block; background: #FBEFC9; color: #6B4E00; padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 12.5px; white-space: nowrap">${h(l.cupom_codigo)}</span>
+      <div style="font-size: 12px; color: #4A5D78; margin-top: 3px">${l.cupom_via === 'digitado' ? 'digitado no pagamento' : 'link'}${l.cupom_parceiro ? ` de ${h(l.cupom_parceiro)}` : ''}</div>`);
+  }
+  const u = l.utm || {};
+  const chaves = Object.keys(UTM_ROT).filter((k) => u[k]);
+  if (chaves.length) {
+    const curto = [u.utm_source, u.utm_medium].filter(Boolean).join(' / ') || u.utm_campaign;
+    const tudo = chaves.map((k) => `${UTM_ROT[k]}: ${u[k]}`).join('\n');
+    partes.push(`<div title="${h(tudo)}" style="font-size: 12.5px; color: #1E3A5F; margin-top: ${l.cupom_codigo ? '6px' : '0'}"><span style="color: #6B7A90">UTM</span> ${h(curto)}${u.utm_campaign && curto !== u.utm_campaign ? `<div style="font-size: 12px; color: #4A5D78">${h(u.utm_campaign)}</div>` : ''}</div>`);
+  }
+  return partes.join('') || '<span style="color: #6B7A90">Direto</span>';
+}
+
 async function carregar() {
   const r = await api(`/leads?aba=${estado.aba}&pagina=${estado.pagina}&busca=${encodeURIComponent(estado.busca)}`);
   $('#abas').innerHTML = [['nao', 'Não pagos', r.contagens.nao], ['conv', 'Convertidos', r.contagens.conv], ['parc', 'Parceiros', r.contagens.parc], ['perd', 'Perdidos', r.contagens.perd]]
@@ -68,18 +86,19 @@ async function carregar() {
   const cab = (cols, min) => `<div style="background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; overflow-x: auto"><table style="width: 100%; min-width: ${min}px; border-collapse: collapse; font-size: 14px"><thead><tr style="text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5D78; background: #FAF7EF">${cols.map((c, i) => `<th style="${i === 0 ? 'padding: 12px 14px; font-weight: 600' : TH}${c === 'Ações' ? '; text-align: right' : ''}">${c}</th>`).join('')}</tr></thead><tbody>`;
   let html;
   if (estado.aba === 'nao') {
-    html = cab(['Entrou em', 'Nome', 'Temperatura', 'WhatsApp', 'Membros', 'Parou em', 'Link', 'Ações'], 1120) + (r.itens.map((l) => `<tr style="border-top: 1px solid #F0EBDF">
+    html = cab(['Entrou em', 'Nome', 'Origem', 'Temperatura', 'WhatsApp', 'Membros', 'Parou em', 'Link', 'Ações'], 1260) + (r.itens.map((l) => `<tr style="border-top: 1px solid #F0EBDF">
         <td style="padding: 12px 14px">${dmh(l.criado_em)}</td>
         <td style="${TD}; font-weight: 600">${h(l.nome)} ${obsTag(l.observacoes)}</td>
+        <td style="${TD}">${origem(l)}</td>
         <td style="${TD}">${tempSelect(l)}</td>
         <td style="${TD}">${h(fone(l.whatsapp))}</td>
         <td style="${TD}">${l.membros} membros</td>
         <td style="${TD}">${l.recusado_em ? `<span title="${h(l.recusa_motivo ? `Motivo: ${l.recusa_motivo}` : 'O cartão foi recusado na página de pagamento')}" style="display: inline-block; background: #FDE3D9; color: #9A3A1E; padding: 3px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; white-space: nowrap">Cartão recusado</span>${l.recusa_motivo ? `<div style="font-size: 12px; color: #9A3A1E; margin-top: 4px">${h(l.recusa_motivo)}</div>` : ''}` : PAROU[l.etapa]}</td>
         ${linkStatus(l)}
-        <td style="padding: 8px; text-align: right; white-space: nowrap"><button type="button" data-ed="${l.id}" style="${BTN_EDITAR}">Editar</button><button type="button" data-parc="${l.id}" style="${BTN_EDITAR}">É parceiro</button><button type="button" data-link="${l.id}" style="${BTN_LINK}">Gerar link</button></td></tr>`).join('') || vazio(8, 'Nenhum lead aqui.')) + '</tbody></table></div>';
+        <td style="padding: 8px; text-align: right; white-space: nowrap"><button type="button" data-ed="${l.id}" style="${BTN_EDITAR}">Editar</button><button type="button" data-parc="${l.id}" style="${BTN_EDITAR}">É parceiro</button><button type="button" data-link="${l.id}" style="${BTN_LINK}">Gerar link</button></td></tr>`).join('') || vazio(9, 'Nenhum lead aqui.')) + '</tbody></table></div>';
   } else if (estado.aba === 'conv') {
-    html = cab(['Entrou em', 'Nome', 'Pagou em', 'Como pagou', 'Assinatura'], 860) + (r.itens.map((l) => `<tr style="border-top: 1px solid #F0EBDF"><td style="padding: 12px 14px">${dm(l.criado_em)}</td><td style="${TD}; font-weight: 600">${h(l.nome)}</td><td style="${TD}">${dm(l.convertido_em)}</td>
-        <td style="${TD}">${l.link_pago_em ? 'Link gerado pela equipe' : l.email_cadastro_enviado_em ? 'E-mail "Recebemos seu cadastro"' : 'Carrinho, na hora'}</td><td style="${TD}">${l.assinatura ? `<a href="/painel/assinantes?aba=assinaturas" style="font-weight: 600">${h(l.assinatura)}</a>` : '—'}</td></tr>`).join('') || vazio(5, 'Nenhum lead convertido ainda.')) + '</tbody></table></div>';
+    html = cab(['Entrou em', 'Nome', 'Origem', 'Pagou em', 'Como pagou', 'Assinatura'], 980) + (r.itens.map((l) => `<tr style="border-top: 1px solid #F0EBDF"><td style="padding: 12px 14px">${dm(l.criado_em)}</td><td style="${TD}; font-weight: 600">${h(l.nome)}</td><td style="${TD}">${origem(l)}</td><td style="${TD}">${dm(l.convertido_em)}</td>
+        <td style="${TD}">${l.link_pago_em ? 'Link gerado pela equipe' : l.email_cadastro_enviado_em ? 'E-mail "Recebemos seu cadastro"' : 'Carrinho, na hora'}</td><td style="${TD}">${l.assinatura ? `<a href="/painel/assinantes?aba=assinaturas" style="font-weight: 600">${h(l.assinatura)}</a>` : '—'}</td></tr>`).join('') || vazio(6, 'Nenhum lead convertido ainda.')) + '</tbody></table></div>';
   } else if (estado.aba === 'parc') {
     const TIPO = { parceiro: 'Parceiro', embaixador1: 'Embaixador 1', embaixador2: 'Embaixador 2' };
     const ender = (e) => (e ? [e.cidade, e.uf || e.estado].filter(Boolean).join(' / ') || '—' : 'Sem endereço');
@@ -88,8 +107,8 @@ async function carregar() {
         <td style="padding: 8px; text-align: right; white-space: nowrap"><button type="button" data-ed="${l.id}" style="${BTN_EDITAR}">Editar</button><a href="/painel/parceiros?id=${l.parceiro_id}" style="${BTN_LINK}; text-decoration: none; display: inline-block">Ver parceiro</a></td></tr>`).join('') || vazio(8, 'Nenhum lead marcado como parceiro.')) + '</tbody></table></div>'
       + '<span style="display: block; margin-top: 10px; font-size: 13px; color: #6B7A90">Parceiros não pagam e não entram na fila de envios. A box deles é enviada por fora. O cadastro (endereço, caderno e membros) fica aqui no lead.</span>';
   } else {
-    html = cab(['Entrou em', 'Nome', 'WhatsApp', 'Perdido em', 'Ações'], 900) + (r.itens.map((l) => `<tr style="border-top: 1px solid #F0EBDF"><td style="padding: 12px 14px">${dm(l.criado_em)}</td><td style="${TD}; font-weight: 600">${h(l.nome)}${obsTag(l.observacoes)}</td><td style="${TD}">${h(fone(l.whatsapp))}</td><td style="${TD}">${dm(l.perdido_em)}</td>
-        <td style="padding: 8px; text-align: right; white-space: nowrap"><button type="button" data-ed="${l.id}" style="${BTN_EDITAR}">Editar</button><button type="button" data-voltar="${l.id}" style="border: 1.5px solid #1E3A5F; background: #FFFFFF; color: #1E3A5F; padding: 7px 12px; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Voltar para não pagos</button></td></tr>`).join('') || vazio(5, 'Nenhum lead perdido.')) + '</tbody></table></div>'
+    html = cab(['Entrou em', 'Nome', 'Origem', 'WhatsApp', 'Perdido em', 'Ações'], 1000) + (r.itens.map((l) => `<tr style="border-top: 1px solid #F0EBDF"><td style="padding: 12px 14px">${dm(l.criado_em)}</td><td style="${TD}; font-weight: 600">${h(l.nome)}${obsTag(l.observacoes)}</td><td style="${TD}">${origem(l)}</td><td style="${TD}">${h(fone(l.whatsapp))}</td><td style="${TD}">${dm(l.perdido_em)}</td>
+        <td style="padding: 8px; text-align: right; white-space: nowrap"><button type="button" data-ed="${l.id}" style="${BTN_EDITAR}">Editar</button><button type="button" data-voltar="${l.id}" style="border: 1.5px solid #1E3A5F; background: #FFFFFF; color: #1E3A5F; padding: 7px 12px; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Voltar para não pagos</button></td></tr>`).join('') || vazio(6, 'Nenhum lead perdido.')) + '</tbody></table></div>'
       + '<span style="display: block; margin-top: 10px; font-size: 13px; color: #6B7A90">Se um lead perdido pagar, ele vai sozinho para Convertidos.</span>';
   }
   $('#tabela').innerHTML = html;

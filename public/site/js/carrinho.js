@@ -361,7 +361,7 @@ async function continuar1() {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { erro[1] = 'Confira o e-mail.'; desenhar(); return marcar('#c-email'); }
   ocupado = true; desenhar();
   try {
-    const r = await api('/inicio', { metodo: 'POST', corpo: { email, cupom: S.cupom } });
+    const r = await api('/inicio', { metodo: 'POST', corpo: { email, cupom: S.cupom, utm: window.fcUtm ? window.fcUtm() : null } });
     if (r.token) S.token = r.token;
     ocupado = false;
     ir(S.max >= 2 ? Math.min(S.max, 2) : 2);
