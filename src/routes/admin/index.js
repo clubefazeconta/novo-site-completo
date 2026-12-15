@@ -42,9 +42,17 @@ function computadorConfiavel(req, mail) {
   try { return jwt.verify(req.cookies?.[COOKIE_DISP] || '', process.env.JWT_SECRET).disp === mail; } catch { return false; }
 }
 
-function abrirSessao(req, res, mail) {
-  res.cookie(COOKIE, jwt.sign({ admin: true, email: mail }, process.env.JWT_SECRET, { expiresIn: '30d' }), opcoesCookie(req));
-  res.cookie(COOKIE_DISP, jwt.sign({ disp: mail }, process.env.JWT_SECRET, { expiresIn: '30d' }), opcoesCookie(req));
+// Computador confiável: sessão de 30 dias e o código não é pedido de novo por 30 dias.
+// Sem confiar: sessão de 12h, que acaba ao fechar o navegador, e o próximo login pede o código.
+function abrirSessao(req, res, mail, confiar) {
+  if (confiar) {
+    res.cookie(COOKIE, jwt.sign({ admin: true, email: mail }, process.env.JWT_SECRET, { expiresIn: '30d' }), opcoesCookie(req));
+    res.cookie(COOKIE_DISP, jwt.sign({ disp: mail }, process.env.JWT_SECRET, { expiresIn: '30d' }), opcoesCookie(req));
+  } else {
+    const { maxAge, ...semValidade } = opcoesCookie(req);
+    res.cookie(COOKIE, jwt.sign({ admin: true, email: mail }, process.env.JWT_SECRET, { expiresIn: '12h' }), semValidade);
+    res.clearCookie(COOKIE_DISP, { path: '/' });
+  }
 }
 
 // 1ª etapa: e-mail + senha. Computador confiável entra direto; senão manda o código.
@@ -59,7 +67,7 @@ router.post('/login', rota(async (req, res) => {
 
   if (computadorConfiavel(req, mail)) {
     tentativas.delete(ip);
-    abrirSessao(req, res, mail);
+    abrirSessao(req, res, mail, true);
     return res.json({ ok: true });
   }
 
@@ -93,7 +101,7 @@ router.post('/login', rota(async (req, res) => {
   if (ok === 'sem') throw new Erro('Esse código venceu ou já foi usado. Peça um novo.', 401);
   if (ok === 'errado') falhou(ip, 'Código incorreto. Confira os 6 números do e-mail.');
   tentativas.delete(ip);
-  abrirSessao(req, res, mail);
+  abrirSessao(req, res, mail, req.body?.confiar === true);
   res.json({ ok: true });
 }));
 

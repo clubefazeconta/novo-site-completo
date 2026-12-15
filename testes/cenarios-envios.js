@@ -373,7 +373,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   confere(l1.codigo_enviado && EMAILS.length === n0 + 1 && !l1.cookies.length, 'senha certa manda o código e ainda não abre sessão');
   const cod = (EMAILS.at(-1).text.match(/\b(\d{6})\b/) || [])[1];
   confere((await login({ email: 'contato@clubefazeconta.com.br', senha: 'senha-de-teste', codigo: '000000' === cod ? '111111' : '000000' })).status === 401, 'código errado não entra');
-  const l2 = await login({ email: 'contato@clubefazeconta.com.br', senha: 'senha-de-teste', codigo: cod });
+  const l2 = await login({ email: 'contato@clubefazeconta.com.br', senha: 'senha-de-teste', codigo: cod, confiar: true });
   const sess = l2.cookies.find((c) => c.startsWith('sessao_admin='))?.split(';')[0];
   const disp = l2.cookies.find((c) => c.startsWith('disp_admin='))?.split(';')[0];
   confere(l2.ok && sess && disp, 'código certo abre a sessão e marca o computador');
@@ -384,6 +384,12 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   confere(l3.ok && EMAILS.length === n1, 'computador confiável entra só com e-mail e senha');
   const l4 = await login({ email: 'li.moraes.9@gmail.com', senha: 'senha-de-teste' }, disp);
   confere(l4.codigo_enviado, 'confiança do computador é por e-mail');
+  const n2 = EMAILS.length;
+  await login({ email: 'contato@clubefazeconta.com.br', senha: 'senha-de-teste' });
+  const cod2 = (EMAILS.at(-1).text.match(/\b(\d{6})\b/) || [])[1];
+  const l5 = await login({ email: 'contato@clubefazeconta.com.br', senha: 'senha-de-teste', codigo: cod2, confiar: false });
+  confere(EMAILS.length === n2 + 1 && l5.ok && !l5.cookies.some((c) => c.startsWith('disp_admin=e')) && !/Max-Age/i.test(l5.cookies.find((c) => c.startsWith('sessao_admin=')) || ''),
+    'sem confiar: sessão só até fechar o navegador e sem marcar o computador');
   const reuso = await login({ email: 'contato@clubefazeconta.com.br', senha: 'senha-de-teste', codigo: cod });
   confere(reuso.status === 401, 'código já usado não vale de novo');
 

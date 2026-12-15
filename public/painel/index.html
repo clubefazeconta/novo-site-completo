@@ -50,6 +50,8 @@ input:focus-visible,button:focus-visible{outline:3px solid #8CC9F0;outline-offse
         <p id="aviso-cod" style="margin: 0; font-size: 15px; color: #4A5D78; line-height: 1.5"></p>
         <label for="codigo" style="font-size: 14px; font-weight: 600">Código do e-mail</label>
         <input id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="background: #FFFFFF; border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 14px; font-family: inherit; font-size: 22px; letter-spacing: 0.3em; text-align: center; color: #1E3A5F">
+        <label style="display: flex; align-items: center; gap: 10px; font-size: 15px; margin-top: 6px; cursor: pointer"><input type="checkbox" id="confiar" style="width: 20px; height: 20px; accent-color: #1E3A5F"> Confiar neste dispositivo por 30 dias</label>
+        <span style="font-size: 13px; color: #6B7A90; line-height: 1.4">Marque só no seu computador ou celular. Sem marcar, a sessão acaba ao fechar o navegador e o próximo acesso pede o código de novo.</span>
         <button type="button" id="voltar1" style="align-self: flex-start; border: 0; background: none; color: #1E3A5F; text-decoration: underline; font: inherit; font-size: 14px; cursor: pointer; padding: 0">Voltar</button>
       </div>
 
@@ -87,12 +89,12 @@ input:focus-visible,button:focus-visible{outline:3px solid #8CC9F0;outline-offse
     bt.disabled = true;
     try {
       const corpo = { email: email.value, senha: senha.value };
-      if (!e2.hidden) corpo.codigo = codigo.value;
+      if (!e2.hidden) { corpo.codigo = codigo.value; corpo.confiar = document.getElementById('confiar').checked; }
       const r = await api('/login', { metodo: 'POST', corpo });
       try { localStorage.setItem('painel-email', email.value.trim().toLowerCase()); } catch { /* */ }
       if (r.codigo_enviado) {
         e1.hidden = true; e2.hidden = false; bt.textContent = 'Confirmar código';
-        document.getElementById('aviso-cod').textContent = `Mandamos um código de 6 números para ${email.value.trim()}. Ele vale por 15 minutos. Depois disso, este computador não pede o código por 30 dias.`;
+        document.getElementById('aviso-cod').textContent = `Mandamos um código de 6 números para ${email.value.trim()}. Ele vale por 15 minutos.`;
         codigo.focus();
       } else {
         location.href = destino;
