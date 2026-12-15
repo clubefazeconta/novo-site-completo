@@ -538,13 +538,13 @@ async function emails() {
   const lista = await api('/config/emails');
   if (!emailSel || !lista.some((e) => e.chave === emailSel)) emailSel = lista[0]?.chave;
   const e = lista.find((x) => x.chave === emailSel);
-  const sistema = e.chave === 'codigo_acesso';
+  const sistema = ['codigo_acesso', 'codigo_admin'].includes(e.chave);
   const ponto = (ativo) => `<span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: ${ativo ? '#24704B' : '#6B7A90'}"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: ${ativo ? '#3E9B6B' : '#B8C0CC'}; display: inline-block"></span>${ativo ? 'Ativo' : 'Inativo'}</span>`;
   const campos = CAMPOS_EMAIL[e.chave] || [...new Set(`${e.assunto} ${e.corpo}`.match(/\{[a-z_]+\}/g) || [])];
   conteudo.innerHTML = `
     <section style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
       <div role="tablist" aria-label="E-mails" style="flex: 1 1 300px; min-width: 0; background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 2px">
-        ${lista.map((x) => `<button type="button" role="tab" aria-selected="${x.chave === emailSel}" data-em="${x.chave}" style="text-align: left; border: 0; background: ${x.chave === emailSel ? '#EAF5FC' : 'transparent'}; color: #1E3A5F; padding: 12px 14px; border-radius: 10px; font-family: inherit; font-size: 14px;${x.chave === emailSel ? ' font-weight: 600;' : ''} cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px"><span>${h(x.nome)}</span>${x.chave === 'codigo_acesso' ? '<span style="font-size: 12px; font-weight: 600; color: #6B7A90">Sistema</span>' : ponto(x.ativo)}</button>`).join('')}
+        ${lista.map((x) => `<button type="button" role="tab" aria-selected="${x.chave === emailSel}" data-em="${x.chave}" style="text-align: left; border: 0; background: ${x.chave === emailSel ? '#EAF5FC' : 'transparent'}; color: #1E3A5F; padding: 12px 14px; border-radius: 10px; font-family: inherit; font-size: 14px;${x.chave === emailSel ? ' font-weight: 600;' : ''} cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px"><span>${h(x.nome)}</span>${['codigo_acesso', 'codigo_admin'].includes(x.chave) ? '<span style="font-size: 12px; font-weight: 600; color: #6B7A90">Sistema</span>' : ponto(x.ativo)}</button>`).join('')}
       </div>
       <div style="flex: 2 1 460px; min-width: 0; background: #FFFFFF; border: 1px solid #ECE6D8; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
         <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between">

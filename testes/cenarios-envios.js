@@ -8,8 +8,10 @@ process.env.ASAAS_API_KEY = 'falsa-so-para-teste';
 process.env.RESEND_API_KEY = 'falsa-so-para-teste';
 // Resend simulado: nenhum e-mail sai de verdade.
 const fetchReal = global.fetch;
+const EMAILS = [];
+process.env.ADMIN_PASSWORD = 'senha-de-teste';
 global.fetch = async (url, op) => (String(url).includes('resend.com')
-  ? new Response(JSON.stringify({ id: 'email_teste' }), { status: 200, headers: { 'content-type': 'application/json' } }) : fetchReal(url, op));
+  ? (EMAILS.push(JSON.parse(op.body)), new Response(JSON.stringify({ id: 'email_teste' }), { status: 200, headers: { 'content-type': 'application/json' } })) : fetchReal(url, op));
 
 // ---------- Asaas simulado ----------
 const A = { subs: {}, pays: {}, chamadas: [] };
@@ -40,7 +42,7 @@ const pay = (id, sub, vencimento, status, extra = {}) => {
 
 const { q, one, many } = require(`${REPO}/src/db`);
 const jwt = require(`${REPO}/node_modules/jsonwebtoken`);
-const COOKIE = `sessao_admin=${jwt.sign({ admin: true }, 'teste')}`;
+const COOKIE = `sessao_admin=${jwt.sign({ admin: true, email: 'contato@clubefazeconta.com.br' }, 'teste')}`;
 async function api(metodo, caminho, corpo) {
   const r = await fetch(`http://localhost:3099/api/admin${caminho}`, { method: metodo, headers: { cookie: COOKIE, 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
   const j = await r.json().catch(() => ({}));
@@ -356,6 +358,34 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   confere(dJan.jornada_numero === 2 && !dJan.leva_diario, 'próxima prevista: Box 2 sem caderno', JSON.stringify([dJan.jornada_numero, dJan.leva_diario]));
   const gr2 = await api('POST', `/assinaturas/${aDan.id}/cobrancas/${cDan.id}/gerar-envio`);
   confere(gr2.erro, 'não cria envio duplicado');
+
+  console.log('\n20. Login do painel: e-mail autorizado + senha + código no e-mail');
+  const login = async (corpo, cookie = '') => {
+    const r = await fetch('http://localhost:3099/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(corpo) });
+    return { status: r.status, cookies: r.headers.getSetCookie?.() || [], ...(await r.json().catch(() => ({}))) };
+  };
+  const velho = await fetch('http://localhost:3099/api/admin/me', { headers: { cookie: `sessao_admin=${jwt.sign({ admin: true }, 'teste')}` } });
+  confere(velho.status === 401, 'sessão antiga (sem e-mail) não vale mais');
+  confere((await login({ email: 'estranho@ex.com', senha: 'senha-de-teste' })).status === 401, 'e-mail fora da lista não entra');
+  confere((await login({ email: 'contato@clubefazeconta.com.br', senha: 'errada' })).status === 401, 'senha errada não entra');
+  const n0 = EMAILS.length;
+  const l1 = await login({ email: 'Contato@ClubeFazeConta.com.br', senha: 'senha-de-teste' });
+  confere(l1.codigo_enviado && EMAILS.length === n0 + 1 && !l1.cookies.length, 'senha certa manda o código e ainda não abre sessão');
+  const cod = (EMAILS.at(-1).text.match(/\b(\d{6})\b/) || [])[1];
+  confere((await login({ email: 'contato@clubefazeconta.com.br', senha: 'senha-de-teste', codigo: '000000' === cod ? '111111' : '000000' })).status === 401, 'código errado não entra');
+  const l2 = await login({ email: 'contato@clubefazeconta.com.br', senha: 'senha-de-teste', codigo: cod });
+  const sess = l2.cookies.find((c) => c.startsWith('sessao_admin='))?.split(';')[0];
+  const disp = l2.cookies.find((c) => c.startsWith('disp_admin='))?.split(';')[0];
+  confere(l2.ok && sess && disp, 'código certo abre a sessão e marca o computador');
+  const me = await fetch('http://localhost:3099/api/admin/me', { headers: { cookie: sess } });
+  confere(me.status === 200, 'sessão nova funciona');
+  const n1 = EMAILS.length;
+  const l3 = await login({ email: 'contato@clubefazeconta.com.br', senha: 'senha-de-teste' }, disp);
+  confere(l3.ok && EMAILS.length === n1, 'computador confiável entra só com e-mail e senha');
+  const l4 = await login({ email: 'li.moraes.9@gmail.com', senha: 'senha-de-teste' }, disp);
+  confere(l4.codigo_enviado, 'confiança do computador é por e-mail');
+  const reuso = await login({ email: 'contato@clubefazeconta.com.br', senha: 'senha-de-teste', codigo: cod });
+  confere(reuso.status === 401, 'código já usado não vale de novo');
 
   console.log(`\n${ok} ok · ${falhas} falha(s)`);
   process.exit(falhas ? 1 : 0);

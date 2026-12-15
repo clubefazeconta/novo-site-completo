@@ -66,7 +66,7 @@ async function enviar(chave, para, vars, referencia, { forcar = false } = {}) {
   if (!configurado()) return 'sem_configuracao';
   const t = await one('SELECT * FROM templates_email WHERE chave = $1', [chave]);
   if (!t) return 'inativo';
-  if (!t.ativo && chave !== 'codigo_acesso' && !forcar) return 'inativo';
+  if (!t.ativo && !['codigo_acesso', 'codigo_admin'].includes(chave) && !forcar) return 'inativo';
   if (referencia && !forcar) {
     const ja = await one(`SELECT status FROM emails_enviados WHERE chave = $1 AND referencia = $2`, [chave, referencia]);
     if (ja?.status === 'enviado') return 'ja_enviado';

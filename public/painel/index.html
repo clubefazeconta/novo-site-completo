@@ -29,9 +29,14 @@ input:focus-visible,button:focus-visible{outline:3px solid #8CC9F0;outline-offse
     <form id="f" style="width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 22px">
       <div style="display: flex; flex-direction: column; gap: 6px">
         <h1 style="margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 32px">Entrar</h1>
-        <p style="margin: 0; font-size: 15px; color: #4A5D78">Acesso da equipe Faz&amp;Conta.</p>
+        <p style="margin: 0; font-size: 15px; color: #4A5D78">Acesso da equipe Faz e Conta.</p>
       </div>
 
+      <div id="etapa1" style="display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <label for="email" style="font-size: 14px; font-weight: 600">E-mail</label>
+        <input id="email" name="email" type="email" required autocomplete="username" inputmode="email" style="background: #FFFFFF; border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 14px; font-family: inherit; font-size: 16px; color: #1E3A5F">
+      </div>
       <div style="display: flex; flex-direction: column; gap: 8px">
         <label for="senha" style="font-size: 14px; font-weight: 600">Senha</label>
         <div style="display: flex; align-items: center; background: #FFFFFF; border: 1.5px solid #DCD3BF; border-radius: 10px; padding-right: 6px">
@@ -40,7 +45,15 @@ input:focus-visible,button:focus-visible{outline:3px solid #8CC9F0;outline-offse
         </div>
       </div>
 
-      <button type="submit" style="border: 0; background: #F47C5A; color: #1E3A5F; padding: 15px 20px; border-radius: 10px; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Entrar</button>
+      </div>
+      <div id="etapa2" hidden style="display: flex; flex-direction: column; gap: 8px">
+        <p id="aviso-cod" style="margin: 0; font-size: 15px; color: #4A5D78; line-height: 1.5"></p>
+        <label for="codigo" style="font-size: 14px; font-weight: 600">Código do e-mail</label>
+        <input id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="background: #FFFFFF; border: 1.5px solid #DCD3BF; border-radius: 10px; padding: 14px; font-family: inherit; font-size: 22px; letter-spacing: 0.3em; text-align: center; color: #1E3A5F">
+        <button type="button" id="voltar1" style="align-self: flex-start; border: 0; background: none; color: #1E3A5F; text-decoration: underline; font: inherit; font-size: 14px; cursor: pointer; padding: 0">Voltar</button>
+      </div>
+
+      <button type="submit" id="bt" style="border: 0; background: #F47C5A; color: #1E3A5F; padding: 15px 20px; border-radius: 10px; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Entrar</button>
 
       <p id="erro" role="alert" hidden style="margin: 0; font-size: 14px; color: #9A3A1E; background: #FDE3D9; padding: 10px 14px; border-radius: 8px"></p>
     </form>
@@ -60,16 +73,33 @@ input:focus-visible,button:focus-visible{outline:3px solid #8CC9F0;outline-offse
     senha.type = mostrar ? 'text' : 'password';
     ver.setAttribute('aria-label', mostrar ? 'Esconder senha' : 'Mostrar senha');
   });
+  const email = document.getElementById('email');
+  const codigo = document.getElementById('codigo');
+  const e1 = document.getElementById('etapa1');
+  const e2 = document.getElementById('etapa2');
+  const bt = document.getElementById('bt');
+  try { const ult = localStorage.getItem('painel-email'); if (ult) { email.value = ult; } } catch { /* */ }
+  const mostrarErro = (m) => { erro.textContent = m; erro.hidden = !m; };
+  document.getElementById('voltar1').addEventListener('click', () => { e2.hidden = true; e1.hidden = false; codigo.value = ''; bt.textContent = 'Entrar'; mostrarErro(''); });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
-    erro.hidden = true;
+    mostrarErro('');
+    bt.disabled = true;
     try {
-      await api('/login', { metodo: 'POST', corpo: { senha: senha.value } });
-      location.href = destino;
+      const corpo = { email: email.value, senha: senha.value };
+      if (!e2.hidden) corpo.codigo = codigo.value;
+      const r = await api('/login', { metodo: 'POST', corpo });
+      try { localStorage.setItem('painel-email', email.value.trim().toLowerCase()); } catch { /* */ }
+      if (r.codigo_enviado) {
+        e1.hidden = true; e2.hidden = false; bt.textContent = 'Confirmar código';
+        document.getElementById('aviso-cod').textContent = `Mandamos um código de 6 números para ${email.value.trim()}. Ele vale por 15 minutos. Depois disso, este computador não pede o código por 30 dias.`;
+        codigo.focus();
+      } else {
+        location.href = destino;
+      }
     } catch (err) {
-      erro.textContent = err.message === 'Senha incorreta.' ? 'Senha incorreta. Tente de novo.' : err.message;
-      erro.hidden = false;
-    }
+      mostrarErro(err.message);
+    } finally { bt.disabled = false; }
   });
 </script>
 </body>

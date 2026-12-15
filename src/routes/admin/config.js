@@ -380,7 +380,7 @@ router.get('/config/emails/enviados', rota(async (req, res) => {
     ${base} ORDER BY ee.criado_em DESC, ee.id DESC LIMIT ${limite} OFFSET ${offset}`, vals);
   const total = (await one(`SELECT count(*)::int AS n ${base}`, vals)).n;
   const erros = (await one(`SELECT count(*)::int AS n FROM emails_enviados WHERE status = 'erro' AND criado_em > now() - interval '30 days'`)).n;
-  res.json({ itens, total, erros_30d: erros, tipos: await many(`SELECT chave, nome FROM templates_email WHERE chave <> 'codigo_acesso' ORDER BY nome`) });
+  res.json({ itens, total, erros_30d: erros, tipos: await many(`SELECT chave, nome FROM templates_email WHERE chave NOT IN ('codigo_acesso', 'codigo_admin') ORDER BY nome`) });
 }));
 
 router.get('/config/emails', rota(async (req, res) => {
@@ -390,7 +390,7 @@ router.put('/config/emails/:chave', rota(async (req, res) => {
   const assunto = texto(req.body.assunto, 200);
   const corpo = texto(req.body.corpo, 10000);
   exigir(assunto && corpo, 'Preencha o assunto e o texto.');
-  const ativo = req.params.chave === 'codigo_acesso' ? true : req.body.ativo !== false;
+  const ativo = ['codigo_acesso', 'codigo_admin'].includes(req.params.chave) ? true : req.body.ativo !== false;
   const r = await one('UPDATE templates_email SET assunto=$1, corpo=$2, ativo=$3, atualizado_em=now() WHERE chave=$4 RETURNING *',
     [assunto, corpo, ativo, req.params.chave]);
   exigir(r, 'E-mail não encontrado.');
